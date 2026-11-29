@@ -142,12 +142,54 @@ Ketika order dibuat, sistem menyalin tarif aktif ke detail komponen sebagai snap
 7. Komponen yang sudah masuk payroll periode tertutup tidak boleh berubah tanpa prosedur koreksi/audit.
 8. Regular Order tetap memakai alur dan tarif lama sampai integrasi terpisah disetujui.
 
-## 10. Keputusan yang perlu dikunci sebelum implementasi
+## 10. Keputusan owner yang sudah dikonfirmasi (30 November 2026)
 
-- Tarif standar untuk atasan jersey.
-- Tarif standar untuk celana jersey.
-- Apakah kaos, hoodie, dan produk lain juga memakai tarif komponen yang bisa dikonfigurasi.
-- Apakah pekerjaan jahit satu komponen dapat dibagi ke beberapa karyawan dan bagaimana pembagian qty-nya.
-- Titik status yang dianggap selesai jahit untuk masuk payroll (misalnya setelah Proses Jahit, bukan menunggu QC & Packing).
+1. Satu komponen boleh dibagi ke beberapa penjahit.
+2. Qty masuk perhitungan borongan ketika proses jahit komponen dinyatakan selesai, tidak perlu menunggu QC & Packing.
+3. Hanya Owner yang boleh membuat atau mengubah master tarif borongan.
+4. Semua pcs termasuk bonus dihitung, tetapi bonus harus tercatat pada komponen yang benar.
+5. CS dapat memilih komponen/produk dalam order, tetapi tidak dapat mengubah tarif. Jika diperlukan pengecualian tarif, Owner yang mengubah/menyetujui melalui kontrol khusus dan alasan perubahan tercatat.
 
-Dokumen ini menetapkan struktur dan rumus, bukan nominal tarif. Tidak ada perubahan database atau aplikasi produksi yang dilakukan.
+## 11. Rancangan detail alokasi penjahit
+
+Setiap komponen mempunyai target qty jahit. Owner/Produksi yang berwenang membagi target tersebut ke beberapa penjahit. Contoh:
+- Atasan jersey total 100 pcs: Penjahit A 60 pcs, Penjahit B 40 pcs.
+- Celana jersey total 100 pcs: Penjahit A 30 pcs, Penjahit C 70 pcs.
+
+Sistem harus membedakan:
+- `assigned_qty`: target yang dialokasikan kepada penjahit.
+- `completed_qty`: jumlah yang benar-benar selesai dijahit.
+- `payroll_qty`: jumlah selesai yang sudah masuk perhitungan borongan.
+
+Validasi:
+- Total assigned_qty untuk satu komponen tidak boleh melebihi target qty komponen.
+- Total completed_qty seorang penjahit tidak boleh melebihi assigned_qty-nya.
+- Total completed_qty semua penjahit tidak boleh melebihi qty komponen.
+- Jika pekerjaan dibagi ulang, catat perubahan alokasi dan jangan menghapus riwayat pekerjaan yang sudah selesai.
+- Hanya qty yang ditandai selesai jahit yang menjadi sumber payroll. Qty yang masih dikerjakan atau menunggu jahit tidak dihitung.
+- Jika penyelesaian dilakukan bertahap, setiap batch selesai menyimpan tanggal/waktu dan qty, sehingga dapat masuk periode payroll yang benar.
+
+## 12. Model data lanjutan yang direkomendasikan
+
+Selain tabel produk dan ukuran pada draft awal, rancangan implementasi memerlukan:
+- `project_order_sewing_components`: komponen jahit per produk (atasan, celana, dan komponen lain), ukuran, qty berbayar/bonus, tarif snapshot, dan status jahit.
+- `sewing_rate_catalog`: master tarif per jenis komponen, tarif aktif, masa berlaku, dan catatan tingkat kesulitan. Hak ubah hanya Owner.
+- `project_order_sewing_assignments`: alokasi target qty per penjahit dan komponen.
+- `project_order_sewing_completions`: batch qty selesai jahit per alokasi, penjahit, dan timestamp.
+- `project_order_payroll_sources`: sumber payroll per completion batch, periode, karyawan, divisi, qty, rate, amount, dengan unique key untuk mencegah duplikasi.
+
+Keterkaitan:
+`Project Order → Product → Sewing Component → Assignment → Completion Batch → Payroll Source → Payroll Summary`
+
+Nominal tarif di master dan snapshot tidak boleh diedit oleh CS. Snapshot transaksi tidak berubah jika Owner memperbarui master tarif untuk pesanan baru. Perubahan tarif pada order berjalan harus menggunakan tindakan Owner yang tercatat di audit log, sebelum sumber payroll dibuat.
+
+## 13. Keamanan dan audit
+
+- RLS master tarif: Owner boleh SELECT/INSERT/UPDATE/disable; CS dan Produksi hanya boleh membaca tarif aktif yang dibutuhkan form.
+- RLS alokasi: akses sesuai role yang disetujui; CS tidak boleh mengubah tarif.
+- RLS completion: Produksi dapat melaporkan hasil selesai jahit sesuai hak akses; Owner dapat koreksi dengan audit.
+- Payroll sources tidak boleh diubah CS; Owner/payroll role yang berwenang melakukan koreksi.
+- Jangan menambah payroll ke tabel ringkasan dengan increment langsung. Upsert source idempotent lalu hitung ulang ringkasan dari sumber.
+- Tidak boleh ada trigger atau fungsi yang memberi hak update tarif ke role selain Owner.
+
+Dokumen ini menetapkan struktur dan rumus, bukan nominal tarif. Belum ada perubahan database atau aplikasi produksi yang dilakukan.
