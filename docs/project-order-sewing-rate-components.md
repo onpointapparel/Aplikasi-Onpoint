@@ -36,7 +36,7 @@ Field konseptual per komponen:
 - `sewing_eligible`: apakah komponen ini dihitung untuk borongan jahit.
 - `rate_source`: DEFAULT / OVERRIDE, untuk membedakan tarif standar dan tarif yang disepakati khusus.
 
-Tarif jersey atasan, celana jersey, kaos biasa, hoodie, dan komponen lain dapat berbeda. Jangan mengunci nominal tarif dalam kode. Owner dapat mengatur tarif standar dan CS dapat memilih tarif yang sesuai; perubahan khusus per pesanan harus tersimpan sebagai snapshot tarif agar perubahan tarif standar di masa depan tidak mengubah payroll order lama.
+Tarif jersey atasan, celana jersey, kaos biasa, hoodie, dan komponen lain dapat berbeda. Jangan mengunci nominal tarif dalam kode. Hanya Owner yang dapat mengatur atau mengubah tarif. CS dapat memilih komponen dan tarif aktif yang telah disediakan, tetapi tidak dapat mengedit nominal. Setiap transaksi menyimpan snapshot tarif agar perubahan tarif standar di masa depan tidak mengubah order lama.
 
 ## 4. Aturan kuantitas dan bonus
 
@@ -77,8 +77,9 @@ Saran form:
 ### Form Project Order
 - CS memilih jenis produk dan mode satuan/stel.
 - Komponen jahit terbentuk sesuai produk.
-- Tarif per komponen diambil dari konfigurasi tarif standar.
-- Owner/CS yang berwenang dapat melakukan override dengan alasan.
+- Tarif per komponen diambil dari konfigurasi tarif standar yang dikelola Owner.
+- CS tidak dapat mengubah nominal tarif atau melakukan override.
+- Jika ada pengecualian harga borongan, Owner melakukan perubahan/approval dengan alasan yang tercatat.
 - Sistem menyimpan snapshot tarif dan kuantitas komponen.
 
 ### SPK
