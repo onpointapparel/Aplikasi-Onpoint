@@ -1,0 +1,93 @@
+# Project Order — Rancangan Integrasi (Draft)
+
+Status: rancangan teknis; belum diterapkan ke database atau aplikasi produksi.
+
+## Tujuan dan keputusan yang sudah disepakati
+
+- Project Order adalah jenis input order alternatif untuk pesanan total minimal 100 pcs.
+- Satu project adalah satu transaksi utama pada sistem ONPOINT.
+- Satu project dapat memuat beberapa jenis produk, masing-masing dengan spesifikasi, ukuran/qty, bahan, metode aplikasi, harga, file desain, dan status produksi sendiri.
+- Project tetap memakai pelanggan, invoice, pembayaran, dan laporan keuangan utama.
+- Setiap pembayaran dicatat satu kali pada tabel pembayaran utama dengan satu `order_id`.
+- Data rincian produk harus dapat dicetak ke SPK dan dipantau pada sistem produksi.
+- Data produksi yang selesai harus dapat menjadi sumber perhitungan gaji borongan tanpa menghitung qty dua kali.
+
+## Temuan dari implementasi saat ini
+
+1. `orders` adalah induk transaksi. Kolomnya memuat identitas pelanggan, status order, deadline, DP, total qty, total harga, dan ringkasan bahan/metode sablon.
+2. `order_items` saat ini berisi baris ukuran: kategori, ukuran, lengan, qty, harga, subtotal, dan bonus. Bukan daftar jenis produk yang berdiri sendiri.
+3. `payments.order_id` menghubungkan seluruh transaksi pembayaran dengan satu order. Alur ini harus dipertahankan.
+4. Form reguler menyimpan spesifikasi kain dan sablon pada tingkat order, sedangkan baris ukuran disimpan di `order_items`.
+5. Status produksi reguler disimpan di `orders.status` dan dipilih pada tingkat order.
+6. Sinkronisasi gaji Jahit sekarang mengumpulkan qty dari order berstatus `QC & Packing` atau `Selesai / Lunas` dalam periode berdasarkan tanggal update order. Ini belum cukup rinci untuk project multi-produk.
+7. Gaji Sablon saat ini dicatat manual dan menambahkan qty ke snapshot karyawan/periode.
+
+## Model data yang disarankan
+
+### Tetap gunakan tabel utama
+
+- `orders`: satu baris untuk satu transaksi reguler atau satu Project Order. Tambahkan penanda jenis order (misalnya `order_type` dengan nilai `REGULAR` / `PROJECT`) setelah pemeriksaan kompatibilitas.
+- `customers`: gunakan pelanggan yang sama.
+- `payments`: tetap satu sumber pembayaran, dengan `order_id` menunjuk ke induk order.
+- `expenses` dan laporan keuangan: tetap memakai jalur yang ada; jangan membuat pemasukan project terpisah yang kemudian dijumlahkan lagi.
+
+### Tambahan khusus Project Order
+
+Buat tabel `project_order_products` untuk daftar jenis produk di dalam satu order:
+
+- `product_id` (primary key)
+- `order_id` (relasi ke `orders.order_id`)
+- `product_name` / jenis produk (contoh: Jersey, Hoodie, Kaos)
+- `fabric`, `print_method`, `color`, `specifications`
+- `design_file_url` atau referensi file desain
+- `qty_total`, `unit_price`, `subtotal`
+- `production_status`, `sort_order`, `created_at`, `updated_at`
+
+Buat tabel `project_order_product_sizes` untuk rincian ukuran per produk:
+
+- `product_size_id` (primary key)
+- `product_id` (relasi ke `project_order_products.product_id`)
+- `category`, `size`, `sleeve`, `qty`
+- `unit_price`, `subtotal`, `bonus`
+
+Nama tabel dan tipe kolom masih usulan. Constraint, indeks, RLS, dan format ID ditetapkan setelah audit lengkap dan sebelum migrasi.
+
+## Aturan integrasi
+
+1. Satu Project Order = satu row di `orders`; jumlah order dashboard tidak boleh dihitung dari jumlah produk.
+2. Total qty dan total harga induk dihitung dari seluruh produk/ukuran. Nilai ini menjadi ringkasan order utama.
+3. Invoice dan pembayaran tetap menunjuk ke `orders.order_id`. Jangan menyalin pembayaran ke tabel project.
+4. SPK Project Order menampilkan satu induk order dan semua produk beserta rincian ukuran/spec masing-masing.
+5. Monitoring produksi menampilkan status per produk. Status project/induk hanya ringkasan agregat dan tidak boleh menimpa status produk.
+6. Order reguler tetap menggunakan jalur lama selama modul Project Order diuji.
+7. Payroll Jahit/Sablon perlu memakai sumber produksi yang jelas dan idempotent. Jangan sekadar menambahkan total qty project ke perhitungan lama, karena itu berisiko menghitung qty yang sama dua kali.
+8. Untuk payroll, rancangan lanjutan perlu menyimpan jejak sumber qty per order/produk, periode, divisi, dan karyawan. Snapshot payroll yang sudah dibayar tidak boleh berubah diam-diam ketika data produksi diedit.
+
+## Status produksi per produk (usulan awal)
+
+- Menunggu Desain
+- Desain Disetujui
+- Persiapan Produksi
+- Proses Produksi
+- Quality Control
+- Selesai
+- Dikirim / Diambil
+
+Status dan perpindahan final harus diselaraskan dengan tahapan produksi ONPOINT yang sudah berjalan.
+
+## Tahapan implementasi yang aman
+
+1. Selesaikan audit pemetaan SPK, produksi, normalisasi order, dashboard, dan keuangan.
+2. Finalisasi ERD dan aturan hitung total/qty serta status agregat.
+3. Buat file migrasi SQL draft di branch fitur saja; jangan jalankan di Supabase produksi.
+4. Bangun form Project Order dan detail project di branch fitur.
+5. Integrasikan SPK dan monitoring produksi.
+6. Bangun sumber payroll yang dapat diaudit dan mencegah duplikasi.
+7. Uji skenario end-to-end dengan data dummy: project 100+ pcs, beberapa produk, DP/cicilan, perubahan status parsial, SPK, payroll, dan rekonsiliasi dashboard/keuangan.
+8. Setelah hasil uji disetujui, baru rencanakan penerapan ke lingkungan yang aman. Produksi hanya setelah persetujuan eksplisit dan backup.
+
+## Belum dilakukan
+
+- Tidak ada SQL yang dijalankan untuk mengubah struktur atau isi database.
+- Tidak ada perubahan pada `main`.
+- Belum ada perubahan pada form reguler, SPK, produksi, pembayaran, atau payroll.
