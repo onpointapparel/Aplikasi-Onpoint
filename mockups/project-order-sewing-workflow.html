@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ONPOINT · Sewing Workflow Prototype</title>
+<style>
+:root{--navy:#101d38;--blue:#2478ed;--purple:#7156e9;--bg:#f3f6fb;--ink:#17243b;--muted:#718096;--line:#e5eaf2;--green:#0e9f6e;--amber:#d97706;--red:#e05252}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px Inter,system-ui,sans-serif;color:var(--ink)}header{background:linear-gradient(110deg,var(--navy),#203e6c);color:#fff;padding:24px max(20px,calc((100vw - 1180px)/2))}header small{letter-spacing:.14em;color:#a9c8f7;font-weight:800}header h1{margin:8px 0;font-size:25px}header p{margin:0;color:#d5e3f8;font-size:13px}.wrap{max-width:1180px;margin:auto;padding:22px 18px}.notice{padding:13px 15px;background:#fff8e8;border:1px solid #f6dfad;color:#875a0b;border-radius:12px;margin-bottom:16px;font-size:12px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.card,.panel{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 5px 18px #182f5208}.card{padding:16px}.card small{color:var(--muted)}.card b{display:block;font-size:23px;margin-top:7px}.panel{padding:18px;margin-bottom:16px}.panel h2{font-size:15px;margin:0 0 5px}.sub{font-size:12px;color:var(--muted);margin-bottom:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.fields{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.fields label{font-size:11px;font-weight:750;color:#53627a}.fields input,.fields select{display:block;width:100%;margin-top:5px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink)}button{border:0;border-radius:9px;padding:10px 13px;font-weight:750;cursor:pointer;background:#eaf3ff;color:#2469c7}button.primary{background:linear-gradient(110deg,#237be9,#7156e9);color:white}button:disabled{opacity:.45;cursor:not-allowed}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}table{border-collapse:collapse;width:100%;min-width:650px}th{text-align:left;background:#f8fafd;color:#75839a;font-size:10px;text-transform:uppercase;padding:11px}td{padding:11px;border-top:1px solid #eef1f6;font-size:12px} .scroll{overflow:auto}.pill{display:inline-block;border-radius:20px;padding:4px 8px;font-size:10px;font-weight:800;background:#e7f8f0;color:#087b52}.muted{color:var(--muted)}.error{color:var(--red);font-size:11px;margin-top:8px;min-height:15px}.success{color:var(--green);font-size:11px;margin-top:8px;min-height:15px}.rate{font-weight:800;color:#315a9a}.footer{font-size:11px;color:var(--muted);padding:10px 0 30px}
+@media(max-width:760px){.cards{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}.fields{grid-template-columns:1fr}header h1{font-size:21px}}
+</style></head><body>
+<header><small>ONPOINT APPAREL · FEATURE / PROJECT-ORDER</small><h1>Simulasi Alokasi & Borongan Jahit</h1><p>Prototype interaktif untuk menguji pembagian penjahit, penyelesaian bertahap, dan hitung upah per komponen.</p></header>
+<main class="wrap">
+<div class="notice"><b>Aturan yang sudah disetujui:</b> atasan jersey dan celana memiliki tarif berbeda; satu komponen boleh dibagi ke beberapa penjahit; upah dihitung saat batch selesai jahit; semua pcs termasuk bonus dihitung. Nominal tarif di bawah hanya simulasi, bukan tarif resmi.</div>
+<div class="cards"><div class="card"><small>Total target jahit</small><b id="targetTotal">200 pcs</b></div><div class="card"><small>Total dialokasikan</small><b id="assignedTotal">200 pcs</b></div><div class="card"><small>Total selesai jahit</small><b id="completedTotal">100 pcs</b></div><div class="card"><small>Total upah selesai</small><b id="payTotal">Rp600.000</b></div></div>
+<div class="grid">
+<section class="panel"><h2>1. Komponen & Tarif Snapshot</h2><div class="sub">Tarif dikunci oleh Owner saat order dibuat. Perubahan master tarif tidak mengubah order lama.</div>
+<div class="scroll"><table><thead><tr><th>Komponen</th><th>Qty berbayar</th><th>Bonus</th><th>Target</th><th>Tarif / pcs</th></tr></thead><tbody id="componentRows"></tbody></table></div>
+</section>
+<section class="panel"><h2>2. Alokasikan ke Penjahit</h2><div class="sub">Jumlah alokasi aktif tidak boleh melebihi target komponen.</div>
+<div class="fields"><label>Komponen<select id="assignComponent"></select></label><label>Penjahit<select id="assignWorker"><option>Penjahit A</option><option>Penjahit B</option><option>Penjahit C</option></select></label><label>Qty dialokasikan<input id="assignQty" type="number" min="1" value="10"></label><label>Catatan<input id="assignNote" placeholder="Opsional"></label></div><div class="actions"><button class="primary" onclick="addAssignment()">Simpan Alokasi</button></div><div id="assignMsg" class="error"></div>
+</section></div>
+<section class="panel"><h2>3. Laporan Batch Selesai Jahit</h2><div class="sub">Masukkan kuantitas yang benar-benar selesai. Sistem memeriksa sisa alokasi dan menghitung upah otomatis.</div>
+<div class="fields"><label>Alokasi / Penjahit<select id="completionAssignment"></select></label><label>Qty selesai pada batch ini<input id="completionQty" type="number" min="1" value="10"></label></div><div class="actions"><button class="primary" onclick="addCompletion()">Catat Selesai Jahit</button></div><div id="completionMsg" class="error"></div>
+</section>
+<section class="panel"><h2>4. Rincian Alokasi & Penyelesaian</h2><div class="scroll"><table><thead><tr><th>Komponen</th><th>Penjahit</th><th>Dialokasikan</th><th>Selesai</th><th>Sisa</th><th>Tarif</th><th>Upah selesai</th></tr></thead><tbody id="assignmentRows"></tbody></table></div></section>
+<section class="panel"><h2>5. Rekap Upah per Penjahit</h2><div class="scroll"><table><thead><tr><th>Penjahit</th><th>Qty selesai</th><th>Nominal upah</th></tr></thead><tbody id="workerRows"></tbody></table></div></section>
+<div class="footer">Data hanya tersimpan sementara di halaman prototype (state browser). Belum terhubung ke Supabase, payroll utama, atau aplikasi produksi.</div>
+</main>
+<script>
+const components=[
+{id:"top",name:"Atasan Jersey",paid:95,bonus:5,rate:7000},
+{id:"short",name:"Celana Jersey",paid:95,bonus:5,rate:5000}
+];
+const workers=["Penjahit A","Penjahit B","Penjahit C"];
+let assignments=[
+{id:"a1",component:"top",worker:"Penjahit A",qty:60,note:"",completed:40},
+{id:"a2",component:"top",worker:"Penjahit B",qty:40,note:"",completed:20},
+{id:"a3",component:"short",worker:"Penjahit A",qty:30,note:"",completed:20},
+{id:"a4",component:"short",worker:"Penjahit C",qty:70,note:"",completed:20}
+];
+const rupiah=n=>"Rp"+Number(n).toLocaleString("id-ID");
+function render(){
+ const target=components.reduce((s,c)=>s+c.paid+c.bonus,0);
+ const assigned=assignments.reduce((s,a)=>s+a.qty,0);
+ const completed=assignments.reduce((s,a)=>s+a.completed,0);
+ const pay=assignments.reduce((s,a)=>s+a.completed*components.find(c=>c.id===a.component).rate,0);
+ document.getElementById("targetTotal").textContent=target+" pcs";
+ document.getElementById("assignedTotal").textContent=assigned+" pcs";
+ document.getElementById("completedTotal").textContent=completed+" pcs";
+ document.getElementById("payTotal").textContent=rupiah(pay);
+ document.getElementById("componentRows").innerHTML=components.map(c=>`<tr><td><b>${c.name}</b></td><td>${c.paid}</td><td>${c.bonus}</td><td><b>${c.paid+c.bonus}</b></td><td class="rate">${rupiah(c.rate)}</td></tr>`).join("");
+ document.getElementById("assignComponent").innerHTML=components.map(c=>`<option value="${c.id}">${c.name}</option>`).join("");
+ document.getElementById("completionAssignment").innerHTML=assignments.map(a=>`<option value="${a.id}">${components.find(c=>c.id===a.component).name} · ${a.worker} (sisa ${a.qty-a.completed})</option>`).join("");
+ document.getElementById("assignmentRows").innerHTML=assignments.map(a=>{const c=components.find(c=>c.id===a.component);return `<tr><td>${c.name}</td><td>${a.worker}</td><td>${a.qty}</td><td>${a.completed}</td><td>${a.qty-a.completed}</td><td>${rupiah(c.rate)}</td><td><b>${rupiah(a.completed*c.rate)}</b></td></tr>`}).join("");
+ document.getElementById("workerRows").innerHTML=workers.map(w=>{const rows=assignments.filter(a=>a.worker===w);const q=rows.reduce((s,a)=>s+a.completed,0);const amount=rows.reduce((s,a)=>s+a.completed*components.find(c=>c.id===a.component).rate,0);return `<tr><td><b>${w}</b></td><td>${q}</td><td><b>${rupiah(amount)}</b></td></tr>`}).join("");
+}
+function addAssignment(){
+ const id=document.getElementById("assignComponent").value, worker=document.getElementById("assignWorker").value, qty=Number(document.getElementById("assignQty").value);
+ const c=components.find(x=>x.id===id), used=assignments.filter(a=>a.component===id).reduce((s,a)=>s+a.qty,0), msg=document.getElementById("assignMsg");
+ if(!Number.isInteger(qty)||qty<1){msg.textContent="Qty alokasi harus berupa bilangan bulat minimal 1.";return}
+ if(used+qty>c.paid+c.bonus){msg.textContent="Alokasi melebihi target komponen. Sisa yang dapat dialokasikan: "+(c.paid+c.bonus-used)+" pcs.";return}
+ assignments.push({id:"a"+Date.now(),component:id,worker,qty,note:document.getElementById("assignNote").value,completed:0});msg.className="success";msg.textContent="Alokasi tersimpan pada simulasi.";render();
+}
+function addCompletion(){
+ const id=document.getElementById("completionAssignment").value, qty=Number(document.getElementById("completionQty").value), a=assignments.find(x=>x.id===id), msg=document.getElementById("completionMsg");
+ if(!a){msg.textContent="Pilih alokasi penjahit.";return}
+ if(!Number.isInteger(qty)||qty<1){msg.textContent="Qty selesai harus berupa bilangan bulat minimal 1.";return}
+ const remain=a.qty-a.completed;if(qty>remain){msg.textContent="Qty selesai melebihi sisa alokasi ("+remain+" pcs).";return}
+ a.completed+=qty;msg.className="success";msg.textContent="Batch selesai jahit tercatat. Upah bertambah "+rupiah(qty*components.find(c=>c.id===a.component).rate)+".";render();
+}
+render();
+</script></body></html>
