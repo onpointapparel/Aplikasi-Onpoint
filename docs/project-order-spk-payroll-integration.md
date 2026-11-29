@@ -64,7 +64,7 @@ Required safeguards:
 - Do not add Project Order quantities into the existing aggregate snapshot by a blind increment; re-running sync would duplicate the amount.
 - Do not infer completion date from a later unrelated parent-order edit. Project product completion needs a dedicated status-change timestamp/log.
 - Do not assume every product attracts the same Jahit or Sablon rate. Rate and eligible division should be explicit per product or per payroll source row.
-- Include bonus/free pieces only according to an explicit payroll rule approved by the owner; current regular Jahit sync includes all production pieces.
+- **Owner-approved Project Order rule (2026-11-30): all production pieces, including free/bonus pieces, count toward Jahit piecework quantity.** This rule applies to Project Order. Preserve the current regular-order behavior unless separately approved for change.
 
 ### Recommended future payroll source ledger
 
@@ -107,7 +107,7 @@ For regular orders, a compatible source identity should also be considered if th
 - Closed periods reject new or changed source snapshots.
 - Bonus-piece treatment is tested against the owner-approved payroll policy.
 
-## 7. Explicit non-actions
+## 7. Confirmed payroll rule\n\nThe owner confirmed that all Project Order pieces count toward Jahit piecework, including free/bonus pieces. For example, 95 paid pieces plus 5 bonus pieces produce 100 payable piecework units. The rate remains employee/product configuration and is not fixed by this rule. This confirmation does not change the existing regular-order payroll implementation.\n\n## 8. Explicit non-actions
 - No SQL migration was applied.
 - No production Supabase data was written.
 - No production branch or live application file was changed.
