@@ -1703,7 +1703,7 @@
         function formatPaymentDate(value) {
             if (!value) return '-';
             const raw = String(value).trim();
-            const match = raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+            const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
             const date = match
                 ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
                 : new Date(raw);
@@ -2665,7 +2665,7 @@
             if (!deadlineStr) return '<span class="bg-slate-100 text-slate-600 text-[10px] px-2 py-0.5 rounded font-bold">-</span>';
 
             // Parse YYYY-MM-DD sebagai tanggal kalender lokal tanpa pergeseran UTC.
-            const match = String(deadlineStr).match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+            const match = String(deadlineStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
             const target = match
                 ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
                 : new Date(deadlineStr);
@@ -4287,9 +4287,9 @@
             }
 
             const regularGross = (() => {
-                const match = regularNote.match(/Rp[\\d.,]+/);
+                const match = regularNote.match(/Rp[\d.,]+/);
                 if (!match) return 0;
-                return Number(match[0].replace(/[^\\d]/g, '')) || 0;
+                return Number(match[0].replace(/[^\d]/g, '')) || 0;
             })();
             const projectGross = projectRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
             const projectQty = projectRows.reduce((sum, row) => sum + Number(row.qty || 0), 0);
