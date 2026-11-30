@@ -1465,6 +1465,20 @@
         </div>
     </div>
 
+    <!-- MODAL RINCIAN BORONGAN PAYROLL -->
+    <div id="modalPayrollBreakdown" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
+                <div><h3 class="font-bold text-sm">Rincian Borongan Jahit</h3><p id="payroll-breakdown-subtitle" class="text-[10px] text-slate-300 mt-1"></p></div>
+                <button onclick="closePayrollBreakdown()" class="text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="payroll-breakdown-content" class="p-5 overflow-y-auto text-xs space-y-4">
+                <div class="text-center text-slate-400 py-8">Memuat rincian...</div>
+            </div>
+            <div class="p-4 border-t flex justify-end"><button onclick="closePayrollBreakdown()" class="px-4 py-2 bg-slate-100 rounded-lg font-bold text-xs">Tutup</button></div>
+        </div>
+    </div>
+
     <!-- JAVASCRIPT APP ENGINE -->
     <script>
         // CORE DATA STATE
@@ -4201,9 +4215,10 @@
                     const p = getPayrollPaidFor(period.period_id, e.id);
                     const r = Math.max(0, t - p);
                     const st = payrollStatus(t, p);
-                    const action = r > 0 && periodOpen
-                        ? `<button onclick="openPayrollPaymentModal('${e.id}')" class="px-2 py-1.5 bg-emerald-100 text-emerald-700 rounded-lg font-bold">Bayar</button>`
-                        : '';
+                    const action = `<div class="flex justify-center gap-1 flex-wrap">
+                        <button onclick="openPayrollBreakdown('${e.id}')" class="px-2 py-1.5 bg-blue-100 text-blue-700 rounded-lg font-bold">Rincian</button>
+                        ${r > 0 && periodOpen ? `<button onclick="openPayrollPaymentModal('${e.id}')" class="px-2 py-1.5 bg-emerald-100 text-emerald-700 rounded-lg font-bold">Bayar</button>` : ''}
+                    </div>`;
                     return `<tr>
                         <td class="p-3 font-bold">${e.name}</td>
                         <td class="p-3">${e.type}</td>
@@ -4220,6 +4235,87 @@
             empBody.innerHTML = employees.length
                 ? employees.map(e => `<tr><td class="p-3 font-bold">${e.name}</td><td class="p-3">${e.type}</td><td class="p-3 font-bold">${formatRp(e.rate)}</td><td class="p-3">${e.active !== false ? 'Aktif' : 'Nonaktif'}</td><td class="p-3 text-center"><button onclick="editEmployeeRate('${e.id}')" class="text-brand-600 font-bold">Ubah Tarif</button></td></tr>`).join('')
                 : `<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada karyawan.</td></tr>`;
+        }
+
+        function payrollSafeText(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        }
+
+        function closePayrollBreakdown() {
+            const modal = document.getElementById('modalPayrollBreakdown');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function openPayrollBreakdown(employeeId) {
+            const period = getActivePayrollPeriod();
+            const employee = appData.employees.find(e => String(e.id) === String(employeeId));
+            if (!period || !employee) return showToast('Data periode atau karyawan tidak ditemukan.', 'error');
+
+            const modal = document.getElementById('modalPayrollBreakdown');
+            const content = document.getElementById('payroll-breakdown-content');
+            document.getElementById('payroll-breakdown-subtitle').innerText = employee.name + ' • ' + period.period_name;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            content.innerHTML = '<div class="text-center text-slate-400 py-8"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Memuat rincian...</div>';
+
+            const item = getPayrollEmployeeItem(period.period_id, employee.id);
+            const paid = getPayrollPaidFor(period.period_id, employee.id);
+            const notes = String(item?.notes || '');
+            const regularNote = notes.split('|').find(x => x.trim().startsWith('Reguler:')) || '';
+            let projectRows = [];
+            let projectError = '';
+
+            if (String(employee.type || '').toLowerCase() === 'jahit') {
+                const { data, error } = await supabaseClient
+                    .from('project_order_payroll_sources')
+                    .select('payroll_source_id,completion_id,qty,rate_per_piece,amount,created_at')
+                    .eq('period_id', period.period_id)
+                    .eq('employee_id', employee.id)
+                    .eq('division', 'Jahit')
+                    .order('created_at', { ascending: true });
+                if (error) {
+                    if (error.code === '42P01' || error.code === 'PGRST205') {
+                        projectError = 'Ledger Project Order belum tersedia pada database ini. Rincian Project Order akan muncul setelah migrasi disetujui dan diterapkan.';
+                    } else {
+                        projectError = 'Gagal memuat rincian Project Order: ' + error.message;
+                    }
+                } else {
+                    projectRows = data || [];
+                }
+            }
+
+            const regularGross = (() => {
+                const match = regularNote.match(/Rp[\d.,]+/);
+                if (!match) return 0;
+                return Number(match[0].replace(/[^\d]/g, '')) || 0;
+            })();
+            const projectGross = projectRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+            const projectQty = projectRows.reduce((sum, row) => sum + Number(row.qty || 0), 0);
+            const total = Number(item?.gross_amount || 0);
+            const projectHtml = projectRows.length ? `
+                <div class="border rounded-xl overflow-hidden">
+                    <div class="px-3 py-2 bg-blue-50 font-black text-blue-800">Project Order · ${projectQty} pcs · ${formatRp(projectGross)}</div>
+                    <div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-slate-50"><tr><th class="p-2">ID Batch</th><th class="p-2">Qty selesai</th><th class="p-2">Tarif / pcs</th><th class="p-2">Upah</th></tr></thead><tbody>
+                    ${projectRows.map(row => `<tr class="border-t"><td class="p-2 font-mono">${payrollSafeText(row.completion_id)}</td><td class="p-2">${Number(row.qty || 0)} pcs</td><td class="p-2">${formatRp(row.rate_per_piece)}</td><td class="p-2 font-bold">${formatRp(row.amount)}</td></tr>`).join('')}
+                    </tbody></table></div>
+                </div>` : (projectError ? `<div class="p-3 rounded-lg bg-amber-50 text-amber-800">${payrollSafeText(projectError)}</div>` : `<div class="p-3 rounded-lg bg-slate-50 text-slate-500">Belum ada sumber borongan Project Order pada periode ini.</div>`);
+
+            content.innerHTML = `
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                    <div class="bg-slate-50 rounded-lg p-3"><div class="text-slate-500">Total qty</div><b class="text-lg">${Number(item?.qty || 0)} pcs</b></div>
+                    <div class="bg-slate-50 rounded-lg p-3"><div class="text-slate-500">Total upah</div><b class="text-lg">${formatRp(total)}</b></div>
+                    <div class="bg-emerald-50 rounded-lg p-3"><div class="text-emerald-700">Sudah dibayar</div><b class="text-lg text-emerald-700">${formatRp(paid)}</b></div>
+                    <div class="bg-amber-50 rounded-lg p-3"><div class="text-amber-700">Sisa</div><b class="text-lg text-amber-700">${formatRp(Math.max(0,total-paid))}</b></div>
+                </div>
+                <div class="border rounded-xl p-3 space-y-2">
+                    <div class="font-black">Order Reguler</div>
+                    <div class="flex justify-between"><span class="text-slate-500">${payrollSafeText(regularNote || 'Tidak ada rincian reguler pada catatan payroll.')}</span><b>${formatRp(regularGross)}</b></div>
+                </div>
+                ${projectHtml}
+                <div class="text-[10px] text-slate-400">Tarif Project Order ditampilkan dari snapshot sumber batch. Tarif rata-rata pada ringkasan payroll bukan tarif komponen.</div>
+            `;
         }
 
         function selectPayrollPeriod(id) {
