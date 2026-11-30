@@ -4277,7 +4277,7 @@
                     .order('completed_at', { ascending: true });
                 if (error) {
                     if (error.code === '42P01' || error.code === 'PGRST205') {
-                        projectError = 'View rincian Project Order belum tersedia. Terapkan SQL bridge pada database staging setelah mendapat persetujuan.';
+                        projectError = 'View rincian Project Order belum tersedia. SQL tambahan belum diterapkan pada database utama.';
                     } else {
                         projectError = 'Gagal memuat rincian Project Order: ' + error.message;
                     }
@@ -4485,8 +4485,8 @@
                     .eq('employee_id', emp.id)
                     .eq('division', 'Jahit');
                 if (error) {
-                    // Tabel baru belum tersedia pada database sampai draft migrasi
-                    // disetujui dan diterapkan. Jangan menggagalkan sync reguler.
+                    // Tabel baru belum tersedia pada database utama karena SQL tambahan
+                    // masih menunggu peninjauan dan persetujuan. Sync reguler tetap berjalan.
                     const missingTable = error.code === '42P01' || error.code === 'PGRST205';
                     if (!missingTable) throw sbError(error, 'Gagal membaca sumber borongan Project Order.');
                 } else {
