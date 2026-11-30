@@ -143,3 +143,24 @@ Policy saat ini yang broad harus ditangani sebagai pekerjaan keamanan terpisah; 
 ## 9. Batasan audit
 
 Audit ini hanya membaca metadata skema, constraint, policy RLS, dan kode frontend di branch. Tidak ada SELECT isi nama karyawan atau nominal gaji individual, tidak ada DDL/DML, tidak ada perubahan pada Supabase, dan tidak ada perubahan branch `main`.
+
+
+## 10. Implementasi awal agregasi di frontend branch (30 November 2026)
+
+File `index.html` pada branch `feature/project-order` telah diperbarui pada fungsi `syncJahitPayroll()`:
+
+- Order reguler secara eksplisit mengecualikan `orderType/order_type = PROJECT`.
+- Sumber Project Order dibaca dari `project_order_payroll_sources`, difilter berdasarkan periode, karyawan terpilih, dan divisi Jahit.
+- Qty dan nominal Project Order dijumlahkan dari ledger; proses ini bersifat read-and-recompute, bukan increment, sehingga klik sinkron berulang tidak menambah nilai sumber.
+- Total payroll dihitung sebagai `regularQty + projectQty` dan `regularGross + projectGross`.
+- Tarif ringkasan disimpan sebagai tarif rata-rata tertimbang; rincian tarif per komponen tetap berada di ledger.
+- Nilai pembayaran yang sudah tercatat tetap dibaca dari `payroll_payments`; sinkronisasi tidak membuat pembayaran.
+
+### Batasan implementasi awal
+
+- Pemilihan karyawan masih mengikuti perilaku UI lama: sinkronisasi satu karyawan Jahit per tindakan. Operator perlu mengulangi untuk karyawan lain.
+- Untuk order reguler, fungsi lama masih menganggap semua order reguler eligible sebagai milik karyawan yang dipilih. Ini mempertahankan perilaku lama dan perlu ditinjau sebelum produksi jika order reguler perlu dialokasikan ke banyak penjahit.
+- Jika tabel ledger Project Order belum ada, error relasi tidak ditemukan ditangani sebagai belum ada sumber Project Order agar sinkronisasi reguler tetap berjalan. Error lain membatalkan sinkronisasi.
+- Ini belum aman untuk produksi sampai SQL bridge, RLS, dan refactor sumber order reguler diuji di staging. Perlu juga memverifikasi bahwa data `appData.orders` memuat `order_type` dengan mapping yang benar.
+- Fungsi frontend ini bukan pengganti transaksi database atomik. Penguncian periode, otorisasi Owner, validasi sumber, dan agregasi final harus ditegakkan di database/server.
+
