@@ -468,6 +468,20 @@
                         </span>
                     </div>
 
+                    <div class="px-6 pt-5 flex gap-3 border-b">
+<button type="button" onclick="setOrderEntryMode('regular')" class="px-4 py-2 rounded-lg text-xs font-bold bg-slate-900 text-white">Order Reguler</button>
+<button type="button" onclick="setOrderEntryMode('project')" class="px-4 py-2 rounded-lg text-xs font-bold bg-violet-100 text-violet-700">Project Order · Min. 100 Pcs</button></div>
+<form id="form-project-order" onsubmit="handleSaveProjectOrder(event)" class="hidden p-6 space-y-5">
+<div class="rounded-xl bg-violet-50 border border-violet-200 p-4 text-sm text-violet-900"><b>Project Order</b> — satu nomor order untuk beberapa jenis produk. Minimum total 100 pcs.</div>
+<div class="grid md:grid-cols-3 gap-3">
+<label class="text-xs font-bold">CUSTOMER *<input id="proj-customer" required list="customer-list" class="mt-1 w-full border rounded-lg p-3"></label>
+<label class="text-xs font-bold">WHATSAPP *<input id="proj-phone" required class="mt-1 w-full border rounded-lg p-3"></label>
+<label class="text-xs font-bold">DEADLINE *<input id="proj-deadline" type="date" required class="mt-1 w-full border rounded-lg p-3"></label>
+<label class="text-xs font-bold">DP (RP)<input id="proj-dp" type="number" min="0" value="0" class="mt-1 w-full border rounded-lg p-3"></label>
+<label class="text-xs font-bold md:col-span-2">CATATAN<input id="proj-notes" class="mt-1 w-full border rounded-lg p-3"></label></div>
+<div class="flex justify-between items-center"><b>DAFTAR PRODUK</b><button type="button" onclick="addProjectProduct()" class="bg-violet-600 text-white rounded-lg px-4 py-2 text-xs font-bold">+ Tambah Produk</button></div>
+<div id="project-products-list" class="space-y-4"></div>
+<div class="bg-slate-900 text-white rounded-xl p-5 flex flex-wrap justify-between gap-4"><div><small>TOTAL QTY</small><div id="project-total-qty" class="text-2xl font-extrabold">0 Pcs</div></div><div><small>TOTAL HARGA</small><div id="project-total-price" class="text-2xl font-extrabold text-sky-300">Rp 0</div></div><button type="submit" class="bg-emerald-500 rounded-lg px-6 py-3 font-bold">Simpan Project Order</button></div></form>
                     <form id="form-new-order" onsubmit="handleSaveOrder(event)" class="p-6 space-y-6">
                         <input type="hidden" id="ord-id">
                         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -1916,6 +1930,19 @@
                     throw new Error(`Verifikasi status order gagal: database mengembalikan \"${data.status || ''}\".`);
                 }
                 return { ok:true, data };
+            }
+
+            if (action === 'saveProjectOrder') {
+                const order=payload.order||{}, products=payload.products||[], row=orderToRow({...order,orderType:'PROJECT'});
+                if(!row.order_id||!products.length) throw new Error('Data Project Order tidak lengkap.');
+                const {error:oe}=await supabaseClient.from('orders').upsert(row,{onConflict:'order_id'});
+                if(oe) throw sbError(oe,'Gagal menyimpan order induk.');
+                const productRows=products.map((p,i)=>({product_id:p.id,order_id:row.order_id,product_name:p.name,fabric:p.fabric,print_method:p.printMethod,color:p.color,specifications:p.specifications,qty_total:p.qtyTotal,unit_price:p.unitPrice,subtotal:p.subtotal,production_status:'Menunggu Desain',sort_order:i}));
+                const {error:pe}=await supabaseClient.from('project_order_products').upsert(productRows,{onConflict:'product_id'});
+                if(pe) throw sbError(pe,'Order induk tersimpan, rincian produk gagal disimpan.');
+                const sizeRows=products.flatMap(p=>p.sizes.map(z=>({product_size_id:z.id,product_id:p.id,category:z.category,size:z.size,sleeve:z.sleeve,qty:z.qty,unit_price:z.bonus?0:z.price,subtotal:z.bonus?0:z.qty*z.price,bonus:!!z.bonus})));
+                if(sizeRows.length){const {error:se}=await supabaseClient.from('project_order_product_sizes').upsert(sizeRows,{onConflict:'product_size_id'});if(se) throw sbError(se,'Produk tersimpan, rincian ukuran gagal disimpan.');}
+                return {ok:true};
             }
 
             if (action === 'saveOrder') {
@@ -3426,6 +3453,51 @@
                 document.getElementById('ord-wa').value = found.phone;
             }
         });
+
+        let projectProductCounter=0;
+        function setOrderEntryMode(mode){
+            const p=mode==='project';
+            document.getElementById('form-new-order').classList.toggle('hidden',p);
+            document.getElementById('form-project-order').classList.toggle('hidden',!p);
+            if(p&&!document.getElementById('project-products-list').children.length)addProjectProduct();
+            if(p&&!document.getElementById('proj-deadline').value)document.getElementById('proj-deadline').valueAsDate=new Date();
+        }
+        function addProjectProduct(){
+            const id='PRD-'+Date.now()+'-'+(++projectProductCounter),card=document.createElement('div');
+            card.className='project-product-card border rounded-xl p-4 space-y-3';card.dataset.id=id;
+            card.innerHTML=`<div class="flex justify-between"><b class="text-violet-700">Produk #${projectProductCounter}</b><button type="button" onclick="this.closest('.project-product-card').remove();calculateProjectOrder()" class="text-rose-600 text-xs">Hapus</button></div>
+<div class="grid md:grid-cols-3 gap-2"><input data-f="name" required placeholder="Jenis produk *" class="border rounded-lg p-2 text-sm"><input data-f="fabric" placeholder="Bahan" class="border rounded-lg p-2 text-sm"><input data-f="printMethod" placeholder="Metode aplikasi" class="border rounded-lg p-2 text-sm"><input data-f="color" placeholder="Warna" class="border rounded-lg p-2 text-sm"><input data-f="specifications" placeholder="Spesifikasi tambahan" class="border rounded-lg p-2 text-sm md:col-span-2"></div>
+<div class="flex justify-between"><b class="text-xs">UKURAN & QTY</b><button type="button" onclick="addProjectSize(this)" class="text-blue-600 text-xs">+ Ukuran</button></div><div class="project-sizes space-y-2"></div><div class="text-right text-xs">Qty: <b data-qty>0</b> · Subtotal: <b data-sum>Rp 0</b></div>`;
+            document.getElementById('project-products-list').appendChild(card);addProjectSize(card.querySelector('.project-sizes'));card.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculateProjectOrder));calculateProjectOrder();
+        }
+        function addProjectSize(target){
+            const list=target.classList?.contains('project-sizes')?target:target.closest('.project-product-card').querySelector('.project-sizes'),row=document.createElement('div');
+            row.className='project-size-row grid grid-cols-2 md:grid-cols-6 gap-2';
+            row.innerHTML=`<select data-k="category" class="border rounded p-2 text-xs"><option>Dewasa</option><option>Anak-anak</option></select><input data-k="size" required placeholder="Ukuran" class="border rounded p-2 text-xs"><select data-k="sleeve" class="border rounded p-2 text-xs"><option>Pendek</option><option>Panjang</option><option>-</option></select><input data-k="qty" type="number" min="0" value="0" class="border rounded p-2 text-xs" placeholder="Qty"><input data-k="price" type="number" min="0" value="0" class="border rounded p-2 text-xs" placeholder="Harga/pcs"><label class="text-xs flex items-center gap-1"><input data-k="bonus" type="checkbox"> Bonus <button type="button" onclick="this.closest('.project-size-row').remove();calculateProjectOrder()" class="text-rose-600">×</button></label>`;
+            list.appendChild(row);row.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',calculateProjectOrder));
+        }
+        function readProjectProducts(){
+            return [...document.querySelectorAll('.project-product-card')].map(card=>{
+                const sizes=[...card.querySelectorAll('.project-size-row')].map((r,i)=>{const g=k=>r.querySelector('[data-k="'+k+'"]');return{id:card.dataset.id+'-SZ-'+(i+1),category:g('category').value,size:g('size').value.trim(),sleeve:g('sleeve').value,qty:Number(g('qty').value||0),price:Number(g('price').value||0),bonus:g('bonus').checked};});
+                const qtyTotal=sizes.reduce((a,z)=>a+z.qty,0),subtotal=sizes.reduce((a,z)=>a+(z.bonus?0:z.qty*z.price),0),field=k=>card.querySelector('[data-f="'+k+'"]').value.trim();
+                return{id:card.dataset.id,name:field('name'),fabric:field('fabric'),printMethod:field('printMethod'),color:field('color'),specifications:field('specifications'),sizes,qtyTotal,subtotal,unitPrice:qtyTotal?subtotal/qtyTotal:0};
+            });
+        }
+        function calculateProjectOrder(){
+            const products=readProjectProducts();let qty=0,sum=0;
+            products.forEach((p,i)=>{qty+=p.qtyTotal;sum+=p.subtotal;const c=document.querySelectorAll('.project-product-card')[i];c.querySelector('[data-qty]').textContent=p.qtyTotal;c.querySelector('[data-sum]').textContent=formatRp(p.subtotal);});
+            document.getElementById('project-total-qty').textContent=qty+' Pcs';document.getElementById('project-total-price').textContent=formatRp(sum);return{products,qty,sum};
+        }
+        function handleSaveProjectOrder(e){
+            e.preventDefault();const {products,qty,sum}=calculateProjectOrder();
+            if(qty<100){showToast('Project Order minimal 100 pcs. Total saat ini '+qty+' pcs.','error');return;}
+            if(!products.length||products.some(p=>!p.name||!p.sizes.length||p.sizes.some(z=>!z.size||z.qty<=0))){showToast('Lengkapi produk, ukuran, dan qty.','error');return;}
+            const customer=document.getElementById('proj-customer').value.trim().toUpperCase(),phone=document.getElementById('proj-phone').value.trim(),id='PRJ-'+Date.now();
+            const sizes=products.flatMap(p=>p.sizes.map(z=>({...z,productName:p.name}))),paidQty=sizes.filter(z=>!z.bonus).reduce((a,z)=>a+z.qty,0),bonusQty=sizes.filter(z=>z.bonus).reduce((a,z)=>a+z.qty,0);
+            const order={id,orderType:'PROJECT',customer,phone,sablon:'Project Multi Produk',kain:'Multi Bahan',deadline:document.getElementById('proj-deadline').value,dp:Number(document.getElementById('proj-dp').value||0),notes:document.getElementById('proj-notes').value,status:'Desain Pending',designStatus:'Belum desain',sizes,totalQty:qty,paidQty,bonusQty,totalPrice:sum,totalHpp:0,createdAt:new Date().toISOString().slice(0,10)};
+            appData.orders.unshift(order);saveLocalState();queueCloudSync('saveProjectOrder',{order,products});saveCustomerToCloud({id:'CUS-'+String(phone||customer).replace(/\D/g,'').slice(-12),name:customer,phone,notes:''});
+            showToast('Project Order '+id+' masuk antrean sinkronisasi. Pastikan status cloud berhasil sebelum menagih customer.','success');setOrderEntryMode('regular');document.getElementById('form-project-order').reset();document.getElementById('project-products-list').innerHTML='';setTimeout(()=>switchTab('daftar-pesanan'),500);
+        }
 
         async function handleSaveOrder(e) {
             e.preventDefault();
