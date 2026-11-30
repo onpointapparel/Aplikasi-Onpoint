@@ -6161,12 +6161,13 @@
 
                 const paidBoxes = paidSizes.map(s => makeSizeBox(s, false)).join('') || '<div class="text-sm text-slate-400 italic">Tidak ada item berbayar.</div>';
                 const bonusBoxes = bonusSizes.map(s => makeSizeBox(s, true)).join('') || '<div class="text-sm text-slate-400 italic">Tidak ada Free Bonus Pembelian.</div>';
+                const spkEscape = value => String(value ?? '-').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
                 const projectSpkDetails = o.orderType === 'PROJECT' && Array.isArray(o.projectProducts) && o.projectProducts.length
                     ? '<div class="mb-6"><h3 class="font-black text-slate-900 uppercase tracking-wide mb-3">Spesifikasi Setiap Produk</h3>'+o.projectProducts.map((p,i) => {
                         const detail = [['Bahan',p.fabric],['Metode aplikasi',p.printMethod],['Warna',p.color],['Spesifikasi',p.specifications],['Status',p.productionStatus]].filter(x => String(x[1] || '').trim());
-                        const rows = detail.map(x => '<div class="text-xs"><span class="text-slate-400">'+projectEscape(x[0])+':</span> <b>'+projectEscape(x[1])+'</b></div>').join('');
+                        const rows = detail.map(x => '<div class="text-xs"><span class="text-slate-400">'+spkEscape(x[0])+':</span> <b>'+spkEscape(x[1])+'</b></div>').join('');
                         const qty = (p.sizes || []).reduce((n,z) => n + Number(z.qty || 0),0);
-                        return '<section class="rounded-xl border border-violet-200 overflow-hidden mb-3"><div class="bg-violet-50 px-4 py-2 flex justify-between"><b class="text-sm text-violet-900">'+(i+1)+'. '+projectEscape(p.name)+'</b><b class="text-xs text-violet-800">'+qty+' PCS</b></div><div class="p-3 grid grid-cols-2 gap-2">'+(rows || '<span class="text-xs text-slate-400">Belum ada spesifikasi tambahan.</span>')+'</div></section>';
+                        return '<section class="rounded-xl border border-violet-200 overflow-hidden mb-3"><div class="bg-violet-50 px-4 py-2 flex justify-between"><b class="text-sm text-violet-900">'+(i+1)+'. '+spkEscape(p.name)+'</b><b class="text-xs text-violet-800">'+qty+' PCS</b></div><div class="p-3 grid grid-cols-2 gap-2">'+(rows || '<span class="text-xs text-slate-400">Belum ada spesifikasi tambahan.</span>')+'</div></section>';
                     }).join('')+'</div>' : '';
 
 
