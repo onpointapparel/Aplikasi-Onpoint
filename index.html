@@ -4269,15 +4269,15 @@
 
             if (String(employee.type || '').toLowerCase() === 'jahit') {
                 const { data, error } = await supabaseClient
-                    .from('project_order_payroll_sources')
-                    .select('payroll_source_id,completion_id,qty,rate_per_piece,amount,created_at')
+                    .from('v_project_order_payroll_detail')
+                    .select('payroll_source_id,completion_id,qty,rate_per_piece,amount,completed_at,order_id,product_name,component_name,component_type')
                     .eq('period_id', period.period_id)
                     .eq('employee_id', employee.id)
                     .eq('division', 'Jahit')
-                    .order('created_at', { ascending: true });
+                    .order('completed_at', { ascending: true });
                 if (error) {
                     if (error.code === '42P01' || error.code === 'PGRST205') {
-                        projectError = 'Ledger Project Order belum tersedia pada database ini. Rincian Project Order akan muncul setelah migrasi disetujui dan diterapkan.';
+                        projectError = 'View rincian Project Order belum tersedia. Terapkan SQL bridge pada database staging setelah mendapat persetujuan.';
                     } else {
                         projectError = 'Gagal memuat rincian Project Order: ' + error.message;
                     }
@@ -4287,9 +4287,9 @@
             }
 
             const regularGross = (() => {
-                const match = regularNote.match(/Rp[\d.,]+/);
+                const match = regularNote.match(/Rp[\\d.,]+/);
                 if (!match) return 0;
-                return Number(match[0].replace(/[^\d]/g, '')) || 0;
+                return Number(match[0].replace(/[^\\d]/g, '')) || 0;
             })();
             const projectGross = projectRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
             const projectQty = projectRows.reduce((sum, row) => sum + Number(row.qty || 0), 0);
@@ -4297,8 +4297,8 @@
             const projectHtml = projectRows.length ? `
                 <div class="border rounded-xl overflow-hidden">
                     <div class="px-3 py-2 bg-blue-50 font-black text-blue-800">Project Order · ${projectQty} pcs · ${formatRp(projectGross)}</div>
-                    <div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-slate-50"><tr><th class="p-2">ID Batch</th><th class="p-2">Qty selesai</th><th class="p-2">Tarif / pcs</th><th class="p-2">Upah</th></tr></thead><tbody>
-                    ${projectRows.map(row => `<tr class="border-t"><td class="p-2 font-mono">${payrollSafeText(row.completion_id)}</td><td class="p-2">${Number(row.qty || 0)} pcs</td><td class="p-2">${formatRp(row.rate_per_piece)}</td><td class="p-2 font-bold">${formatRp(row.amount)}</td></tr>`).join('')}
+                    <div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-slate-50"><tr><th class="p-2">Order / Produk</th><th class="p-2">Komponen</th><th class="p-2">Selesai</th><th class="p-2">Qty</th><th class="p-2">Tarif</th><th class="p-2">Upah</th></tr></thead><tbody>
+                    ${projectRows.map(row => `<tr class="border-t"><td class="p-2"><div class="font-bold">${payrollSafeText(row.order_id)}</div><div>${payrollSafeText(row.product_name)}</div></td><td class="p-2"><div class="font-bold">${payrollSafeText(row.component_name)}</div><div class="text-slate-400">${payrollSafeText(row.component_type)}</div></td><td class="p-2 whitespace-nowrap">${row.completed_at ? new Date(row.completed_at).toLocaleDateString('id-ID') : '-'}</td><td class="p-2 whitespace-nowrap">${Number(row.qty || 0)} pcs</td><td class="p-2 whitespace-nowrap">${formatRp(row.rate_per_piece)}</td><td class="p-2 font-bold whitespace-nowrap">${formatRp(row.amount)}</td></tr>`).join('')}
                     </tbody></table></div>
                 </div>` : (projectError ? `<div class="p-3 rounded-lg bg-amber-50 text-amber-800">${payrollSafeText(projectError)}</div>` : `<div class="p-3 rounded-lg bg-slate-50 text-slate-500">Belum ada sumber borongan Project Order pada periode ini.</div>`);
 
@@ -4314,7 +4314,7 @@
                     <div class="flex justify-between"><span class="text-slate-500">${payrollSafeText(regularNote || 'Tidak ada rincian reguler pada catatan payroll.')}</span><b>${formatRp(regularGross)}</b></div>
                 </div>
                 ${projectHtml}
-                <div class="text-[10px] text-slate-400">Tarif Project Order ditampilkan dari snapshot sumber batch. Tarif rata-rata pada ringkasan payroll bukan tarif komponen.</div>
+                <div class="text-[10px] text-slate-400">Rincian Project Order menggunakan nama produk dan komponen serta tarif snapshot dari batch penyelesaian jahit.</div>
             `;
         }
 
