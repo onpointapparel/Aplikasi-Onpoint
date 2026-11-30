@@ -115,3 +115,25 @@ Catatan:
 - SQL masih berupa draft GitHub. Belum ada DDL/DML dijalankan pada Supabase.
 - Sebelum penerapan, perlu pemeriksaan sintaks/kompatibilitas versi PostgreSQL, pengujian role per role, uji trigger konkurensi, dan backup database.
 - Jangan jalankan base draft dan payroll bridge terpisah secara manual tanpa urutan; bridge bergantung pada tabel dari base draft.
+
+
+## Pemeriksaan lanjutan (30 November 2026)
+
+### Hasil pemeriksaan statis
+
+- Memperbaiki delimiter dollar-quote PostgreSQL yang tidak valid pada helper role di base schema draft dan blok pemeriksaan FK assignment pada payroll bridge draft.
+- Mencocokkan nama kolom payroll dengan database aktif melalui query baca-saja: `employees.name`, `payroll_periods.start_date/end_date/status`, serta kolom ringkasan `payroll_items` tersedia.
+- Status periode payroll yang ditemukan pada data aktif adalah `OPEN` dan `CLOSED`; validasi bridge memakai status `OPEN` untuk periode yang masih dapat menerima batch.
+- PostgreSQL aktif adalah versi 17.6; opsi view `security_invoker` didukung.
+- Pemeriksaan `index.html` menunjukkan bagian payroll sudah memiliki pembacaan ledger Project Order dan tampilan rincian view. Namun belum ditemukan operasi CRUD frontend untuk `project_order_products`, `project_order_product_sizes`, `project_order_sewing_components`, `project_order_sewing_assignments`, atau `project_order_sewing_completions`. Artinya form Project Order dan alur pencatatan produksi/jahit belum terhubung ke tabel baru.
+- Karena belum ada alur pembuatan completion dan payroll source dari UI, integrasi payroll yang ada belum dapat dipakai end-to-end. Payroll bridge masih perlu rancangan tindakan Owner untuk memasukkan batch completion ke payroll source secara aman, dan proses laporan Produksi harus dibatasi sesuai RLS.
+- Pemeriksaan ini bersifat statis dan baca-saja. Tidak ada SQL perubahan, data insert/update/delete, atau deployment produksi.
+
+### Gerbang sebelum migrasi
+
+1. Selesaikan CRUD Project Order dan validasi total produk/ukuran terhadap induk order.
+2. Hubungkan status produksi per produk dan SPK tanpa mengubah alur order reguler.
+3. Bangun alur pembagian penjahit, pelaporan completion batch, dan pembuatan payroll source yang otoritatif.
+4. Uji payroll gabungan reguler + Project Order, termasuk karyawan lebih dari satu, pembayaran sebagian, dan periode tertutup.
+5. Uji RLS sebagai Owner, CS, dan Produksi; uji transaksi bersamaan untuk trigger kuantitas.
+6. Baru susun paket migrasi, backup, rollback, dan minta persetujuan eksplisit sebelum perubahan database utama.
