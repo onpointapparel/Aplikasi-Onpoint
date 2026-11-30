@@ -150,3 +150,12 @@ Catatan:
 - Penyimpanan saat ini menggunakan beberapa request berurutan, bukan transaksi database atomik. Jika request setelah penyimpanan induk gagal, induk/produk dapat sudah tersimpan sebagian; pesan error cloud harus diperiksa dan data dapat disinkronkan ulang menggunakan ID yang sama.
 - Belum tersedia edit/hapus Project Order, pengelolaan komponen jahit/assignment dari UI, integrasi SPK/monitoring produksi, atau payroll end-to-end.
 - Belum ada SQL yang dijalankan. Form hanya dapat menyimpan setelah draft skema Project Order diterapkan dengan persetujuan eksplisit dan tabel tersedia.
+
+## Pemuatan ulang rincian Project Order (1 Desember 2026)
+
+- Proses bootstrap aplikasi sekarang membaca `project_order_products` dan `project_order_product_sizes` bersama data order utama.
+- Normalisasi order membentuk properti `projectProducts` per induk order, termasuk bahan, metode aplikasi, warna, spesifikasi, file desain, status produksi, harga, subtotal, dan rincian ukuran/bonus.
+- Untuk kompatibilitas ringkasan lama, properti `sizes` pada Project Order juga dibentuk dari seluruh ukuran produk. Rincian per produk tetap tersedia terpisah di `projectProducts` agar tidak kehilangan konteks produk.
+- Jika dua tabel detail Project Order belum tersedia (kode PostgREST `PGRST205` atau PostgreSQL `42P01`), bootstrap tetap dapat memuat data reguler dan mencatat peringatan; error lain tetap menghentikan bootstrap.
+- Perubahan ini hanya berada di branch `feature/project-order`; tidak ada perubahan pada `main`, Supabase, atau data produksi.
+- Pemeriksaan ini belum membuktikan tampilan invoice/SPK per produk; template cetak masih perlu disesuaikan untuk menampilkan tiap produk secara terpisah. Belum dilakukan uji browser maupun end-to-end.
