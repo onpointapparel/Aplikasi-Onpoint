@@ -1642,8 +1642,27 @@
             return data;
         }
 
-        function normalizeOrderFromSupabase(o, items, payments) {
-            const sizes = (items || []).filter(x => String(x.order_id) === String(o.order_id)).map(x => ({
+        function normalizeOrderFromSupabase(o, items, payments, projectProducts = [], projectSizes = []) {
+            const orderProducts = (projectProducts || []).filter(p => String(p.order_id) === String(o.order_id)).sort((a,b) => Number(a.sort_order || 0) - Number(b.sort_order || 0)).map(p => ({
+                id: p.product_id,
+                name: p.product_name || '',
+                fabric: p.fabric || '',
+                printMethod: p.print_method || '',
+                color: p.color || '',
+                specifications: p.specifications || '',
+                designFileUrl: p.design_file_url || '',
+                qtyTotal: Number(p.qty_total || 0),
+                unitPrice: Number(p.unit_price || 0),
+                subtotal: Number(p.subtotal || 0),
+                productionStatus: p.production_status || 'Menunggu Desain',
+                sortOrder: Number(p.sort_order || 0),
+                sizes: (projectSizes || []).filter(z => String(z.product_id) === String(p.product_id)).map(z => ({
+                    id: z.product_size_id, category: z.category || 'Dewasa', size: z.size || '',
+                    sleeve: normalizeSleeveValue(z.sleeve), qty: Number(z.qty || 0),
+                    price: Number(z.unit_price || 0), subtotal: Number(z.subtotal || 0), bonus: z.bonus === true || z.bonus === 'true'
+                }))
+            }));
+            const sizes = orderProducts.length ? orderProducts.flatMap(p => p.sizes) : (items || []).filter(x => String(x.order_id) === String(o.order_id)).map(x => ({
                 category: x.category || 'Dewasa',
                 sleeve: normalizeSleeveValue(x.sleeve),
                 size: x.size || '',
@@ -1682,6 +1701,7 @@
                 dp: Number(o.dp || 0),
                 deadline: o.deadline || '',
                 sizes,
+                projectProducts: orderProducts,
                 payments: (payments || []).filter(x => String(x.order_id) === String(o.order_id)).map(x => ({
                     id: x.payment_id,
                     date: x.date,
@@ -1869,11 +1889,18 @@
                     supabaseClient.from('customers').select('*').order('created_at', { ascending: false }),
                     supabaseClient.from('expenses').select('*').order('date', { ascending: false }),
                     supabaseClient.from('stock').select('*'),
-                    supabaseClient.from('defects').select('*').order('created_at', { ascending: false })
+                    supabaseClient.from('defects').select('*').order('created_at', { ascending: false }),
+                    supabaseClient.from('project_order_products').select('*').order('sort_order', { ascending: true }),
+                    supabaseClient.from('project_order_product_sizes').select('*')
                 ]);
-                const labels = ['orders','order_items','payments','customers','expenses','stock','defects'];
-                results.forEach((r,i) => { if (r.error) throw sbError(r.error, `Gagal memuat ${labels[i]}.`); });
-                const [orders, items, payments, customers, expenses, stock, defects] = results.map(r => r.data || []);
+                const labels = ['orders','order_items','payments','customers','expenses','stock','defects','project_order_products','project_order_product_sizes'];
+                results.forEach((r,i) => {
+                    if (!r.error) return;
+                    const optionalProjectTable = i >= 7 && ['42P01','PGRST205'].includes(String(r.error.code || ''));
+                    if (!optionalProjectTable) throw sbError(r.error, `Gagal memuat ${labels[i]}.`);
+                    console.warn(`Tabel ${labels[i]} belum tersedia; data Project Order detail dilewati sampai migrasi disetujui.`, r.error.message);
+                });
+                const [orders, items, payments, customers, expenses, stock, defects, projectProducts, projectSizes] = results.map(r => r.error ? [] : (r.data || []));
 
                 // Periode keuangan harus disimpan bersama di Supabase, bukan hanya LocalStorage.
                 const { data: financeSetting, error: financeSettingError } = await supabaseClient
@@ -1890,7 +1917,7 @@
                 }
                 return { ok: true, data: {
                     financePeriods,
-                    orders: orders.map(o => normalizeOrderFromSupabase(o, items, payments)),
+                    orders: orders.map(o => normalizeOrderFromSupabase(o, items, payments, projectProducts, projectSizes)),
                     payments,
                     customers,
                     expenses: expenses.map(x => ({ id:x.expense_id, date:x.date, category:x.category, desc:x.description, amount:Number(x.amount||0), createdBy:x.created_by||'', status:x.status||'Approved' })),
