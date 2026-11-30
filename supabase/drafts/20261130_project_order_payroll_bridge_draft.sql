@@ -25,7 +25,7 @@ begin
       add constraint project_order_sewing_assignments_employee_fk
       foreign key (employee_id) references public.employees(employee_id) on delete restrict;
   end if;
-end $;
+end $$;
 
 -- Payroll source table is already declared in the base Project Order draft.
 -- Add validated foreign keys to existing ONPOINT payroll masters idempotently.
