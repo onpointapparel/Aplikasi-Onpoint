@@ -352,7 +352,7 @@ create or replace function public.guard_project_sewing_assignment_qty()
 returns trigger
 language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 declare
   v_target integer;
   v_assigned integer;
@@ -377,7 +377,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 create trigger trg_guard_project_sewing_assignment_qty
 before insert or update on public.project_order_sewing_assignments
@@ -389,7 +389,7 @@ create or replace function public.guard_project_sewing_completion_qty()
 returns trigger
 language plpgsql
 set search_path = public, pg_temp
-as $
+as $$
 declare
   v_assigned integer;
   v_completed integer;
@@ -415,7 +415,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 create trigger trg_guard_project_sewing_completion_qty
 before insert or update on public.project_order_sewing_completions
