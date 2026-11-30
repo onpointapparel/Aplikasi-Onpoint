@@ -1628,6 +1628,7 @@
             return {
                 ...o,
                 id: o.order_id,
+                orderType: String(o.order_type || 'REGULAR').toUpperCase(),
                 createdAt: o.created_at,
                 updatedAt: o.updated_at,
                 designStatus: o.design_status || '',
@@ -1792,6 +1793,7 @@
                 created_at: o.created_at || o.createdAt || new Date().toISOString(),
                 updated_at: new Date().toISOString(),
                 customer: o.customer || '', phone: o.phone || '', sablon: o.sablon || '', kain: o.kain || '',
+                order_type: String(o.orderType || o.order_type || 'REGULAR').toUpperCase(),
                 deadline: o.deadline || '', dp: Number(o.dp || 0), status: o.status || '',
                 design_status: o.design_status || o.designStatus || '', design_version: o.design_version || o.designVersion || 'V1',
                 design_mockup_local: o.design_mockup_local || o.designMockupLocal || '',
@@ -3465,6 +3467,7 @@
 
             const orderObj = {
                 id: newId,
+                orderType: isNew ? 'REGULAR' : (appData.orders.find(o => o.id === existingId)?.orderType || 'REGULAR'),
                 customer: document.getElementById('ord-customer').value.toUpperCase(),
                 phone: document.getElementById('ord-wa').value,
                 sablon: document.getElementById('ord-sablon').value,
