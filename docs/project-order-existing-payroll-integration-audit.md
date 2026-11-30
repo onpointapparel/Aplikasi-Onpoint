@@ -164,3 +164,13 @@ File `index.html` pada branch `feature/project-order` telah diperbarui pada fung
 - Ini belum aman untuk produksi sampai SQL bridge, RLS, dan refactor sumber order reguler diuji di staging. Perlu juga memverifikasi bahwa data `appData.orders` memuat `order_type` dengan mapping yang benar.
 - Fungsi frontend ini bukan pengganti transaksi database atomik. Penguncian periode, otorisasi Owner, validasi sumber, dan agregasi final harus ditegakkan di database/server.
 
+
+
+## 11. Pemetaan tipe order ditambahkan di branch
+
+Pada `index.html`:
+- Mapper data order dari Supabase kini membaca `order_type` menjadi `orderType` (fallback `REGULAR`).
+- `orderToRow()` menyimpan `order_type`.
+- Form order reguler menetapkan `orderType: REGULAR` dan mempertahankan tipe lama saat edit.
+
+Penting: kode ini bergantung pada kolom `orders.order_type` dari base schema draft. Terapkan dan uji di staging sebelum menjalankan build ini. Jangan deploy kode ini ke produksi sebelum migrasi staging tervalidasi.
