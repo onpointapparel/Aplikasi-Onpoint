@@ -14,9 +14,18 @@
 begin;
 
 -- Strengthen the initial draft by linking assignments to the actual employee master.
-alter table public.project_order_sewing_assignments
-  add constraint project_order_sewing_assignments_employee_fk
-  foreign key (employee_id) references public.employees(employee_id) on delete restrict;
+do $
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'project_order_sewing_assignments_employee_fk'
+      and conrelid = 'public.project_order_sewing_assignments'::regclass
+  ) then
+    alter table public.project_order_sewing_assignments
+      add constraint project_order_sewing_assignments_employee_fk
+      foreign key (employee_id) references public.employees(employee_id) on delete restrict;
+  end if;
+end $;
 
 -- Payroll source table is already declared in the base Project Order draft.
 -- Add validated foreign keys to existing ONPOINT payroll masters idempotently.
@@ -119,7 +128,8 @@ before insert or update on public.project_order_payroll_sources
 for each row execute function public.validate_project_order_payroll_source();
 
 -- Read-only rollup for the Project Order contribution by employee and period.
-create or replace view public.v_project_order_payroll_by_employee_period as
+create or replace view public.v_project_order_payroll_by_employee_period
+with (security_invoker = true) as
 select
   src.period_id,
   src.employee_id,
@@ -136,7 +146,8 @@ group by src.period_id, src.employee_id, emp.name, src.division;
 -- Detailed read-only view for payroll drill-down.
 -- Join path follows the verified draft FKs:
 -- payroll source -> completion -> assignment -> component -> product -> parent order.
-create or replace view public.v_project_order_payroll_detail as
+create or replace view public.v_project_order_payroll_detail
+with (security_invoker = true) as
 select
   src.payroll_source_id,
   src.period_id,
@@ -165,6 +176,13 @@ join public.project_order_sewing_components c
 join public.project_order_products p
   on p.product_id = c.product_id;
 
+
+-- Views execute with caller privileges so the underlying payroll-source RLS
+-- remains effective; only Owner can see source rows under the base policies.
+grant select on public.v_project_order_payroll_by_employee_period,
+                public.v_project_order_payroll_detail
+to authenticated;
+
 -- Explicitly do not auto-upsert payroll_items here. Current legacy syncJahitPayroll()
 -- owns the employee-period summary and can overwrite it. First refactor that
 -- function to calculate REGULAR + PROJECT components deterministically.
@@ -176,9 +194,9 @@ join public.project_order_products p
 commit;
 
 -- Review checklist before any execution:
--- 1. Apply the base Project Order draft in an isolated staging DB first.
+-- 1. Apply the base Project Order draft to the approved target only after review and backup.
 -- 2. Verify actual employees/payroll_periods/payroll_items schemas and FKs match.
--- 3. Add concurrency-safe constraints/triggers for assignment and completion totals.
+-- 3. Base draft includes row-locking triggers for assignment and completion totals.
 -- 4. Implement trusted server-side authorization: Owner creates payroll source;
 --    Produksi can report completion but cannot set employee/rate/period/payroll.
 -- 5. Refactor legacy syncJahitPayroll() so its regular subtotal is not overwritten
