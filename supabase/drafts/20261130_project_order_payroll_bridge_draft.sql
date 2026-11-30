@@ -132,6 +132,39 @@ from public.project_order_payroll_sources src
 join public.employees emp on emp.employee_id = src.employee_id
 group by src.period_id, src.employee_id, emp.name, src.division;
 
+
+-- Detailed read-only view for payroll drill-down.
+-- Join path follows the verified draft FKs:
+-- payroll source -> completion -> assignment -> component -> product -> parent order.
+create or replace view public.v_project_order_payroll_detail as
+select
+  src.payroll_source_id,
+  src.period_id,
+  src.employee_id,
+  src.division,
+  src.completion_id,
+  src.qty,
+  src.rate_per_piece,
+  src.amount,
+  src.created_at as source_created_at,
+  done.completed_at,
+  a.assignment_id,
+  c.component_id,
+  c.component_name,
+  c.component_type,
+  p.product_id,
+  p.product_name,
+  p.order_id
+from public.project_order_payroll_sources src
+join public.project_order_sewing_completions done
+  on done.completion_id = src.completion_id
+join public.project_order_sewing_assignments a
+  on a.assignment_id = done.assignment_id
+join public.project_order_sewing_components c
+  on c.component_id = a.component_id
+join public.project_order_products p
+  on p.product_id = c.product_id;
+
 -- Explicitly do not auto-upsert payroll_items here. Current legacy syncJahitPayroll()
 -- owns the employee-period summary and can overwrite it. First refactor that
 -- function to calculate REGULAR + PROJECT components deterministically.
