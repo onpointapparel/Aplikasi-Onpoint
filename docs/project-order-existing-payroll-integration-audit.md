@@ -174,3 +174,20 @@ Pada `index.html`:
 - Form order reguler menetapkan `orderType: REGULAR` dan mempertahankan tipe lama saat edit.
 
 Penting: kode ini bergantung pada kolom `orders.order_type` dari base schema draft. Terapkan dan uji di staging sebelum menjalankan build ini. Jangan deploy kode ini ke produksi sebelum migrasi staging tervalidasi.
+
+
+## 12. UI rincian payroll karyawan ditambahkan di branch
+
+File `index.html`:
+- Tombol **Rincian** ditambahkan pada setiap baris payroll karyawan.
+- Modal rincian menampilkan qty total, total upah, sudah dibayar, dan sisa.
+- Bagian order reguler membaca informasi subtotal dari catatan sinkronisasi payroll.
+- Bagian Project Order membaca detail `project_order_payroll_sources` per completion batch: ID batch, qty selesai, tarif snapshot, dan nominal upah.
+- Tampilan menangani kondisi ledger belum tersedia dengan pesan yang informatif.
+- Query detail dibatasi pada periode payroll, employee ID, dan divisi Jahit.
+
+### Batasan UI saat ini
+- Ledger draft yang ada belum menyimpan atau mengekspos nama komponen dan nama Project Order pada query detail ini. Maka tampilan sementara mengidentifikasi sumber dengan ID completion batch. Untuk label "Atasan Jersey"/"Celana Jersey" dan nama proyek, perlu menambahkan query join/view detail setelah nama kolom dan foreign key pada base draft final diverifikasi.
+- Rincian order reguler masih berdasarkan ringkasan teks pada `payroll_items.notes`, bukan ledger order-reguler per pekerja.
+- UI hanya menampilkan data yang sudah tersedia pada tabel payroll; belum ada batch completion Project Order yang aktif di database.
+- Tidak ada SQL dijalankan dan tidak ada data payroll produksi yang diubah.
