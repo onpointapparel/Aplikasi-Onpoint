@@ -1,0 +1,145 @@
+# Audit Integrasi Project Order dengan Payroll ONPOINT yang Berjalan
+
+Tanggal audit: 30 November 2026
+Branch pengembangan: `feature/project-order`
+Status: audit read-only dan rancangan integrasi. Tidak ada SQL write atau perubahan aplikasi produksi.
+
+## 1. Hasil pemeriksaan struktur Supabase
+
+Database aktif yang diperiksa: project `feuycibgkdiyzvrvltbc`.
+
+Tabel payroll yang benar-benar ada:
+
+### `employees`
+- `employee_id` text, primary key
+- `name` text
+- `division` text, default `Jahit`
+- `rate_per_piece` numeric, default 4000
+- `active` boolean
+- timestamps
+
+### `payroll_periods`
+- `period_id` text, primary key
+- `period_name` text
+- `start_date`, `end_date` date
+- `status` text, default `OPEN`
+- `closed_at` timestamptz
+
+### `payroll_items`
+- `payroll_item_id` text, primary key
+- `period_id` text, FK ke `payroll_periods.period_id`
+- `employee_id` text, FK ke `employees.employee_id`
+- `employee_name`, `division`
+- `qty`, `rate`, `gross_amount`, `paid_amount`, `remaining_amount`
+- `status`, `notes`, timestamps
+- UNIQUE (`period_id`, `employee_id`): hanya satu ringkasan payroll per karyawan dalam satu periode.
+
+### `payroll_payments`
+- `payment_id` text, primary key
+- `payroll_item_id` text, FK ke `payroll_items.payroll_item_id`
+- `payment_date`, `payer_name`, `amount`, `method`, `note`, `created_by`, timestamps
+
+Tidak ditemukan kolom sumber Project Order pada `payroll_items`. Struktur pembayaran payroll mengacu ke satu ringkasan karyawan-periode.
+
+## 2. Temuan implementasi frontend yang ada
+
+File `index.html` pada branch ini memuat fungsi:
+- `loadPayrollData()`: memuat employees, payroll_periods, payroll_items, payroll_payments.
+- `getPayrollEmployeeItem(periodId, employeeId)`: mengambil satu item payroll per karyawan-periode.
+- `syncJahitPayroll()`: memilih satu karyawan Jahit, menghitung order reguler dengan status `QC & Packing` atau `Selesai / Lunas`, kemudian melakukan upsert ke `payroll_items` dengan konflik `period_id,employee_id`.
+- `closePayrollPeriod()`: mengubah status periode menjadi `CLOSED`.
+
+Implikasi: jika Project Order menulis payroll item sendiri, ia akan bertabrakan dengan UNIQUE period-karyawan. Jika sinkronisasi reguler dijalankan setelahnya, fungsi reguler saat ini dapat menimpa qty dan gross Project Order karena fungsi itu menghitung ulang total order reguler dan meng-upsert nilai total sebagai satu snapshot.
+
+Karena itu, Project Order tidak boleh meng-upsert payroll_items secara langsung tanpa mengubah strategi agregasi reguler.
+
+## 3. Rancangan integrasi yang aman
+
+Gunakan dua lapisan:
+
+1. **Detail sumber borongan Project Order**: satu record per batch selesai jahit dan per penjahit, dengan komponen, kuantitas, tarif snapshot, nominal, waktu selesai, dan periode payroll.
+2. **Ringkasan payroll ONPOINT**: tetap satu `payroll_items` per karyawan-periode, menggabungkan:
+   - kontribusi order reguler dari mekanisme yang ada;
+   - kontribusi Project Order dari ledger detail.
+
+Alur:
+`Project Order → Product → Sewing Component → Assignment → Completion Batch → Project Payroll Source → Payroll Aggregate → payroll_items → payroll_payments`
+
+### Formula per batch
+- `payroll_qty = completed_qty` termasuk bonus.
+- `payroll_amount = completed_qty × rate_snapshot`.
+- Tarif diambil dari snapshot komponen, bukan `employees.rate_per_piece`, karena satu penjahit dapat menerima tarif berbeda untuk atasan dan celana.
+
+### Formula ringkasan per karyawan-periode
+- `total_qty = regular_qty + project_component_qty`
+- `total_gross = regular_gross + project_component_amount`
+- Karena dapat ada beberapa tarif, `payroll_items.rate` tidak lagi dapat dianggap tarif tunggal yang otoritatif untuk Project Order. Jika UI masih memerlukan angka rate, tampilkan tarif rata-rata tertimbang `total_gross / total_qty` sebagai informasi saja, sementara detail tarif per komponen tetap ditampilkan dari ledger.
+- `paid_amount` harus tetap berasal dari `payroll_payments`; jangan mengubah atau membuat pembayaran baru ketika sinkronisasi borongan dilakukan.
+- `remaining_amount = total_gross - paid_amount`.
+
+## 4. Idempotensi dan periode
+
+- Setiap completion batch harus memiliki ID unik.
+- Satu completion batch hanya boleh menghasilkan satu payroll source. Terapkan UNIQUE pada `completion_id`.
+- Sinkronisasi ulang membaca ulang source yang sudah ada; jangan menambah qty/upah secara increment tanpa deduplikasi.
+- Completion hanya boleh dialokasikan ke periode `OPEN` yang tanggalnya mencakup `completed_at`.
+- Periode `CLOSED` menolak source baru dan perubahan sumber payroll.
+- Jika batch selesai pada tanggal di luar periode terbuka, sistem menolak sinkronisasi dan meminta Owner memilih periode terbuka yang sesuai atau melakukan prosedur koreksi ter-audit.
+- Koreksi sumber payroll harus memakai reversal/correction yang tercatat, bukan menghapus riwayat batch.
+
+## 5. Alokasi beberapa penjahit
+
+- Satu komponen dapat memiliki beberapa assignment.
+- Total assignment aktif untuk komponen tidak boleh melebihi target (paid + bonus).
+- Completion tiap assignment tidak boleh melebihi qty yang dialokasikan.
+- Total completion semua assignment tidak boleh melebihi target komponen.
+- Jika satu komponen dibagi ke beberapa penjahit, masing-masing batch menjadi sumber payroll bagi penjahit yang mengerjakannya.
+- Reassignment hanya berlaku pada sisa qty yang belum selesai; riwayat completion tidak boleh dipindahkan atau dihapus.
+
+## 6. Perubahan aplikasi yang diperlukan sebelum integrasi aktif
+
+1. Ubah `syncJahitPayroll()` agar tidak lagi menimpa kontribusi Project Order. Perhitungan reguler dan Project harus dijumlahkan secara deterministik dari sumber masing-masing.
+2. Tambahkan tampilan rincian borongan per Project Order/komponen pada detail karyawan-periode.
+3. Tambahkan aksi Owner untuk memproses batch selesai jahit menjadi sumber payroll.
+4. Tambahkan laporan penyelesaian jahit untuk Produksi; Produksi tidak boleh mengubah tarif.
+5. Pastikan payroll payment tetap memakai `payroll_item_id` ringkasan yang sama.
+6. Uji kasus order reguler dan Project Order bercampur dalam satu periode serta pembayaran sebagian.
+
+## 7. Keamanan yang ditemukan
+
+Pada saat audit, policy RLS untuk `employees`, `payroll_items`, dan `payroll_periods` masing-masing mengizinkan `ALL` kepada role `authenticated` dengan kondisi `true`. Policy `payroll_payments` juga mengizinkan `ALL` kepada `authenticated`. Ini bukan pembatasan Owner-only.
+
+Karena keputusan bisnis menyatakan hanya Owner boleh mengubah master tarif dan data payroll sensitif, integrasi aktif tidak boleh mengandalkan kontrol UI saja. Sebelum tabel Project Order diekspos melalui Data API:
+- RLS harus diaktifkan dan policy role harus didesain berdasarkan mapping `public.users.auth_user_id` dan `public.users.role` yang tervalidasi.
+- Hanya Owner yang boleh INSERT/UPDATE/disable master tarif dan koreksi payroll.
+- Produksi hanya boleh mencatat completion sesuai hak akses yang disetujui.
+- CS boleh membuat order dan memilih tarif aktif, tetapi tidak boleh mengubah nominal tarif.
+- Hindari mengasumsikan klaim `user_metadata` aman untuk otorisasi. Gunakan role claim yang dikelola server atau lookup profil yang tervalidasi.
+
+Policy saat ini yang broad harus ditangani sebagai pekerjaan keamanan terpisah; jangan memperluasnya ke tabel baru.
+
+## 8. Rencana implementasi bertahap
+
+### Tahap A — Selesai pada audit ini
+- Verifikasi struktur tabel payroll dan constraint.
+- Identifikasi konflik UNIQUE period-karyawan dan potensi overwrite dari sync reguler.
+- Tetapkan rancangan ledger sumber Project Order dan rollup ke payroll lama.
+
+### Tahap B — Draft teknis di branch
+- Siapkan SQL draft untuk ledger Project Order yang terhubung ke payroll period, employee, dan payroll item.
+- Siapkan rancangan fungsi agregasi transaksional dan pemeriksaan periode terbuka.
+- Belum menjalankan SQL pada Supabase.
+
+### Tahap C — Implementasi frontend pada branch
+- UI Owner untuk master tarif, assignment, completion batch, dan detail payroll.
+- UI Produksi untuk input qty selesai jahit.
+- Integrasikan regular + project rollup tanpa mengubah perilaku order reguler yang tidak terkait.
+
+### Tahap D — Uji dan persetujuan
+- Uji di database staging/salinan, bukan production.
+- Uji duplikasi sync, batch parsial, bonus, multi-tarif, multi-penjahit, periode tutup, pembayaran sebagian, dan order reguler bersamaan.
+- Minta persetujuan eksplisit sebelum migrasi ke database produksi.
+
+## 9. Batasan audit
+
+Audit ini hanya membaca metadata skema, constraint, policy RLS, dan kode frontend di branch. Tidak ada SELECT isi nama karyawan atau nominal gaji individual, tidak ada DDL/DML, tidak ada perubahan pada Supabase, dan tidak ada perubahan branch `main`.
