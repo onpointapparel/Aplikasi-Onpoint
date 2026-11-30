@@ -18,28 +18,31 @@ alter table public.project_order_sewing_assignments
   add constraint project_order_sewing_assignments_employee_fk
   foreign key (employee_id) references public.employees(employee_id) on delete restrict;
 
--- Payroll source: one completion batch can be credited only once.
--- employee_id is redundantly stored for fast aggregation and audit; a trigger
--- below verifies it matches the employee on the referenced assignment.
-create table if not exists public.project_order_payroll_sources (
-  payroll_source_id text primary key,
-  completion_id text not null unique
-    references public.project_order_sewing_completions(completion_id) on delete restrict,
-  period_id text not null
-    references public.payroll_periods(period_id) on delete restrict,
-  employee_id text not null
-    references public.employees(employee_id) on delete restrict,
-  division text not null default 'Jahit',
-  qty integer not null check (qty > 0),
-  rate_per_piece numeric(14,2) not null check (rate_per_piece >= 0),
-  amount numeric(14,2) not null check (amount >= 0),
-  payroll_item_id text
-    references public.payroll_items(payroll_item_id) on delete restrict,
-  created_at timestamptz not null default now(),
-  created_by text,
-  constraint project_order_payroll_sources_amount_check
-    check (amount = qty * rate_per_piece)
-);
+-- Payroll source table is already declared in the base Project Order draft.
+-- Add validated foreign keys to existing ONPOINT payroll masters idempotently.
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'project_order_payroll_sources_period_fk') then
+    alter table public.project_order_payroll_sources
+      add constraint project_order_payroll_sources_period_fk
+      foreign key (period_id) references public.payroll_periods(period_id) on delete restrict;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'project_order_payroll_sources_employee_fk') then
+    alter table public.project_order_payroll_sources
+      add constraint project_order_payroll_sources_employee_fk
+      foreign key (employee_id) references public.employees(employee_id) on delete restrict;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'project_order_payroll_sources_item_fk') then
+    alter table public.project_order_payroll_sources
+      add constraint project_order_payroll_sources_item_fk
+      foreign key (payroll_item_id) references public.payroll_items(payroll_item_id) on delete restrict;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'project_order_payroll_sources_amount_check') then
+    alter table public.project_order_payroll_sources
+      add constraint project_order_payroll_sources_amount_check
+      check (amount = qty * rate_per_piece);
+  end if;
+end $$;
 
 create index if not exists idx_project_order_payroll_sources_period_employee
   on public.project_order_payroll_sources(period_id, employee_id, division);
