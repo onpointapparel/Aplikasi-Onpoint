@@ -6014,6 +6014,22 @@
                 const bonusQty = Number(o.bonusQty ?? bonusSizes.reduce((sum, s) => sum + Number(s.qty || 0), 0));
                 const productionQty = Number(o.totalQty || 0);
                 const paidQty = Number(o.paidQty ?? Math.max(0, productionQty - bonusQty));
+                const projectProducts = Array.isArray(o.projectProducts) ? o.projectProducts : [];
+                const projectEscape = value => String(value ?? '-').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+                const projectSpecRows = projectProducts.map((p, i) => {
+                    const productSizes = Array.isArray(p.sizes) ? p.sizes : [];
+                    const productQty = productSizes.reduce((n, z) => n + Number(z.qty || 0), 0);
+                    const paid = productSizes.filter(z => !isBonusItem(z));
+                    const free = productSizes.filter(z => isBonusItem(z));
+                    const spec = [
+                        ['Bahan', p.fabric], ['Metode aplikasi', p.printMethod], ['Warna', p.color],
+                        ['Spesifikasi', p.specifications], ['Status produksi', p.productionStatus]
+                    ].filter(x => String(x[1] || '').trim()).map(x => '<div class="flex gap-2 text-xs"><span class="text-slate-500 min-w-28">'+projectEscape(x[0])+'</span><b class="text-slate-800">'+projectEscape(x[1])+'</b></div>').join('');
+                    const sizeSummary = arr => arr.map(z => projectEscape(z.category || 'Dewasa')+' / '+projectEscape(z.sleeve || 'Pendek')+' / '+projectEscape(z.size)+': '+Number(z.qty || 0)+' pcs').join(' · ') || '-';
+                    return '<section class="mb-3 rounded-xl border border-violet-200 overflow-hidden"><div class="bg-violet-50 px-3 py-2 flex justify-between gap-3"><b class="text-sm text-violet-900">'+(i+1)+'. '+projectEscape(p.name)+'</b><b class="text-xs text-violet-800">'+productQty+' pcs</b></div><div class="p-3 space-y-1">'+spec+'<div class="text-xs mt-2"><span class="font-bold text-emerald-700">Berbayar:</span> '+sizeSummary(paid)+'</div><div class="text-xs"><span class="font-bold text-amber-700">Bonus:</span> '+sizeSummary(free)+'</div></div></section>';
+                }).join('');
+                const projectInvoiceDetails = o.orderType === 'PROJECT' && projectProducts.length ? '<div class="mb-4"><h3 class="font-black text-slate-800 uppercase text-xs tracking-wider mb-2">Spesifikasi per Produk</h3>'+projectSpecRows+'</div>' : '';
+
 
                 area.innerHTML = `
                     <div data-invoice-id="${o.id}" class="relative bg-white font-sans max-w-4xl mx-auto border border-slate-100 shadow-sm p-6 rounded-xl print:shadow-none print:border-none print:p-0">
@@ -6054,6 +6070,7 @@
                             </div>
                         </div>
 
+                        ${projectInvoiceDetails}
                         <!-- Tabel Item -->
                         <table class="w-full text-left mb-4 border-collapse">
                             <thead>
@@ -6144,6 +6161,14 @@
 
                 const paidBoxes = paidSizes.map(s => makeSizeBox(s, false)).join('') || '<div class="text-sm text-slate-400 italic">Tidak ada item berbayar.</div>';
                 const bonusBoxes = bonusSizes.map(s => makeSizeBox(s, true)).join('') || '<div class="text-sm text-slate-400 italic">Tidak ada Free Bonus Pembelian.</div>';
+                const projectSpkDetails = o.orderType === 'PROJECT' && Array.isArray(o.projectProducts) && o.projectProducts.length
+                    ? '<div class="mb-6"><h3 class="font-black text-slate-900 uppercase tracking-wide mb-3">Spesifikasi Setiap Produk</h3>'+o.projectProducts.map((p,i) => {
+                        const detail = [['Bahan',p.fabric],['Metode aplikasi',p.printMethod],['Warna',p.color],['Spesifikasi',p.specifications],['Status',p.productionStatus]].filter(x => String(x[1] || '').trim());
+                        const rows = detail.map(x => '<div class="text-xs"><span class="text-slate-400">'+projectEscape(x[0])+':</span> <b>'+projectEscape(x[1])+'</b></div>').join('');
+                        const qty = (p.sizes || []).reduce((n,z) => n + Number(z.qty || 0),0);
+                        return '<section class="rounded-xl border border-violet-200 overflow-hidden mb-3"><div class="bg-violet-50 px-4 py-2 flex justify-between"><b class="text-sm text-violet-900">'+(i+1)+'. '+projectEscape(p.name)+'</b><b class="text-xs text-violet-800">'+qty+' PCS</b></div><div class="p-3 grid grid-cols-2 gap-2">'+(rows || '<span class="text-xs text-slate-400">Belum ada spesifikasi tambahan.</span>')+'</div></section>';
+                    }).join('')+'</div>' : '';
+
 
                 area.innerHTML = `
                     <div class="bg-white font-sans max-w-4xl mx-auto p-8 print:p-0 text-slate-800">
@@ -6180,6 +6205,7 @@
                             </div>
                         </div>
 
+                        ${projectSpkDetails}
                         <div class="mb-6">
                             <div class="flex items-center justify-between mb-3">
                                 <h3 class="font-black text-slate-900 uppercase tracking-wide">Rincian Ukuran — Berbayar</h3>
