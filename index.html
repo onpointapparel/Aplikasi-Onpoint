@@ -3489,7 +3489,7 @@
             document.getElementById('project-total-qty').textContent=qty+' Pcs';document.getElementById('project-total-price').textContent=formatRp(sum);return{products,qty,sum};
         }
         function handleSaveProjectOrder(e){
-            e.preventDefault();const {products,qty,sum}=calculateProjectOrder();
+            e.preventDefault();if(!isCloudConfigured()||!cloudSessionToken){showToast('Project Order memerlukan koneksi Supabase dan sesi login aktif. Data belum disimpan.','error');return;}const {products,qty,sum}=calculateProjectOrder();
             if(qty<100){showToast('Project Order minimal 100 pcs. Total saat ini '+qty+' pcs.','error');return;}
             if(!products.length||products.some(p=>!p.name||!p.sizes.length||p.sizes.some(z=>!z.size||z.qty<=0))){showToast('Lengkapi produk, ukuran, dan qty.','error');return;}
             const customer=document.getElementById('proj-customer').value.trim().toUpperCase(),phone=document.getElementById('proj-phone').value.trim(),id='PRJ-'+Date.now();
