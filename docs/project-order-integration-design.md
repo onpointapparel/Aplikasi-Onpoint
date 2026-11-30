@@ -137,3 +137,16 @@ Catatan:
 4. Uji payroll gabungan reguler + Project Order, termasuk karyawan lebih dari satu, pembayaran sebagian, dan periode tertutup.
 5. Uji RLS sebagai Owner, CS, dan Produksi; uji transaksi bersamaan untuk trigger kuantitas.
 6. Baru susun paket migrasi, backup, rollback, dan minta persetujuan eksplisit sebelum perubahan database utama.
+
+
+## Implementasi form Project Order (1 Desember 2026)
+
+- Menambahkan pilihan mode Order Reguler / Project Order pada halaman input order; form reguler tetap dipertahankan.
+- Form Project Order menerima beberapa produk dalam satu order induk, masing-masing dengan bahan, metode aplikasi, warna, spesifikasi, ukuran, qty, harga, dan penanda bonus.
+- Validasi total minimum 100 pcs diterapkan pada total seluruh produk.
+- Jalur cloud baru `saveProjectOrder` menyimpan satu row `orders` bertipe PROJECT, lalu upsert rincian produk dan rincian ukuran pada tabel khusus Project Order.
+- ID produk dan ukuran dibangkitkan di sisi klien dan ikut dikirim ulang pada antrean sync sehingga operasi upsert dapat diulang dengan ID yang sama.
+- Form menolak penyimpanan bila Supabase tidak dikonfigurasi atau sesi login tidak aktif.
+- Penyimpanan saat ini menggunakan beberapa request berurutan, bukan transaksi database atomik. Jika request setelah penyimpanan induk gagal, induk/produk dapat sudah tersimpan sebagian; pesan error cloud harus diperiksa dan data dapat disinkronkan ulang menggunakan ID yang sama.
+- Belum tersedia edit/hapus Project Order, pengelolaan komponen jahit/assignment dari UI, integrasi SPK/monitoring produksi, atau payroll end-to-end.
+- Belum ada SQL yang dijalankan. Form hanya dapat menyimpan setelah draft skema Project Order diterapkan dengan persetujuan eksplisit dan tabel tersedia.
