@@ -242,13 +242,13 @@ language sql
 stable
 security definer
 set search_path = public, pg_temp
-as $
+as $$
   select u.role
   from public.users u
   where u.auth_user_id = auth.uid()
     and coalesce(u.active, true) = true
   limit 1;
-$;
+$$;
 
 revoke all on function public.onpoint_project_current_role() from public;
 grant execute on function public.onpoint_project_current_role() to authenticated;
