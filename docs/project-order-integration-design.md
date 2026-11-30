@@ -91,3 +91,27 @@ Status dan perpindahan final harus diselaraskan dengan tahapan produksi ONPOINT 
 - Tidak ada SQL yang dijalankan untuk mengubah struktur atau isi database.
 - Tidak ada perubahan pada `main`.
 - Belum ada perubahan pada form reguler, SPK, produksi, pembayaran, atau payroll.
+
+
+## Update audit keamanan dan database (30 November 2026)
+
+Audit baca-saja pada database ONPOINT aktif mengonfirmasi:
+- `public.users` memakai `auth_user_id` (UUID) dan role `owner`, `cs`, `produksi`.
+- `orders.order_id`, `employees.employee_id`, `payroll_periods.period_id`, dan `payroll_items.payroll_item_id` bertipe text.
+- `payroll_items` memiliki unique key `(period_id, employee_id)`; karena itu payroll proyek harus digabung dalam satu rekap karyawan/periode, bukan dibuat sebagai baris rekap terpisah.
+- Tabel payroll existing sudah memiliki FK ke employee, periode, dan pembayaran gaji.
+
+Revisi draft SQL:
+- Helper role mengambil peran dari `public.users.auth_user_id = auth.uid()` dan hanya mengakui akun aktif.
+- RLS ditambahkan pada seluruh tabel Project Order baru.
+- Tarif jahit hanya dapat dikelola Owner.
+- CS/Owner mengelola spesifikasi dan pembagian pekerjaan; Produksi/Owner melaporkan batch penyelesaian.
+- Payroll source hanya dapat dibaca/ditulis Owner.
+- Trigger mengunci baris komponen/assignment untuk mencegah alokasi dan hasil jahit melebihi target saat ada transaksi bersamaan.
+- Payroll views menggunakan `security_invoker = true` agar RLS tabel sumber tetap berlaku.
+
+Catatan:
+- Kebijakan RLS existing pada tabel reguler (orders, order_items, payments, dan payroll) tidak diubah oleh draft ini.
+- SQL masih berupa draft GitHub. Belum ada DDL/DML dijalankan pada Supabase.
+- Sebelum penerapan, perlu pemeriksaan sintaks/kompatibilitas versi PostgreSQL, pengujian role per role, uji trigger konkurensi, dan backup database.
+- Jangan jalankan base draft dan payroll bridge terpisah secara manual tanpa urutan; bridge bergantung pada tabel dari base draft.
