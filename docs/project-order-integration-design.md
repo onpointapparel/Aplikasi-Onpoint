@@ -161,3 +161,12 @@ Catatan:
 - Template invoice dan SPK sekarang menampilkan nama produk Project Order pada setiap rincian ukuran, termasuk item bonus. Data nama produk ikut dipertahankan saat normalisasi bootstrap ke state aplikasi.
 - Tampilan cetak belum menampilkan seluruh atribut produk (misalnya kain, metode aplikasi, warna, dan spesifikasi) sebagai blok spesifikasi tersendiri; itu masih perlu ditambahkan sebelum dianggap final.
 - Belum dilakukan uji browser maupun end-to-end.
+
+## Penyempurnaan invoice dan SPK Project Order (1 Desember 2026)
+
+- Invoice kini memiliki bagian “Spesifikasi per Produk” sebelum tabel tagihan. Setiap produk menampilkan nama, total qty, bahan, metode aplikasi, warna, spesifikasi, status produksi, serta ringkasan ukuran berbayar dan bonus.
+- SPK kini memiliki bagian “Spesifikasi Setiap Produk” sebelum rincian ukuran. Setiap produk menampilkan nama, total qty, bahan, metode aplikasi, warna, spesifikasi, dan status produksi.
+- Rincian ukuran pada tabel invoice dan kartu SPK tetap menampilkan nama produk, sehingga identitas produk terjaga pada ringkasan dan rincian.
+- Nilai teks dari nama/spesifikasi produk di-escape sebelum dirender ke HTML pada blok spesifikasi baru.
+- Total tagihan dan alur order reguler tidak diubah oleh penambahan blok ini.
+- Belum dilakukan uji browser/print PDF atau end-to-end. Perlu uji dengan Project Order multi-produk yang mencakup produk berbeda, ukuran berbayar, bonus, dan spesifikasi kosong sebelum merge/deploy.
