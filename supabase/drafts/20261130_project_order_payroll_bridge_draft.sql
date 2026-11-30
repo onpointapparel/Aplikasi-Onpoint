@@ -14,7 +14,7 @@
 begin;
 
 -- Strengthen the initial draft by linking assignments to the actual employee master.
-do $
+do $$
 begin
   if not exists (
     select 1 from pg_constraint
