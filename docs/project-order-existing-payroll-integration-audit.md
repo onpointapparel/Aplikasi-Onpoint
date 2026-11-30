@@ -191,3 +191,13 @@ File `index.html`:
 - Rincian order reguler masih berdasarkan ringkasan teks pada `payroll_items.notes`, bukan ledger order-reguler per pekerja.
 - UI hanya menampilkan data yang sudah tersedia pada tabel payroll; belum ada batch completion Project Order yang aktif di database.
 - Tidak ada SQL dijalankan dan tidak ada data payroll produksi yang diubah.
+
+
+## 13. Rincian payroll ditingkatkan dengan label produk dan komponen
+
+Pada branch `feature/project-order`:
+- Draft SQL bridge menambahkan view read-only `v_project_order_payroll_detail`.
+- View mengikuti relasi yang didefinisikan pada base draft: payroll source → completion → assignment → sewing component → product → parent order.
+- Modal Rincian pada `index.html` kini membaca view tersebut dan menampilkan ID order, nama produk, nama/jenis komponen, tanggal selesai, qty, tarif snapshot, dan nominal.
+- Tidak menampilkan nama pelanggan karena kolom nama pelanggan pada tabel `orders` belum diverifikasi dalam draft skema yang menjadi dasar perubahan ini.
+- Perubahan ini hanya pada branch pengembangan. SQL tetap berupa draft dan belum dijalankan pada Supabase.
