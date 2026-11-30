@@ -158,4 +158,6 @@ Catatan:
 - Untuk kompatibilitas ringkasan lama, properti `sizes` pada Project Order juga dibentuk dari seluruh ukuran produk. Rincian per produk tetap tersedia terpisah di `projectProducts` agar tidak kehilangan konteks produk.
 - Jika dua tabel detail Project Order belum tersedia (kode PostgREST `PGRST205` atau PostgreSQL `42P01`), bootstrap tetap dapat memuat data reguler dan mencatat peringatan; error lain tetap menghentikan bootstrap.
 - Perubahan ini hanya berada di branch `feature/project-order`; tidak ada perubahan pada `main`, Supabase, atau data produksi.
-- Pemeriksaan ini belum membuktikan tampilan invoice/SPK per produk; template cetak masih perlu disesuaikan untuk menampilkan tiap produk secara terpisah. Belum dilakukan uji browser maupun end-to-end.
+- Template invoice dan SPK sekarang menampilkan nama produk Project Order pada setiap rincian ukuran, termasuk item bonus. Data nama produk ikut dipertahankan saat normalisasi bootstrap ke state aplikasi.
+- Tampilan cetak belum menampilkan seluruh atribut produk (misalnya kain, metode aplikasi, warna, dan spesifikasi) sebagai blok spesifikasi tersendiri; itu masih perlu ditambahkan sebelum dianggap final.
+- Belum dilakukan uji browser maupun end-to-end.
