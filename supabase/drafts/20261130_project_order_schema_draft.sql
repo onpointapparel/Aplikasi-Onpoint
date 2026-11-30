@@ -229,6 +229,198 @@ create index if not exists idx_project_order_payroll_sources_period_employee
 -- and Produksi, based on the actual public.users role mapping.
 -- Do not copy broad all-authenticated write policies without a role review.
 
+
+-- ============================================================
+-- AUTHORIZATION, RLS AND QUANTITY GUARDS
+-- Role source: public.users.auth_user_id -> auth.uid(), roles owner/cs/produksi.
+-- This applies only to the newly introduced Project Order tables.
+-- ============================================================
+
+create or replace function public.onpoint_project_current_role()
+returns text
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $
+  select u.role
+  from public.users u
+  where u.auth_user_id = auth.uid()
+    and coalesce(u.active, true) = true
+  limit 1;
+$;
+
+revoke all on function public.onpoint_project_current_role() from public;
+grant execute on function public.onpoint_project_current_role() to authenticated;
+
+alter table public.project_order_products enable row level security;
+alter table public.project_order_product_sizes enable row level security;
+alter table public.project_order_production_logs enable row level security;
+alter table public.sewing_rate_catalog enable row level security;
+alter table public.project_order_sewing_components enable row level security;
+alter table public.project_order_sewing_component_sizes enable row level security;
+alter table public.project_order_sewing_assignments enable row level security;
+alter table public.project_order_sewing_completions enable row level security;
+alter table public.project_order_payroll_sources enable row level security;
+
+-- Read access for authenticated ONPOINT team members.
+create policy project_products_read on public.project_order_products
+for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+create policy project_sizes_read on public.project_order_product_sizes
+for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+create policy project_logs_read on public.project_order_production_logs
+for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+create policy sewing_rates_read on public.sewing_rate_catalog
+for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+create policy sewing_components_read on public.project_order_sewing_components
+for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+create policy sewing_component_sizes_read on public.project_order_sewing_component_sizes
+for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+create policy sewing_assignments_read on public.project_order_sewing_assignments
+for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+create policy sewing_completions_read on public.project_order_sewing_completions
+for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+create policy project_payroll_sources_owner_read on public.project_order_payroll_sources
+for select to authenticated using (public.onpoint_project_current_role() = 'owner');
+
+-- CS and Owner maintain order/product specifications.
+create policy project_products_manage on public.project_order_products
+for all to authenticated
+using (public.onpoint_project_current_role() in ('owner','cs'))
+with check (public.onpoint_project_current_role() in ('owner','cs'));
+create policy project_sizes_manage on public.project_order_product_sizes
+for all to authenticated
+using (public.onpoint_project_current_role() in ('owner','cs'))
+with check (public.onpoint_project_current_role() in ('owner','cs'));
+
+-- Production status log may be submitted by all operational roles.
+create policy project_logs_insert on public.project_order_production_logs
+for insert to authenticated
+with check (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+
+-- Only Owner can maintain the sewing rate catalog.
+create policy sewing_rates_owner_manage on public.sewing_rate_catalog
+for all to authenticated
+using (public.onpoint_project_current_role() = 'owner')
+with check (public.onpoint_project_current_role() = 'owner');
+
+-- Owner/CS configure sewing components and worker allocations.
+create policy sewing_components_manage on public.project_order_sewing_components
+for all to authenticated
+using (public.onpoint_project_current_role() in ('owner','cs'))
+with check (public.onpoint_project_current_role() in ('owner','cs'));
+create policy sewing_component_sizes_manage on public.project_order_sewing_component_sizes
+for all to authenticated
+using (public.onpoint_project_current_role() in ('owner','cs'))
+with check (public.onpoint_project_current_role() in ('owner','cs'));
+create policy sewing_assignments_manage on public.project_order_sewing_assignments
+for all to authenticated
+using (public.onpoint_project_current_role() in ('owner','cs'))
+with check (public.onpoint_project_current_role() in ('owner','cs'));
+
+-- Production can report completed sewing batches; Owner can correct them.
+create policy sewing_completions_report on public.project_order_sewing_completions
+for insert to authenticated
+with check (public.onpoint_project_current_role() in ('owner','produksi'));
+create policy sewing_completions_owner_update on public.project_order_sewing_completions
+for update to authenticated
+using (public.onpoint_project_current_role() = 'owner')
+with check (public.onpoint_project_current_role() = 'owner');
+
+-- Payroll source rows are written/read by Owner only; do not expose to CS/Produksi.
+create policy project_payroll_sources_owner_manage on public.project_order_payroll_sources
+for all to authenticated
+using (public.onpoint_project_current_role() = 'owner')
+with check (public.onpoint_project_current_role() = 'owner');
+
+-- Explicit table grants for Supabase Data API; RLS remains the row-level gate.
+grant select, insert, update, delete on
+  public.project_order_products,
+  public.project_order_product_sizes,
+  public.project_order_production_logs,
+  public.sewing_rate_catalog,
+  public.project_order_sewing_components,
+  public.project_order_sewing_component_sizes,
+  public.project_order_sewing_assignments,
+  public.project_order_sewing_completions
+to authenticated;
+grant select, insert, update, delete on public.project_order_payroll_sources to authenticated;
+
+-- Prevent assignments exceeding the component target. The parent row lock
+-- serializes concurrent allocations for the same component.
+create or replace function public.guard_project_sewing_assignment_qty()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $
+declare
+  v_target integer;
+  v_assigned integer;
+begin
+  select sewing_target_qty into v_target
+  from public.project_order_sewing_components
+  where component_id = new.component_id
+  for update;
+
+  if not found then
+    raise exception 'Komponen jahit tidak ditemukan';
+  end if;
+
+  select coalesce(sum(assigned_qty),0) into v_assigned
+  from public.project_order_sewing_assignments
+  where component_id = new.component_id
+    and is_active = true
+    and assignment_id <> new.assignment_id;
+
+  if new.is_active and v_assigned + new.assigned_qty > v_target then
+    raise exception 'Total pembagian penjahit (%) melebihi target komponen (%)', v_assigned + new.assigned_qty, v_target;
+  end if;
+  return new;
+end;
+$;
+
+create trigger trg_guard_project_sewing_assignment_qty
+before insert or update on public.project_order_sewing_assignments
+for each row execute function public.guard_project_sewing_assignment_qty();
+
+-- Prevent completion batches exceeding the assigned quantity. Lock the
+-- assignment row so concurrent reports cannot over-complete it.
+create or replace function public.guard_project_sewing_completion_qty()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $
+declare
+  v_assigned integer;
+  v_completed integer;
+  v_assignment_id text;
+begin
+  v_assignment_id := new.assignment_id;
+  select assigned_qty into v_assigned
+  from public.project_order_sewing_assignments
+  where assignment_id = v_assignment_id and is_active = true
+  for update;
+
+  if not found then
+    raise exception 'Penugasan jahit tidak aktif atau tidak ditemukan';
+  end if;
+
+  select coalesce(sum(completed_qty),0) into v_completed
+  from public.project_order_sewing_completions
+  where assignment_id = v_assignment_id
+    and completion_id <> new.completion_id;
+
+  if v_completed + new.completed_qty > v_assigned then
+    raise exception 'Total hasil jahit (%) melebihi jumlah penugasan (%)', v_completed + new.completed_qty, v_assigned;
+  end if;
+  return new;
+end;
+$;
+
+create trigger trg_guard_project_sewing_completion_qty
+before insert or update on public.project_order_sewing_completions
+for each row execute function public.guard_project_sewing_completion_qty();
+
 commit;
 
 -- POST-MIGRATION VALIDATION (run only after an approved migration):
