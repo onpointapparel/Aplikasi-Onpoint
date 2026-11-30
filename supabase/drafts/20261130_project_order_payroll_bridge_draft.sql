@@ -1,0 +1,152 @@
+-- DRAFT ONLY — Project Order payroll bridge to existing ONPOINT payroll tables
+-- Run order: after supabase/drafts/20261130_project_order_schema_draft.sql
+-- Target schema inspected: public.employees, public.payroll_periods,
+-- public.payroll_items, public.payroll_payments.
+-- DO NOT EXECUTE ON PRODUCTION. This is a review artifact only.
+--
+-- Design choice:
+--   Project Order completion batches are stored as immutable source rows.
+--   A view aggregates those rows by employee and period.
+--   This draft deliberately does NOT write payroll_items because the current
+--   regular-order sync overwrites the whole employee-period snapshot. A safe
+--   combined rollup requires a separate refactor of syncJahitPayroll() first.
+
+begin;
+
+-- Strengthen the initial draft by linking assignments to the actual employee master.
+alter table public.project_order_sewing_assignments
+  add constraint project_order_sewing_assignments_employee_fk
+  foreign key (employee_id) references public.employees(employee_id) on delete restrict;
+
+-- Payroll source: one completion batch can be credited only once.
+-- employee_id is redundantly stored for fast aggregation and audit; a trigger
+-- below verifies it matches the employee on the referenced assignment.
+create table if not exists public.project_order_payroll_sources (
+  payroll_source_id text primary key,
+  completion_id text not null unique
+    references public.project_order_sewing_completions(completion_id) on delete restrict,
+  period_id text not null
+    references public.payroll_periods(period_id) on delete restrict,
+  employee_id text not null
+    references public.employees(employee_id) on delete restrict,
+  division text not null default 'Jahit',
+  qty integer not null check (qty > 0),
+  rate_per_piece numeric(14,2) not null check (rate_per_piece >= 0),
+  amount numeric(14,2) not null check (amount >= 0),
+  payroll_item_id text
+    references public.payroll_items(payroll_item_id) on delete restrict,
+  created_at timestamptz not null default now(),
+  created_by text,
+  constraint project_order_payroll_sources_amount_check
+    check (amount = qty * rate_per_piece)
+);
+
+create index if not exists idx_project_order_payroll_sources_period_employee
+  on public.project_order_payroll_sources(period_id, employee_id, division);
+
+-- Check period is OPEN and completed_at is inside its date range.
+-- Check assignment employee and component snapshot rate; source amount cannot
+-- be supplied using a client-controlled rate.
+create or replace function public.validate_project_order_payroll_source()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_employee_id text;
+  v_rate numeric(14,2);
+  v_completed_at timestamptz;
+  v_period_status text;
+  v_start date;
+  v_end date;
+begin
+  select a.employee_id, c.rate_snapshot, done.completed_at
+    into v_employee_id, v_rate, v_completed_at
+  from public.project_order_sewing_completions done
+  join public.project_order_sewing_assignments a on a.assignment_id = done.assignment_id
+  join public.project_order_sewing_components c on c.component_id = a.component_id
+  where done.completion_id = new.completion_id;
+
+  if not found then
+    raise exception 'Completion batch tidak ditemukan';
+  end if;
+
+  if new.employee_id <> v_employee_id then
+    raise exception 'Employee payroll source tidak sesuai dengan penjahit pada assignment';
+  end if;
+
+  if new.rate_per_piece <> v_rate then
+    raise exception 'Tarif payroll harus sama dengan rate snapshot komponen';
+  end if;
+
+  if new.qty <> (select completed_qty
+                 from public.project_order_sewing_completions
+                 where completion_id = new.completion_id) then
+    raise exception 'Qty payroll harus sama dengan qty completion batch';
+  end if;
+
+  select status, start_date, end_date
+    into v_period_status, v_start, v_end
+  from public.payroll_periods
+  where period_id = new.period_id;
+
+  if not found then
+    raise exception 'Periode payroll tidak ditemukan';
+  end if;
+
+  if v_period_status <> 'OPEN' then
+    raise exception 'Periode payroll sudah ditutup';
+  end if;
+
+  if v_completed_at::date < v_start or v_completed_at::date > v_end then
+    raise exception 'Tanggal selesai jahit berada di luar periode payroll';
+  end if;
+
+  new.division := 'Jahit';
+  new.amount := new.qty * new.rate_per_piece;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_validate_project_order_payroll_source
+  on public.project_order_payroll_sources;
+create trigger trg_validate_project_order_payroll_source
+before insert or update on public.project_order_payroll_sources
+for each row execute function public.validate_project_order_payroll_source();
+
+-- Read-only rollup for the Project Order contribution by employee and period.
+create or replace view public.v_project_order_payroll_by_employee_period as
+select
+  src.period_id,
+  src.employee_id,
+  emp.name as employee_name,
+  src.division,
+  sum(src.qty)::bigint as project_qty,
+  sum(src.amount)::numeric(14,2) as project_gross_amount,
+  count(*)::bigint as completion_batch_count
+from public.project_order_payroll_sources src
+join public.employees emp on emp.employee_id = src.employee_id
+group by src.period_id, src.employee_id, emp.name, src.division;
+
+-- Explicitly do not auto-upsert payroll_items here. Current legacy syncJahitPayroll()
+-- owns the employee-period summary and can overwrite it. First refactor that
+-- function to calculate REGULAR + PROJECT components deterministically.
+--
+-- RLS is intentionally not enabled here because the current public.users role
+-- mapping and safe Owner/Produksi policies must be validated before rollout.
+-- Do not expose this table/view to authenticated clients until policies are ready.
+
+commit;
+
+-- Review checklist before any execution:
+-- 1. Apply the base Project Order draft in an isolated staging DB first.
+-- 2. Verify actual employees/payroll_periods/payroll_items schemas and FKs match.
+-- 3. Add concurrency-safe constraints/triggers for assignment and completion totals.
+-- 4. Implement trusted server-side authorization: Owner creates payroll source;
+--    Produksi can report completion but cannot set employee/rate/period/payroll.
+-- 5. Refactor legacy syncJahitPayroll() so its regular subtotal is not overwritten
+--    and total gross = regular gross + Project Order source gross.
+-- 6. Preserve paid_amount from payroll_payments and recompute remaining_amount.
+-- 7. Closed periods must reject new sources and edits; corrections require audited reversal.
+-- 8. Test idempotency: unique completion_id prevents a second source row for same batch.
