@@ -187,9 +187,9 @@ to authenticated;
 -- owns the employee-period summary and can overwrite it. First refactor that
 -- function to calculate REGULAR + PROJECT components deterministically.
 --
--- RLS is intentionally not enabled here because the current public.users role
--- mapping and safe Owner/Produksi policies must be validated before rollout.
--- Do not expose this table/view to authenticated clients until policies are ready.
+-- RLS for the Project Order source tables is enabled by the base schema draft.
+-- The payroll-source table is Owner-only there; these views use security_invoker
+-- so that the underlying Owner-only policy remains effective.
 
 commit;
 
