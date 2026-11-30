@@ -2231,6 +2231,7 @@
                 appData.orders = Array.isArray(d.orders) ? d.orders.map(o => ({
                     ...o,
                     sizes: Array.isArray(o.sizes) ? o.sizes.map(s => ({
+                        ...s,
                         category: s.category || 'Dewasa',
                         sleeve: normalizeSleeveValue(s.sleeve),
                         size: s.size || '',
