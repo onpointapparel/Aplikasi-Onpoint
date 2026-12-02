@@ -5937,25 +5937,7 @@
 </style>
 
 
-<script>
-(function(){
-  const KEY='onpoint_app_theme_v1';
-  window.applyAppTheme=function(mode){
-    const dark=mode==='dark';
-    document.body.classList.toggle('dark-mode',dark);
-    const icon=document.getElementById('theme-toggle-icon');
-    const btn=document.getElementById('theme-toggle-btn');
-    if(icon) icon.className=dark?'fa-solid fa-sun':'fa-solid fa-moon';
-    if(btn){btn.title=dark?'Gunakan Mode Terang':'Gunakan Mode Gelap';btn.setAttribute('aria-label',btn.title);}
-    try{localStorage.setItem(KEY,dark?'dark':'light');}catch(e){}
-  };
-  window.toggleAppTheme=function(){
-    window.applyAppTheme(document.body.classList.contains('dark-mode')?'light':'dark');
-  };
-  try{window.applyAppTheme(localStorage.getItem(KEY)==='dark'?'dark':'light');}
-  catch(e){window.applyAppTheme('light');}
-})();
-</script>
+
 
 </body>
 </html>`);
@@ -6878,6 +6860,25 @@
   #view-dashboard .dashboard-donut-wrap { height:175px; }
 }
 </style>
+<script>
+(function(){
+  const KEY='onpoint_app_theme_v1';
+  window.applyAppTheme=function(mode){
+    const dark=mode==='dark';
+    document.body.classList.toggle('dark-mode',dark);
+    const icon=document.getElementById('theme-toggle-icon');
+    const btn=document.getElementById('theme-toggle-btn');
+    if(icon) icon.className=dark?'fa-solid fa-sun':'fa-solid fa-moon';
+    if(btn){btn.title=dark?'Gunakan Mode Terang':'Gunakan Mode Gelap';btn.setAttribute('aria-label',btn.title);}
+    try{localStorage.setItem(KEY,dark?'dark':'light');}catch(e){}
+  };
+  window.toggleAppTheme=function(){
+    window.applyAppTheme(document.body.classList.contains('dark-mode')?'light':'dark');
+  };
+  try{window.applyAppTheme(localStorage.getItem(KEY)==='dark'?'dark':'light');}
+  catch(e){window.applyAppTheme('light');}
+})();
+</script>
 </body>
 </html>
 
