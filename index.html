@@ -4669,11 +4669,41 @@
                 return !Number.isNaN(d.getTime()) && d >= start && d <= end;
             });
 
-            const regularQty = orders.reduce((sum, o) => {
+            // Unified source: regular orders with explicit completion records plus
+            // Project Order sewing batches. An order with any regular completion
+            // ledger row is excluded from the legacy status-based fallback entirely.
+            // This prevents the same physical pieces from being paid twice.
+            let completedRegularOrderIds = new Set();
+            let pieceworkQty = 0;
+            let pieceworkGross = 0;
+            try {
+                const [completionResult, sourceResult] = await Promise.all([
+                    supabaseClient.from('production_piecework_completions')
+                        .select('order_id')
+                        .eq('period_id', p.period_id)
+                        .eq('division', 'Jahit'),
+                    supabaseClient.from('v_onpoint_piecework_payroll_sources')
+                        .select('qty,amount')
+                        .eq('period_id', p.period_id)
+                        .eq('employee_id', emp.id)
+                        .eq('division', 'Jahit')
+                ]);
+                if (completionResult.error) throw sbError(completionResult.error, 'Gagal membaca ledger borongan reguler.');
+                if (sourceResult.error) throw sbError(sourceResult.error, 'Gagal membaca sumber payroll gabungan.');
+                completedRegularOrderIds = new Set((completionResult.data || []).map(row => String(row.order_id)));
+                pieceworkQty = (sourceResult.data || []).reduce((sum, row) => sum + Number(row.qty || 0), 0);
+                pieceworkGross = (sourceResult.data || []).reduce((sum, row) => sum + Number(row.amount || 0), 0);
+            } catch (err) {
+                console.error('syncJahitPayroll unified sources:', err);
+                return showToast('Sinkronisasi dibatalkan karena ledger borongan belum dapat dibaca. ' + err.message, 'error');
+            }
+
+            const legacyOrders = orders.filter(o => !completedRegularOrderIds.has(String(o.id || o.orderId || o.order_id)));
+            const regularQty = legacyOrders.reduce((sum, o) => {
                 const fallback = (Array.isArray(o.sizes) ? o.sizes : []).reduce((n, item) => n + Number(item.qty || 0), 0);
                 return sum + Number(o.totalQty || fallback || 0);
             }, 0);
-            const bonusQty = orders.reduce((sum, o) => {
+            const bonusQty = legacyOrders.reduce((sum, o) => {
                 const fromField = Number(o.bonusQty || 0);
                 const fallback = (Array.isArray(o.sizes) ? o.sizes : []).reduce((n, item) => n + ((item.bonus === true || item.bonus === 'true') ? Number(item.qty || 0) : 0), 0);
                 return sum + (fromField || fallback);
@@ -4681,33 +4711,8 @@
             const regularRate = Number(emp.rate || 4000);
             const regularGross = regularQty * regularRate;
 
-            // PROJECT: sumber terpisah per completion batch. Tidak pernah dijumlahkan
-            // secara increment; setiap klik membaca ulang total ledger sehingga idempotent.
-            let projectQty = 0;
-            let projectGross = 0;
-            try {
-                const { data, error } = await supabaseClient
-                    .from('project_order_payroll_sources')
-                    .select('qty,amount')
-                    .eq('period_id', p.period_id)
-                    .eq('employee_id', emp.id)
-                    .eq('division', 'Jahit');
-                if (error) {
-                    // Tabel baru belum tersedia pada database utama karena SQL tambahan
-                    // masih menunggu peninjauan dan persetujuan. Sync reguler tetap berjalan.
-                    const missingTable = error.code === '42P01' || error.code === 'PGRST205';
-                    if (!missingTable) throw sbError(error, 'Gagal membaca sumber borongan Project Order.');
-                } else {
-                    projectQty = (data || []).reduce((sum, row) => sum + Number(row.qty || 0), 0);
-                    projectGross = (data || []).reduce((sum, row) => sum + Number(row.amount || 0), 0);
-                }
-            } catch (err) {
-                console.error('syncJahitPayroll project source:', err);
-                return showToast('Sinkronisasi dibatalkan: sumber borongan Project Order gagal dibaca. ' + err.message, 'error');
-            }
-
-            const qty = regularQty + projectQty;
-            const gross = regularGross + projectGross;
+            const qty = regularQty + pieceworkQty;
+            const gross = regularGross + pieceworkGross;
             if (qty <= 0 || gross < 0) return showToast(`Belum ada borongan Jahit untuk ${emp.name} pada periode ${p.period_name}.`, 'info');
 
             const existing = getPayrollEmployeeItem(p.period_id, emp.id);
@@ -4729,7 +4734,7 @@
                 notes: [
                     `Sinkron gabungan borongan Jahit periode ${p.period_name}`,
                     `Reguler: ${orders.length} order • ${regularQty} pcs • ${formatRp(regularGross)} (termasuk ${bonusQty} bonus)`,
-                    `Project Order: ${projectQty} pcs • ${formatRp(projectGross)} dari ledger completion`,
+                    `Borongan tercatat: ${pieceworkQty} pcs • ${formatRp(pieceworkGross)} dari sumber gabungan`,
                     `Total: ${qty} pcs • ${formatRp(gross)}`
                 ].join(' | '),
                 created_at: existing?.created_at || new Date().toISOString(),
@@ -4740,7 +4745,7 @@
                 const { error } = await supabaseClient.from('payroll_items').upsert(row, { onConflict: 'period_id,employee_id' });
                 if (error) throw sbError(error, 'Gagal menyimpan snapshot Jahit.');
                 await loadPayrollData();
-                showToast(`Payroll ${emp.name}: reguler ${regularQty} pcs + Project ${projectQty} pcs = ${qty} pcs • ${formatRp(gross)}.`, 'success');
+                showToast(`Payroll ${emp.name}: reguler ${regularQty} pcs + borongan ${pieceworkQty} pcs = ${qty} pcs • ${formatRp(gross)}.`, 'success');
             } catch (err) {
                 console.error('syncJahitPayroll:', err);
                 showToast('Gagal sinkronisasi Jahit: ' + err.message, 'error');
