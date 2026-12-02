@@ -143,7 +143,28 @@
         @media (max-width: 520px) {
             .app-sidebar { flex-basis:64px; width:64px; padding-left:6px; padding-right:6px; }
         }
-    </style>
+    
+        /* ONPOINT global theme switch */
+        body.dark-mode { background:#0b1220 !important; color:#e2e8f0 !important; color-scheme:dark; }
+        body.dark-mode .app-main-shell, body.dark-mode .app-content { background:#0b1220 !important; color:#e2e8f0 !important; }
+        body.dark-mode .bg-white { background-color:#172235 !important; }
+        body.dark-mode .bg-slate-50, body.dark-mode .bg-slate-100 { background-color:#111c2e !important; }
+        body.dark-mode .bg-slate-200 { background-color:#263449 !important; }
+        body.dark-mode .text-slate-900, body.dark-mode .text-slate-800, body.dark-mode .text-slate-700 { color:#e5edf8 !important; }
+        body.dark-mode .text-slate-600, body.dark-mode .text-slate-500, body.dark-mode .text-slate-400 { color:#a9b8cc !important; }
+        body.dark-mode .border-slate-100, body.dark-mode .border-slate-200, body.dark-mode .border-slate-300 { border-color:#33445c !important; }
+        body.dark-mode input:not([type="checkbox"]):not([type="radio"]), body.dark-mode select, body.dark-mode textarea { background-color:#101b2d !important; color:#e5edf8 !important; border-color:#40516a !important; }
+        body.dark-mode table thead, body.dark-mode .bg-slate-50 { background-color:#1c2b40 !important; }
+        body.dark-mode table tbody tr { border-color:#33445c !important; }
+        body.dark-mode .shadow-sm, body.dark-mode .shadow, body.dark-mode .shadow-lg { box-shadow:0 5px 18px rgba(0,0,0,.22) !important; }
+        body.dark-mode #cs-notification-panel, body.dark-mode .modal-content { background:#172235 !important; color:#e5edf8 !important; border-color:#33445c !important; }
+        body.dark-mode .community-workspace { color:#e5edf8; }
+        body.dark-mode .community-workspace .community-panel, body.dark-mode .community-workspace .community-kpi-card { background:#172235 !important; border-color:#33445c !important; }
+        body.dark-mode .community-workspace .community-table-wrap { background:#172235 !important; border-color:#33445c !important; }
+        #theme-toggle-btn { cursor:pointer; }
+        #theme-toggle-btn .fa-sun { color:#fbbf24; }
+
+</style>
 <style id="community-workspace-theme">
 .community-workspace{color:#12213b}.community-workspace .community-eyebrow{display:inline-flex;gap:7px;padding:6px 10px;border-radius:999px;background:#e4f7ef;color:#078653;font-size:10px;font-weight:900;letter-spacing:.08em}
 .community-workspace h2{letter-spacing:-.035em;color:#101d3b}.community-workspace #community-project-list-panel,.community-workspace #community-overview-panel,.community-workspace #community-deposits-panel,.community-workspace #community-billing-panel,.community-workspace #community-size-panel,.community-workspace #community-batch-panel,.community-workspace #community-history-panel{border:1px solid #dce5f0!important;border-radius:15px!important;box-shadow:0 4px 14px #1d35500b!important;background:#fff}
@@ -227,6 +248,7 @@
             <div id="nav-container"><!-- Dynamic sidebar navigation --></div>
         </nav>
         <div class="sidebar-toolbox" aria-label="Akses cepat">
+            <button id="theme-toggle-btn" onclick="toggleAppTheme()" class="sidebar-tool-button" title="Ganti mode tampilan" aria-label="Ganti mode tampilan"><i id="theme-toggle-icon" class="fa-solid fa-moon"></i></button>
             <div id="cloud-sync-status" class="sidebar-cloud-status" title="Mode Lokal" aria-label="Mode Lokal"><i class="fa-solid fa-cloud text-sky-400"></i><span id="cloud-sync-text" class="sr-only">Mode Lokal</span></div>
             <button onclick="openCloudSyncModal()" class="sidebar-tool-button sidebar-tool-config" title="Database Config" aria-label="Database Config"><i class="fa-solid fa-cloud-arrow-up"></i></button>
             <button id="nav-notification-btn" onclick="toggleCSNotificationPanel()" class="hidden sidebar-tool-button sidebar-tool-notification relative" title="Notifikasi" aria-label="Notifikasi"><i class="fa-regular fa-bell"></i><span id="global-notif-badge" class="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] text-white">0</span></button>
@@ -5913,6 +5935,27 @@
 @media (max-width:900px) { #view-dashboard .dashboard-profit-loss-grid { grid-template-columns:1fr; } }
 @media (max-width:520px) { #view-dashboard .dashboard-profit-loss-card > div:first-child { align-items:flex-start; flex-direction:column; } #view-dashboard .dashboard-profit-loss-card > div:first-child > span { align-self:flex-start; } #view-dashboard .dashboard-profit-loss-grid { padding:14px; gap:12px; } #view-dashboard .dashboard-profit-loss-column { padding:15px; } #view-dashboard .dashboard-profit-loss-column > div { gap:10px; } }
 </style>
+
+
+<script>
+(function(){
+  const KEY='onpoint_app_theme_v1';
+  window.applyAppTheme=function(mode){
+    const dark=mode==='dark';
+    document.body.classList.toggle('dark-mode',dark);
+    const icon=document.getElementById('theme-toggle-icon');
+    const btn=document.getElementById('theme-toggle-btn');
+    if(icon) icon.className=dark?'fa-solid fa-sun':'fa-solid fa-moon';
+    if(btn){btn.title=dark?'Gunakan Mode Terang':'Gunakan Mode Gelap';btn.setAttribute('aria-label',btn.title);}
+    try{localStorage.setItem(KEY,dark?'dark':'light');}catch(e){}
+  };
+  window.toggleAppTheme=function(){
+    window.applyAppTheme(document.body.classList.contains('dark-mode')?'light':'dark');
+  };
+  try{window.applyAppTheme(localStorage.getItem(KEY)==='dark'?'dark':'light');}
+  catch(e){window.applyAppTheme('light');}
+})();
+</script>
 
 </body>
 </html>`);
