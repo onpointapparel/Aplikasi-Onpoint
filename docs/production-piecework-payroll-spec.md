@@ -33,3 +33,25 @@
 
 ## Scope boundary
 - No production database changes, no changes to main, no writes to payroll_items by this draft.
+
+
+## 14. Pengamanan draft SQL — 2 Desember 2026
+
+Draft `supabase/drafts/20261202_piecework_rates_payroll_draft.sql` diperkuat pada branch pengembangan:
+
+- RLS aktif untuk dua tabel baru.
+- Pembacaan tarif dibatasi ke anggota tim yang role-nya tervalidasi melalui `public.users.auth_user_id = auth.uid()`.
+- Hanya Owner yang dapat mengubah katalog tarif.
+- Catatan completion hanya dapat dibuat oleh Owner/Produksi; tidak tersedia policy UPDATE/DELETE untuk menjaga jejak catatan.
+- Trigger database mengambil tarif dari katalog aktif, memeriksa divisi karyawan, aplikasi, periode OPEN, dan tanggal completion.
+- Nilai tarif yang dikirim browser tidak dipercaya; trigger menggantinya dengan tarif dari katalog.
+- View rollup tetap read-only dan tidak menulis ke `payroll_items`.
+
+### Batasan yang masih terbuka
+
+- Fungsi role mengasumsikan kolom `public.users.active` tersedia, sesuai pola pada draft Project Order. Kolom dan mapping ini harus diverifikasi lagi di staging sebelum migrasi.
+- Koreksi/reversal completion belum tersedia. Karena itu catatan completion belum boleh digunakan untuk transaksi produksi sebelum prosedur koreksi disepakati.
+- Integrasi dengan `payroll_items` belum dilakukan. Fungsi `syncJahitPayroll()` saat ini menghitung order reguler berdasarkan status dan memilih satu karyawan Jahit, sementara completion baru berpotensi mencatat pekerjaan dari order yang sama. Menjumlahkan keduanya tanpa sumber alokasi yang tegas akan menghitung upah ganda.
+- Form completion generik dan assignment/batch Project Order masih merupakan dua jalur pencatatan. Keduanya harus disatukan atau diberi batas order yang eksklusif sebelum integrasi payroll.
+
+**Status:** draft SQL diperkuat saja. Tidak ada SQL dijalankan, tidak ada tabel produksi dibuat, dan tidak ada data payroll diubah.
