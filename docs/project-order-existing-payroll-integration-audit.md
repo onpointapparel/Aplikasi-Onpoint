@@ -201,3 +201,26 @@ Pada branch `feature/project-order`:
 - Modal Rincian pada `index.html` kini membaca view tersebut dan menampilkan ID order, nama produk, nama/jenis komponen, tanggal selesai, qty, tarif snapshot, dan nominal.
 - Tidak menampilkan nama pelanggan karena kolom nama pelanggan pada tabel `orders` belum diverifikasi dalam draft skema yang menjadi dasar perubahan ini.
 - Perubahan ini hanya pada branch pengembangan. SQL tetap berupa draft dan belum dijalankan pada Supabase.
+
+
+## 15. Penyatuan ledger borongan reguler dan Project Order (2 Desember 2026)
+
+Implementasi branch dilanjutkan dengan batas sumber yang eksplisit:
+- `production_piecework_completions` hanya untuk order `REGULAR`.
+- `project_order_sewing_completions` → `project_order_payroll_sources` hanya untuk order `PROJECT`.
+- Trigger pada ledger generik menolak order bertipe `PROJECT`.
+- View `v_onpoint_piecework_payroll_sources` menjadi sumber baca gabungan dengan identitas asal; view summary mengelompokkan qty dan nominal per periode/karyawan/divisi/sumber.
+
+Refactor `syncJahitPayroll()`:
+- Membaca qty dan nominal dari view sumber gabungan.
+- Mengambil daftar order REGULAR yang sudah memiliki completion Jahit pada periode aktif.
+- Mengeluarkan order tersebut dari fallback legacy berbasis status, sehingga qty fisik yang sama tidak dihitung dari dua jalur.
+- Order REGULAR tanpa completion ledger masih memakai fallback lama.
+- Form input borongan generik tidak lagi menampilkan order PROJECT.
+
+Perhatian:
+- Bila order REGULAR sudah memiliki satu atau lebih completion ledger Jahit, payroll hanya menghitung batch yang tercatat. Batch sisa harus dilaporkan kemudian; sistem tidak otomatis membayar seluruh qty order.
+- Sinkronisasi masih dilakukan per karyawan Jahit seperti UI lama. Alokasi order reguler legacy masih mengikuti aturan lama dan belum merupakan assignment per penjahit.
+- Divisi Sablon belum masuk ke refactor agregasi ini.
+- SQL unified source masih draft dan wajib diuji pada staging setelah tiga draft prasyarat.
+- Belum dilakukan uji runtime terhadap Supabase atau browser; tidak ada SQL dijalankan, tidak ada data produksi dibaca/ditulis pada tahap ini, dan tidak ada perubahan pada `main`.
