@@ -3545,10 +3545,25 @@
 <div class="flex justify-between"><b class="text-xs">UKURAN & QTY</b><button type="button" onclick="addProjectSize(this)" class="text-blue-600 text-xs">+ Ukuran</button></div><div class="project-sizes space-y-2"></div><div class="text-right text-xs">Qty: <b data-qty>0</b> · Subtotal: <b data-sum>Rp 0</b></div>`;
             document.getElementById('project-products-list').appendChild(card);addProjectSize(card.querySelector('.project-sizes'));card.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculateProjectOrder));calculateProjectOrder();
         }
+        function projectSizeOptions(category){
+            return category==='Anak-anak'?['XS','S','M','L','XL']:['S','M','L','XL','XXL','3XL','4XL'];
+        }
+        function updateProjectSizeOptions(select){
+            const row=select.closest('.project-size-row');if(!row)return;
+            const size=row.querySelector('[data-k="size"]'),allowed=projectSizeOptions(select.value),current=size.value;
+            size.innerHTML=allowed.map(v=>'<option value="'+v+'">'+v+'</option>').join('');
+            size.value=allowed.includes(current)?current:(select.value==='Anak-anak'?'M':'L');
+            calculateProjectOrder();
+        }
         function addProjectSize(target){
             const list=target.classList?.contains('project-sizes')?target:target.closest('.project-product-card').querySelector('.project-sizes'),row=document.createElement('div');
-            row.className='project-size-row grid grid-cols-2 md:grid-cols-6 gap-2';
-            row.innerHTML=`<select data-k="category" class="border rounded p-2 text-xs"><option>Dewasa</option><option>Anak-anak</option></select><input data-k="size" required placeholder="Ukuran" class="border rounded p-2 text-xs"><select data-k="sleeve" class="border rounded p-2 text-xs"><option>Pendek</option><option>Panjang</option><option>-</option></select><input data-k="qty" type="number" min="0" value="0" class="border rounded p-2 text-xs" placeholder="Qty"><input data-k="price" type="number" min="0" value="0" class="border rounded p-2 text-xs" placeholder="Harga/pcs"><label class="text-xs flex items-center gap-1"><input data-k="bonus" type="checkbox"> Bonus <button type="button" onclick="this.closest('.project-size-row').remove();calculateProjectOrder()" class="text-rose-600">×</button></label>`;
+            row.className='project-size-row grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 items-end bg-slate-50 border border-slate-200 rounded-xl p-3';
+            row.innerHTML=`<div><label class="block text-[10px] font-bold text-slate-500 mb-1">KATEGORI</label><select data-k="category" class="w-full border rounded-lg p-2 text-xs font-bold" onchange="updateProjectSizeOptions(this)"><option value="Dewasa">Dewasa</option><option value="Anak-anak">Anak-anak</option></select></div>
+<div><label class="block text-[10px] font-bold text-slate-500 mb-1">UKURAN</label><select data-k="size" class="w-full border rounded-lg p-2 text-xs font-bold"><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>3XL</option><option>4XL</option></select></div>
+<div><label class="block text-[10px] font-bold text-slate-500 mb-1">LENGAN</label><select data-k="sleeve" class="w-full border rounded-lg p-2 text-xs font-bold"><option value="Pendek">Lengan Pendek</option><option value="3/4">Lengan 3/4</option><option value="Panjang">Lengan Panjang</option></select></div>
+<div><label class="block text-[10px] font-bold text-slate-500 mb-1">QTY (PCS)</label><input data-k="qty" type="number" min="0" value="0" class="w-full border rounded-lg p-2 text-xs font-bold" placeholder="Qty"></div>
+<div><label class="block text-[10px] font-bold text-slate-500 mb-1">HARGA / PCS</label><input data-k="price" type="number" min="0" value="0" class="w-full border rounded-lg p-2 text-xs font-bold" placeholder="Harga/pcs"></div>
+<div class="flex items-center justify-between gap-2"><label class="text-[10px] font-bold flex items-center gap-1"><input data-k="bonus" type="checkbox" class="accent-amber-500"> FREE BONUS</label><button type="button" onclick="this.closest('.project-size-row').remove();calculateProjectOrder()" class="text-rose-600 hover:bg-rose-50 rounded-lg px-2 py-2 text-xs font-bold" title="Hapus ukuran"><i class="fa-solid fa-trash"></i></button></div>`;
             list.appendChild(row);row.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',calculateProjectOrder));
         }
         function readProjectProducts(){
