@@ -29,3 +29,9 @@
 3. Integrate project-wide and per-deposit invoices/payments with duplicate-billing controls.
 4. Integrate batch SPK, partial batch allocation, production completions, and existing payroll summaries.
 5. Test against an isolated test dataset before any production SQL deployment. Production SQL requires a separate explicit approval after presenting exact SQL, impact, backup, and rollback plan.
+
+## Compact hybrid layout refinement
+- Compact project workspace with summary metrics at the top and a compact section navigation.
+- Sections: Setoran Item, Rekap Ukuran, Batch Produksi, Invoice & Pembayaran, and Riwayat.
+- Batch allocation remains quantity-based and supports partial allocation of a deposit.
+- Employee payroll totals, wage breakdowns, and payroll widgets are intentionally not displayed in the Community Order module. Production completion can be integrated with the main Employee Payroll module in a later phase without showing payroll inside this workspace.
