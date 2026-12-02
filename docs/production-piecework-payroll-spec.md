@@ -55,3 +55,39 @@ Draft `supabase/drafts/20261202_piecework_rates_payroll_draft.sql` diperkuat pad
 - Form completion generik dan assignment/batch Project Order masih merupakan dua jalur pencatatan. Keduanya harus disatukan atau diberi batas order yang eksklusif sebelum integrasi payroll.
 
 **Status:** draft SQL diperkuat saja. Tidak ada SQL dijalankan, tidak ada tabel produksi dibuat, dan tidak ada data payroll diubah.
+
+
+## 15. Penyatuan sumber borongan dengan Project Order — 2 Desember 2026
+
+Keputusan teknis:
+- Order REGULAR dicatat pada `production_piecework_completions`.
+- Order PROJECT dicatat melalui `project_order_sewing_completions` dan sumber payroll `project_order_payroll_sources`.
+- Order PROJECT ditolak oleh trigger pada ledger generik, sehingga satu batch tidak dapat dicatat pada dua jalur.
+- View `v_onpoint_piecework_payroll_sources` menyatukan kedua jalur secara read-only dengan `source_type` dan `source_key` untuk audit.
+- View `v_onpoint_piecework_payroll_summary` menyediakan rekap per periode, karyawan, divisi, dan jenis sumber.
+
+Perubahan frontend branch:
+- `syncJahitPayroll()` membaca view sumber gabungan, bukan hanya tabel sumber Project Order.
+- Order REGULAR yang memiliki minimal satu completion Jahit pada periode tersebut dikeluarkan seluruhnya dari fallback lama berbasis status order. Qty yang dibayar kemudian hanya berasal dari completion batch aktual; ini menghindari penghitungan ganda untuk batch parsial.
+- Order REGULAR tanpa completion ledger tetap menggunakan mekanisme lama sebagai jalur kompatibilitas.
+- Form borongan generik hanya menampilkan order REGULAR; Project Order tetap memakai alur completion komponen jahit.
+- Ringkasan payroll tetap satu `payroll_items` per karyawan/periode dan pembayaran tetap dibaca dari `payroll_payments`.
+
+File draft baru:
+- `supabase/drafts/20261202_unified_piecework_payroll_draft.sql`
+
+Urutan migrasi staging:
+1. `20261130_project_order_schema_draft.sql`
+2. `20261130_project_order_payroll_bridge_draft.sql`
+3. `20261202_piecework_rates_payroll_draft.sql`
+4. `20261202_unified_piecework_payroll_draft.sql`
+
+Batasan:
+- Seluruh SQL masih draft; belum dijalankan pada Supabase.
+- Tidak ada perubahan pada `main` atau database produksi.
+- Sinkronisasi Jahit pada frontend branch sekarang mensyaratkan view dan tabel sumber gabungan tersedia. Jangan deploy perubahan ini ke lingkungan yang belum menjalankan migrasi staging.
+- Order REGULAR yang sudah mulai menggunakan completion ledger akan dibayar berdasarkan qty batch yang tercatat, bukan otomatis seluruh qty order. Sisa pekerjaan harus dilaporkan sebagai completion berikutnya.
+- Sinkronisasi Sablon manual belum diubah dalam tahap ini; integrasi divisi Sablon memerlukan alur rekonsiliasi tersendiri sebelum diaktifkan.
+- Koreksi/reversal completion, penutupan periode secara atomik, dan pengamanan RLS existing payroll masih harus diuji sebelum produksi.
+
+Status: implementasi desain sumber gabungan dan refactor frontend awal selesai di branch pengembangan; belum diuji end-to-end karena database staging belum disiapkan.
