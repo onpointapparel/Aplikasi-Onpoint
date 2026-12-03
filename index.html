@@ -4949,7 +4949,8 @@
           document.getElementById('psd-qty').value='';document.getElementById('psd-date').value=new Date().toISOString().slice(0,10);document.getElementById('psd-note').value='';openModal('modalProjectSewingCompletion');
         }
         async function handleSaveProjectSewingCompletion(ev){
-          ev.preventDefault();const assignmentId=document.getElementById('psd-assignment').value,qty=Number(document.getElementById('psd-qty').value),date=document.getElementById('psd-date').value,a=projectSewingAssignments.find(x=>String(x.assignment_id)===String(assignmentId));
+          ev.preventDefault();const period=getActivePayrollPeriod(),assignmentId=document.getElementById('psd-assignment').value,qty=Number(document.getElementById('psd-qty').value),date=document.getElementById('psd-date').value,a=projectSewingAssignments.find(x=>String(x.assignment_id)===String(assignmentId));
+          if(!period||String(period.status).toUpperCase()!=='OPEN'||date<String(period.start_date).slice(0,10)||date>String(period.end_date).slice(0,10))return showToast('Tanggal penyelesaian harus berada dalam periode payroll yang terbuka.','error');
           if(!a||!Number.isInteger(qty)||qty<1||!date)return showToast('Periksa penugasan, qty, dan tanggal.','error');
           const done=projectSewingCompletions.filter(x=>String(x.assignment_id)===String(assignmentId)).reduce((s,x)=>s+Number(x.completed_qty||0),0);
           if(done+qty>Number(a.assigned_qty))return showToast('Qty selesai melebihi sisa penugasan.','error');
