@@ -91,3 +91,19 @@ Batasan:
 - Koreksi/reversal completion, penutupan periode secara atomik, dan pengamanan RLS existing payroll masih harus diuji sebelum produksi.
 
 Status: implementasi desain sumber gabungan dan refactor frontend awal selesai di branch pengembangan; belum diuji end-to-end karena database staging belum disiapkan.
+
+
+## 16. Alur operasional komponen jahit Project Order — 3 Desember 2026
+
+Alur aplikasi pada branch `feature/project-order`:
+1. Owner membuat master tarif pada `sewing_rate_catalog`. Tarif baru hanya berlaku untuk komponen baru; tarif komponen tersimpan sebagai `rate_snapshot`.
+2. Owner/CS memilih produk Project Order, memilih tarif/komponen, lalu memasukkan qty berbayar dan bonus. Total target komponen tidak boleh melebihi qty produk.
+3. Owner/CS membagi target komponen ke satu atau beberapa penjahit. Trigger database mengunci baris komponen dan menolak total alokasi aktif yang melebihi target.
+4. Owner/Produksi mencatat hasil jahit dalam batch parsial. Trigger menolak akumulasi completion yang melebihi qty assignment.
+5. Trigger `create_project_order_payroll_source_after_completion` mencari periode payroll OPEN yang mencakup tanggal completion, lalu membuat sumber payroll idempoten berdasarkan `completion_id`. Tarif dan jumlah berasal dari snapshot komponen serta completion, bukan nilai tarif dari browser.
+
+Akses aplikasi: Owner mengelola tarif; Owner/CS mengatur komponen dan assignment; Owner/Produksi melaporkan completion. RLS dan trigger tetap menjadi otoritas akhir.
+
+Pengujian: GitHub Actions menjalankan JavaScript syntax check dan SQL integration test pada PostgreSQL 16 sementara. Pengujian ini tidak mengakses Supabase maupun database produksi. Supabase Auth/RLS/PostgREST dan perilaku browser nyata masih memerlukan verifikasi terpisah sebelum deployment.
+
+Status: implementasi UI dan draft SQL ada di branch pengembangan; tidak ada migrasi yang diterapkan ke Supabase produksi.
