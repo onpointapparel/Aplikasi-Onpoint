@@ -114,3 +114,16 @@ begin
  if n <> 2 then raise exception 'TEST FAILED: expected 2 unified source rows, got %',n; end if;
  if total <> 17000 then raise exception 'TEST FAILED: expected gross 17000, got %',total; end if;
 end $$;
+
+
+-- Reapply the migration drafts to confirm the DDL is safe to rerun.
+\ir ../../../supabase/drafts/20261130_project_order_schema_draft.sql
+\ir ../../../supabase/drafts/20261130_project_order_payroll_bridge_draft.sql
+\ir ../../../supabase/drafts/20261202_piecework_rates_payroll_draft.sql
+\ir ../../../supabase/drafts/20261202_unified_piecework_payroll_draft.sql
+
+do $$ declare n integer;
+begin
+ select count(*) into n from public.project_order_payroll_sources where completion_id='DONE-1';
+ if n <> 1 then raise exception 'TEST FAILED: reapplying drafts duplicated or removed payroll source'; end if;
+end $$;
