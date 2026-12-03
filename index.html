@@ -4866,7 +4866,7 @@
         }
         function renderProjectSewingData(){
           const body=document.getElementById('project-sewing-component-body');if(!body)return;
-          if(!projectSewingComponents.length){body.innerHTML='<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada komponen jahit Project Order. Mulai dari Master Tarif lalu Atur Komponen.</td></tr>';return;}
+          if(!projectSewingComponents.length){const empty='<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada komponen jahit Project Order. Mulai dari Master Tarif lalu Atur Komponen.</td></tr>';body.innerHTML=empty;const work=document.getElementById('project-sewing-worklist-body');if(work)work.innerHTML=empty;return;}
           const products=projectSewingProductIndex();
           body.innerHTML=projectSewingComponents.map(c=>{
             const product=products.get(String(c.product_id));
