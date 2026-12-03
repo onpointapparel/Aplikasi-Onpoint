@@ -4858,7 +4858,7 @@
         async function loadProjectSewingData(){
           const names=['sewing_rate_catalog','project_order_sewing_components','project_order_sewing_assignments','project_order_sewing_completions'];
           const results=await Promise.all(names.map(name=>supabaseClient.from(name).select('*')));
-          const employeeResult=await supabaseClient.from('employees').select('*').eq('active',true).order('name');
+          const employeeResult=await supabaseClient.from('v_project_sewing_active_employees').select('employee_id,name,division,active').order('name');
           if(!employeeResult.error)appData.employees=(employeeResult.data||[]).map(x=>({id:x.employee_id,name:x.name||'',type:x.division||'Jahit',rate:Number(x.rate_per_piece||0),active:x.active!==false}));
           for(let i=0;i<results.length;i++) if(results[i].error&&!projectSewingMissing(results[i].error)) throw sbError(results[i].error,'Gagal memuat '+names[i]+'.');
           projectSewingRates=results[0].error?[]:(results[0].data||[]);
