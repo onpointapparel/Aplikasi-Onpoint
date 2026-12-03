@@ -47,9 +47,15 @@ do $$ begin
   end;
 end $$;
 
-insert into public.project_order_payroll_sources(
- payroll_source_id,completion_id,period_id,employee_id,division,qty,rate_per_piece,amount
-) values ('SRC-1','DONE-1','PERIOD-1','TAILOR-1','Jahit',3,4000,12000);
+-- Completion trigger must create its payroll source exactly once.
+do $ declare n integer; gross numeric;
+begin
+ select count(*),sum(amount) into n,gross
+ from public.project_order_payroll_sources where completion_id='DONE-1';
+ if n <> 1 or gross <> 12000 then
+   raise exception 'TEST FAILED: completion did not create one payroll source (rows %, gross %)',n,gross;
+ end if;
+end $;
 
 -- Unique completion source prevents duplicate payroll.
 do $$ begin
