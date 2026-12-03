@@ -37,6 +37,8 @@ reset role;
 
 insert into public.project_order_sewing_components(component_id,product_id,component_name,component_type,paid_qty,bonus_qty,rate_id,rate_snapshot)
 values ('COMP-1','PROD-1','Atasan Jersey','Atasan',9,1,'RATE-TOP',4000);
+-- Updating the catalog must not rewrite the component's stored rate snapshot.
+update public.sewing_rate_catalog set rate_per_piece=5000 where rate_id='RATE-TOP';
 insert into public.project_order_sewing_assignments(assignment_id,component_id,employee_id,assigned_qty)
 values ('ASG-1','COMP-1','TAILOR-1',6),('ASG-2','COMP-1','TAILOR-2',4);
 
