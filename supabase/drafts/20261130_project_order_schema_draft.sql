@@ -418,9 +418,9 @@ begin
 end;
 $$;
 
+revoke all on function public.guard_project_sewing_completion_qty() from public;
 create trigger trg_guard_project_sewing_completion_qty
 before insert or update on public.project_order_sewing_completions
-revoke all on function public.guard_project_sewing_completion_qty() from public;
 for each row execute function public.guard_project_sewing_completion_qty();
 
 commit;
