@@ -25,14 +25,14 @@ values ('RATE-TOP','Jersey','Atasan','Atasan Jersey',4000);
 -- RLS: CS may read the catalog but cannot maintain tariff values.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-do $ begin
+do $$ begin
   begin
     insert into public.sewing_rate_catalog(rate_id,product_category,component_type,component_name,rate_per_piece)
     values ('RATE-CS-BLOCK','Jersey','Atasan','Tarif tidak sah',1);
     raise exception 'TEST FAILED: CS was allowed to create a sewing tariff';
   exception when insufficient_privilege then null;
   end;
-end $;
+end $$;
 reset role;
 
 insert into public.project_order_sewing_components(component_id,product_id,component_name,component_type,paid_qty,bonus_qty,rate_id,rate_snapshot)
