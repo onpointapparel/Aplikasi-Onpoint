@@ -7,7 +7,10 @@
 \ir ../../../supabase/drafts/20261202_unified_piecework_payroll_draft.sql
 
 -- Seed minimum trusted masters.
-insert into public.users(auth_user_id,role,active) values ('00000000-0000-0000-0000-000000000001','owner',true);
+insert into public.users(auth_user_id,role,active) values
+ ('00000000-0000-0000-0000-000000000001','owner',true),
+ ('00000000-0000-0000-0000-000000000002','cs',true),
+ ('00000000-0000-0000-0000-000000000003','produksi',true);
 insert into public.employees(employee_id,name,division) values
  ('TAILOR-1','Penjahit Satu','Jahit'), ('TAILOR-2','Penjahit Dua','Jahit');
 insert into public.payroll_periods(period_id,status,start_date,end_date)
@@ -18,6 +21,20 @@ insert into public.project_order_products(product_id,order_id,product_name,qty_t
 values ('PROD-1','PRJ-1','Jersey Set',10);
 insert into public.sewing_rate_catalog(rate_id,product_category,component_type,component_name,rate_per_piece)
 values ('RATE-TOP','Jersey','Atasan','Atasan Jersey',4000);
+
+-- RLS: CS may read the catalog but cannot maintain tariff values.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $ begin
+  begin
+    insert into public.sewing_rate_catalog(rate_id,product_category,component_type,component_name,rate_per_piece)
+    values ('RATE-CS-BLOCK','Jersey','Atasan','Tarif tidak sah',1);
+    raise exception 'TEST FAILED: CS was allowed to create a sewing tariff';
+  exception when insufficient_privilege then null;
+  end;
+end $;
+reset role;
+
 insert into public.project_order_sewing_components(component_id,product_id,component_name,component_type,paid_qty,bonus_qty,rate_id,rate_snapshot)
 values ('COMP-1','PROD-1','Atasan Jersey','Atasan',9,1,'RATE-TOP',4000);
 insert into public.project_order_sewing_assignments(assignment_id,component_id,employee_id,assigned_qty)
@@ -34,8 +51,12 @@ do $$ begin
   end;
 end $$;
 
+-- Produksi is allowed to report partial completion; payroll source is created by trusted trigger.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 insert into public.project_order_sewing_completions(completion_id,assignment_id,completed_qty,completed_at)
 values ('DONE-1','ASG-1',3,now());
+reset role;
 -- Partial completion allowed; over-completion must fail.
 do $$ begin
   begin
