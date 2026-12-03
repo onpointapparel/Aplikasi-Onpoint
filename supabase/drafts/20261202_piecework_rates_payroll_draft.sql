@@ -62,7 +62,7 @@ language sql
 stable
 security definer
 set search_path = public, pg_temp
-as $
+as $$
   select u.role
   from public.users u
   where u.auth_user_id = auth.uid()
@@ -108,7 +108,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = public, pg_temp
-as $
+as $$
 declare
   v_rate numeric(14,2);
   v_employee_division text;
