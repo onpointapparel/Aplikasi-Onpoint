@@ -253,6 +253,17 @@ $$;
 revoke all on function public.onpoint_project_current_role() from public;
 grant execute on function public.onpoint_project_current_role() to authenticated;
 
+-- Narrow employee directory for sewing assignment selectors. This view exposes
+-- only identifiers and display fields, not payroll/rate or private employee data.
+create or replace view public.v_project_sewing_active_employees
+with (security_invoker = false) as
+select employee_id, name, division, active
+from public.employees
+where coalesce(active, true) = true
+  and public.onpoint_project_current_role() in ('owner','cs','produksi');
+grant select on public.v_project_sewing_active_employees to authenticated;
+
+
 alter table public.project_order_products enable row level security;
 alter table public.project_order_product_sizes enable row level security;
 alter table public.project_order_production_logs enable row level security;
