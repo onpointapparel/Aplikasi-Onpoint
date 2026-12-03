@@ -264,70 +264,89 @@ alter table public.project_order_sewing_completions enable row level security;
 alter table public.project_order_payroll_sources enable row level security;
 
 -- Read access for authenticated ONPOINT team members.
+drop policy if exists project_products_read on public.project_order_products;
 create policy project_products_read on public.project_order_products
 for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+drop policy if exists project_sizes_read on public.project_order_product_sizes;
 create policy project_sizes_read on public.project_order_product_sizes
 for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+drop policy if exists project_logs_read on public.project_order_production_logs;
 create policy project_logs_read on public.project_order_production_logs
 for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+drop policy if exists sewing_rates_read on public.sewing_rate_catalog;
 create policy sewing_rates_read on public.sewing_rate_catalog
 for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+drop policy if exists sewing_components_read on public.project_order_sewing_components;
 create policy sewing_components_read on public.project_order_sewing_components
 for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+drop policy if exists sewing_component_sizes_read on public.project_order_sewing_component_sizes;
 create policy sewing_component_sizes_read on public.project_order_sewing_component_sizes
 for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+drop policy if exists sewing_assignments_read on public.project_order_sewing_assignments;
 create policy sewing_assignments_read on public.project_order_sewing_assignments
 for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+drop policy if exists sewing_completions_read on public.project_order_sewing_completions;
 create policy sewing_completions_read on public.project_order_sewing_completions
 for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+drop policy if exists project_payroll_sources_owner_read on public.project_order_payroll_sources;
 create policy project_payroll_sources_owner_read on public.project_order_payroll_sources
 for select to authenticated using (public.onpoint_project_current_role() = 'owner');
 
 -- CS and Owner maintain order/product specifications.
+drop policy if exists project_products_manage on public.project_order_products;
 create policy project_products_manage on public.project_order_products
 for all to authenticated
 using (public.onpoint_project_current_role() in ('owner','cs'))
 with check (public.onpoint_project_current_role() in ('owner','cs'));
+drop policy if exists project_sizes_manage on public.project_order_product_sizes;
 create policy project_sizes_manage on public.project_order_product_sizes
 for all to authenticated
 using (public.onpoint_project_current_role() in ('owner','cs'))
 with check (public.onpoint_project_current_role() in ('owner','cs'));
 
 -- Production status log may be submitted by all operational roles.
+drop policy if exists project_logs_insert on public.project_order_production_logs;
 create policy project_logs_insert on public.project_order_production_logs
 for insert to authenticated
 with check (public.onpoint_project_current_role() in ('owner','cs','produksi'));
 
 -- Only Owner can maintain the sewing rate catalog.
+drop policy if exists sewing_rates_owner_manage on public.sewing_rate_catalog;
 create policy sewing_rates_owner_manage on public.sewing_rate_catalog
 for all to authenticated
 using (public.onpoint_project_current_role() = 'owner')
 with check (public.onpoint_project_current_role() = 'owner');
 
 -- Owner/CS configure sewing components and worker allocations.
+drop policy if exists sewing_components_manage on public.project_order_sewing_components;
 create policy sewing_components_manage on public.project_order_sewing_components
 for all to authenticated
 using (public.onpoint_project_current_role() in ('owner','cs'))
 with check (public.onpoint_project_current_role() in ('owner','cs'));
+drop policy if exists sewing_component_sizes_manage on public.project_order_sewing_component_sizes;
 create policy sewing_component_sizes_manage on public.project_order_sewing_component_sizes
 for all to authenticated
 using (public.onpoint_project_current_role() in ('owner','cs'))
 with check (public.onpoint_project_current_role() in ('owner','cs'));
+drop policy if exists sewing_assignments_manage on public.project_order_sewing_assignments;
 create policy sewing_assignments_manage on public.project_order_sewing_assignments
 for all to authenticated
 using (public.onpoint_project_current_role() in ('owner','cs'))
 with check (public.onpoint_project_current_role() in ('owner','cs'));
 
 -- Production can report completed sewing batches; Owner can correct them.
+drop policy if exists sewing_completions_report on public.project_order_sewing_completions;
 create policy sewing_completions_report on public.project_order_sewing_completions
 for insert to authenticated
 with check (public.onpoint_project_current_role() in ('owner','produksi'));
+drop policy if exists sewing_completions_owner_update on public.project_order_sewing_completions;
 create policy sewing_completions_owner_update on public.project_order_sewing_completions
 for update to authenticated
 using (public.onpoint_project_current_role() = 'owner')
 with check (public.onpoint_project_current_role() = 'owner');
 
 -- Payroll source rows are written/read by Owner only; do not expose to CS/Produksi.
+drop policy if exists project_payroll_sources_owner_manage on public.project_order_payroll_sources;
 create policy project_payroll_sources_owner_manage on public.project_order_payroll_sources
 for all to authenticated
 using (public.onpoint_project_current_role() = 'owner')
@@ -379,6 +398,7 @@ begin
 end;
 $$;
 
+drop trigger if exists trg_guard_project_sewing_assignment_qty on public.project_order_sewing_assignments
 create trigger trg_guard_project_sewing_assignment_qty
 before insert or update on public.project_order_sewing_assignments
 for each row execute function public.guard_project_sewing_assignment_qty();
@@ -419,6 +439,7 @@ end;
 $$;
 
 revoke all on function public.guard_project_sewing_completion_qty() from public;
+drop trigger if exists trg_guard_project_sewing_completion_qty on public.project_order_sewing_completions
 create trigger trg_guard_project_sewing_completion_qty
 before insert or update on public.project_order_sewing_completions
 for each row execute function public.guard_project_sewing_completion_qty();
