@@ -4824,6 +4824,104 @@
             showToast('Borongan Sablon berhasil ditambahkan.', 'success');
         }
 
+        let projectSewingRates=[], projectSewingComponents=[], projectSewingAssignments=[], projectSewingCompletions=[];
+        const projectSewingMissing=e=>e&&(e.code==='42P01'||e.code==='PGRST205');
+        const projectSewingId=(prefix)=>prefix+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+        const projectSewingProductIndex=()=>{
+          const map=new Map();
+          (appData.orders||[]).filter(o=>String(o.orderType||o.order_type||'').toUpperCase()==='PROJECT').forEach(o=>{
+            (o.projectProducts||[]).forEach(p=>map.set(String(p.id),{...p,orderId:o.id||o.order_id,customer:o.customer||''}));
+          });
+          return map;
+        };
+        async function loadProjectSewingData(){
+          const names=['sewing_rate_catalog','project_order_sewing_components','project_order_sewing_assignments','project_order_sewing_completions'];
+          const results=await Promise.all(names.map(name=>supabaseClient.from(name).select('*')));
+          for(let i=0;i<results.length;i++) if(results[i].error&&!projectSewingMissing(results[i].error)) throw sbError(results[i].error,'Gagal memuat '+names[i]+'.');
+          projectSewingRates=results[0].error?[]:(results[0].data||[]);
+          projectSewingComponents=results[1].error?[]:(results[1].data||[]);
+          projectSewingAssignments=results[2].error?[]:(results[2].data||[]);
+          projectSewingCompletions=results[3].error?[]:(results[3].data||[]);
+          renderProjectSewingData();
+        }
+        function renderProjectSewingData(){
+          const body=document.getElementById('project-sewing-component-body');if(!body)return;
+          if(!projectSewingComponents.length){body.innerHTML='<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada komponen jahit Project Order. Mulai dari Master Tarif lalu Atur Komponen.</td></tr>';return;}
+          const products=projectSewingProductIndex();
+          body.innerHTML=projectSewingComponents.map(c=>{
+            const product=products.get(String(c.product_id));
+            const assigned=projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0);
+            const completed=projectSewingCompletions.filter(x=>projectSewingAssignments.some(a=>String(a.assignment_id)===String(x.assignment_id)&&String(a.component_id)===String(c.component_id))).reduce((s,x)=>s+Number(x.completed_qty||0),0);
+            const status=completed>=Number(c.sewing_target_qty||0)?'Selesai':completed>0?'Proses':'Menunggu';
+            return '<tr class="border-t"><td class="p-3"><b>'+pwEsc(product?.orderId||'-')+'</b><div class="text-slate-500">'+pwEsc(product?.name||'Produk tidak ditemukan')+'</div></td><td class="p-3"><b>'+pwEsc(c.component_name)+'</b><div class="text-slate-400">'+pwEsc(c.component_type)+'</div></td><td class="p-3">'+Number(c.sewing_target_qty||0)+' pcs <span class="text-[10px] text-slate-400">('+Number(c.paid_qty||0)+' + '+Number(c.bonus_qty||0)+' bonus)</span></td><td class="p-3">'+assigned+' pcs</td><td class="p-3">'+completed+' pcs</td><td class="p-3">'+formatRp(c.rate_snapshot)+'</td><td class="p-3"><span class="rounded-full px-2 py-1 '+(status==='Selesai'?'bg-emerald-100 text-emerald-700':status==='Proses'?'bg-amber-100 text-amber-700':'bg-slate-100 text-slate-600')+'">'+status+'</span></td></tr>';
+          }).join('');
+        }
+        function openProjectSewingRateModal(){
+          if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat mengelola master tarif jahit.','error');
+          document.getElementById('psr-category').value='Jersey';document.getElementById('psr-type').value='Atasan';document.getElementById('psr-name').value='Atasan Jersey';document.getElementById('psr-rate').value='';
+          document.getElementById('project-sewing-rates-list').innerHTML=projectSewingRates.map(r=>'<div class="flex justify-between border-b pb-2"><span><b>'+pwEsc(r.component_name)+'</b><span class="text-slate-400"> · '+pwEsc(r.product_category)+' / '+pwEsc(r.component_type)+'</span></span><b>'+formatRp(r.rate_per_piece)+'</b></div>').join('')||'<p class="text-slate-400">Belum ada tarif komponen.</p>';
+          openModal('modalProjectSewingRate');
+        }
+        async function handleSaveProjectSewingRate(ev){
+          ev.preventDefault();if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Akses ditolak.','error');
+          const category=document.getElementById('psr-category').value.trim(),type=document.getElementById('psr-type').value.trim(),name=document.getElementById('psr-name').value.trim(),rate=Number(document.getElementById('psr-rate').value);
+          if(!category||!type||!name||!Number.isFinite(rate)||rate<0)return showToast('Lengkapi data tarif dengan benar.','error');
+          const id='SR-'+[category,type,name].join('-').toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'');
+          const {error}=await supabaseClient.from('sewing_rate_catalog').upsert({rate_id:id,product_category:category,component_type:type,component_name:name,rate_per_piece:rate,effective_from:new Date().toISOString().slice(0,10),is_active:true,updated_at:new Date().toISOString()},{onConflict:'rate_id'});
+          if(error)return showToast('Gagal menyimpan tarif: '+error.message,'error');
+          await loadProjectSewingData();openProjectSewingRateModal();showToast('Master tarif komponen tersimpan.','success');
+        }
+        function openProjectSewingComponentModal(){
+          const products=projectSewingProductIndex(),opts=[...products.entries()];
+          if(!opts.length)return showToast('Belum ada produk Project Order. Simpan Project Order terlebih dahulu.','error');
+          if(!projectSewingRates.some(r=>r.is_active!==false))return showToast('Buat Master Tarif Jahit terlebih dahulu.','error');
+          document.getElementById('psc-product').innerHTML=opts.map(([id,p])=>'<option value="'+pwEsc(id)+'">'+pwEsc(p.orderId)+' · '+pwEsc(p.name)+' ('+Number(p.qtyTotal||0)+' pcs)</option>').join('');
+          document.getElementById('psc-rate').innerHTML=projectSewingRates.filter(r=>r.is_active!==false).map(r=>'<option value="'+pwEsc(r.rate_id)+'">'+pwEsc(r.product_category)+' · '+pwEsc(r.component_name)+' — '+formatRp(r.rate_per_piece)+'/pcs</option>').join('');
+          document.getElementById('psc-paid').value='0';document.getElementById('psc-bonus').value='0';previewProjectSewingRate();openModal('modalProjectSewingComponent');
+        }
+        function previewProjectSewingRate(){const r=projectSewingRates.find(x=>String(x.rate_id)===String(document.getElementById('psc-rate')?.value));const el=document.getElementById('psc-rate-preview');if(el)el.textContent=r?formatRp(r.rate_per_piece):'Rp0';}
+        async function handleSaveProjectSewingComponent(ev){
+          ev.preventDefault();const productId=document.getElementById('psc-product').value,rate=projectSewingRates.find(x=>String(x.rate_id)===String(document.getElementById('psc-rate').value)),paid=Number(document.getElementById('psc-paid').value),bonus=Number(document.getElementById('psc-bonus').value),product=projectSewingProductIndex().get(String(productId));
+          if(!product||!rate||!Number.isInteger(paid)||!Number.isInteger(bonus)||paid<0||bonus<0||paid+bonus<1)return showToast('Periksa produk dan jumlah komponen.','error');
+          if(projectSewingComponents.some(x=>String(x.product_id)===String(productId)&&String(x.rate_id)===String(rate.rate_id)))return showToast('Komponen dengan tarif ini sudah dibuat untuk produk tersebut.','error');
+          if(paid+bonus>Number(product.qtyTotal||0))return showToast('Qty komponen tidak boleh melebihi qty produk.','error');
+          const row={component_id:projectSewingId('PSC'),product_id:productId,component_name:rate.component_name,component_type:rate.component_type,paid_qty:paid,bonus_qty:bonus,rate_id:rate.rate_id,rate_snapshot:Number(rate.rate_per_piece),rate_snapshot_at:new Date().toISOString(),rate_source:'DEFAULT'};
+          const {error}=await supabaseClient.from('project_order_sewing_components').insert(row);
+          if(error)return showToast('Gagal menyimpan komponen: '+error.message,'error');
+          closeModal('modalProjectSewingComponent');await loadProjectSewingData();showToast('Komponen jahit tersimpan dengan tarif snapshot.','success');
+        }
+        function openProjectSewingAssignmentModal(){
+          const available=projectSewingComponents.filter(c=>{const used=projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0);return used<Number(c.sewing_target_qty||0);});
+          const workers=appData.employees.filter(e=>e.active!==false&&String(e.type).toLowerCase()==='jahit');
+          if(!available.length)return showToast('Belum ada komponen dengan qty yang dapat dibagikan.','error');
+          if(!workers.length)return showToast('Belum ada karyawan divisi Jahit.','error');
+          document.getElementById('psa-component').innerHTML=available.map(c=>'<option value="'+pwEsc(c.component_id)+'">'+pwEsc(c.component_name)+' · sisa '+(Number(c.sewing_target_qty)-projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0))+' pcs</option>').join('');
+          document.getElementById('psa-employee').innerHTML=workers.map(e=>'<option value="'+pwEsc(e.id)+'">'+pwEsc(e.name)+'</option>').join('');
+          document.getElementById('psa-qty').value='';document.getElementById('psa-note').value='';openModal('modalProjectSewingAssignment');
+        }
+        async function handleSaveProjectSewingAssignment(ev){
+          ev.preventDefault();const componentId=document.getElementById('psa-component').value,employeeId=document.getElementById('psa-employee').value,qty=Number(document.getElementById('psa-qty').value);
+          if(!componentId||!employeeId||!Number.isInteger(qty)||qty<1)return showToast('Isi penjahit dan qty pembagian dengan benar.','error');
+          const {error}=await supabaseClient.from('project_order_sewing_assignments').insert({assignment_id:projectSewingId('PSA'),component_id:componentId,employee_id:employeeId,assigned_qty:qty,note:document.getElementById('psa-note').value.trim()||null,is_active:true});
+          if(error)return showToast('Gagal membagi pekerjaan: '+error.message,'error');
+          closeModal('modalProjectSewingAssignment');await loadProjectSewingData();showToast('Pembagian penjahit berhasil disimpan.','success');
+        }
+        function openProjectSewingCompletionModal(){
+          const p=getActivePayrollPeriod();if(!p||String(p.status).toUpperCase()!=='OPEN')return showToast('Pilih periode payroll yang masih terbuka.','error');
+          const rows=projectSewingAssignments.filter(a=>a.is_active!==false).map(a=>{const done=projectSewingCompletions.filter(x=>String(x.assignment_id)===String(a.assignment_id)).reduce((s,x)=>s+Number(x.completed_qty||0),0);return{...a,remaining:Number(a.assigned_qty)-done};}).filter(a=>a.remaining>0);
+          if(!rows.length)return showToast('Belum ada penugasan dengan sisa pekerjaan.','error');
+          document.getElementById('psd-assignment').innerHTML=rows.map(a=>{const c=projectSewingComponents.find(x=>String(x.component_id)===String(a.component_id));const e=appData.employees.find(x=>String(x.id)===String(a.employee_id));return '<option value="'+pwEsc(a.assignment_id)+'">'+pwEsc(c?.component_name||'Komponen')+' · '+pwEsc(e?.name||a.employee_id)+' · sisa '+a.remaining+' pcs</option>';}).join('');
+          document.getElementById('psd-qty').value='';document.getElementById('psd-date').value=new Date().toISOString().slice(0,10);document.getElementById('psd-note').value='';openModal('modalProjectSewingCompletion');
+        }
+        async function handleSaveProjectSewingCompletion(ev){
+          ev.preventDefault();const assignmentId=document.getElementById('psd-assignment').value,qty=Number(document.getElementById('psd-qty').value),date=document.getElementById('psd-date').value,a=projectSewingAssignments.find(x=>String(x.assignment_id)===String(assignmentId));
+          if(!a||!Number.isInteger(qty)||qty<1||!date)return showToast('Periksa penugasan, qty, dan tanggal.','error');
+          const done=projectSewingCompletions.filter(x=>String(x.assignment_id)===String(assignmentId)).reduce((s,x)=>s+Number(x.completed_qty||0),0);
+          if(done+qty>Number(a.assigned_qty))return showToast('Qty selesai melebihi sisa penugasan.','error');
+          const {error}=await supabaseClient.from('project_order_sewing_completions').insert({completion_id:projectSewingId('PSD'),assignment_id:assignmentId,completed_qty:qty,completed_at:new Date(date+'T12:00:00').toISOString(),note:document.getElementById('psd-note').value.trim()||null});
+          if(error)return showToast('Gagal menyimpan hasil jahit: '+error.message,'error');
+          closeModal('modalProjectSewingCompletion');await loadProjectSewingData();await loadPayrollData();showToast('Hasil jahit tersimpan dan sumber payroll dibuat otomatis sesuai tarif snapshot.','success');
+        }
         const PIECEWORK_MAP=[['Sablon DTF','Jahit'],['Jersey','Jahit'],['Sablon Plastisol','Jahit'],['Sablon Plastisol','Sablon'],['Bordir','Jahit']];
         let pieceworkRates=[],pieceworkCompletions=[];
         const pwMissing=e=>e&&(e.code==='42P01'||e.code==='PGRST205');
@@ -4835,6 +4933,7 @@
           const p=getActivePayrollPeriod();
           if(p){const b=await supabaseClient.from('production_piecework_completions').select('*').eq('period_id',p.period_id).order('completed_at',{ascending:false});if(b.error&&!pwMissing(b.error))throw sbError(b.error,'Gagal membaca hasil kerja.');pieceworkCompletions=b.error?[]:(b.data||[]);}else pieceworkCompletions=[];
           renderPieceworkCompletions();
+          await loadProjectSewingData();
         }
         function renderPieceworkCompletions(){const el=document.getElementById('piecework-completion-body');if(!el)return;if(!pieceworkCompletions.length){el.innerHTML='<tr><td colspan="8" class="p-4 text-center text-slate-400">Belum ada catatan atau tabel belum diaktifkan.</td></tr>';return;}el.innerHTML=pieceworkCompletions.map(r=>{const e=appData.employees.find(x=>String(x.id)===String(r.employee_id));return '<tr><td class="p-3">'+new Date(r.completed_at).toLocaleDateString('id-ID')+'</td><td class="p-3">'+pwEsc(r.order_id)+'</td><td class="p-3">'+pwEsc(r.application_type)+'</td><td class="p-3">'+pwEsc(e?.name||r.employee_id)+'</td><td class="p-3">'+pwEsc(r.division)+'</td><td class="p-3">'+r.qty_completed+'</td><td class="p-3">'+formatRp(r.rate_per_piece)+'</td><td class="p-3">'+formatRp(r.amount)+'</td></tr>';}).join('');}
         function openPieceworkRateModal(){if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat mengubah tarif.','error');document.getElementById('piecework-rates-body').innerHTML=PIECEWORK_MAP.map((v,i)=>{const r=pieceworkRates.find(x=>x.application_type===v[0]&&x.division===v[1]);return '<tr><td class="p-2">'+v[0]+'</td><td class="p-2">'+v[1]+'</td><td class="p-2"><input id="pw-rate-'+i+'" type="number" min="0" required value="'+(r?.rate_per_piece??'')+'" class="border rounded p-2 w-full"></td><td><input id="pw-active-'+i+'" type="checkbox" '+(!r||r.active!==false?'checked':'')+'></td></tr>';}).join('');openModal('modalPieceworkRates');}
