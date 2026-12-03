@@ -127,6 +127,59 @@ create trigger trg_validate_project_order_payroll_source
 before insert or update on public.project_order_payroll_sources
 for each row execute function public.validate_project_order_payroll_source();
 
+-- Automatically materialize one payroll source for each completion batch.
+-- This runs with a restricted SECURITY DEFINER context because Produksi may
+-- report a completion but must not write payroll-source rows directly.
+create or replace function public.create_project_order_payroll_source_after_completion()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+declare
+  v_period_id text;
+begin
+  select period_id into v_period_id
+  from public.payroll_periods
+  where upper(status) = 'OPEN'
+    and new.completed_at::date between start_date and end_date
+  order by start_date desc
+  limit 1;
+
+  if v_period_id is null then
+    raise exception 'Tidak ditemukan periode payroll terbuka untuk tanggal penyelesaian ini';
+  end if;
+
+  insert into public.project_order_payroll_sources(
+    payroll_source_id, completion_id, period_id, employee_id, division,
+    qty, rate_per_piece, amount, created_by
+  )
+  select
+    'PPS:' || new.completion_id,
+    new.completion_id,
+    v_period_id,
+    a.employee_id,
+    'Jahit',
+    new.completed_qty,
+    c.rate_snapshot,
+    new.completed_qty * c.rate_snapshot,
+    auth.uid()
+  from public.project_order_sewing_assignments a
+  join public.project_order_sewing_components c on c.component_id = a.component_id
+  where a.assignment_id = new.assignment_id
+  on conflict (completion_id) do nothing;
+
+  return new;
+end;
+$;
+
+revoke all on function public.create_project_order_payroll_source_after_completion() from public;
+drop trigger if exists trg_create_project_order_payroll_source_after_completion
+  on public.project_order_sewing_completions;
+create trigger trg_create_project_order_payroll_source_after_completion
+after insert on public.project_order_sewing_completions
+for each row execute function public.create_project_order_payroll_source_after_completion();
+
 -- Read-only rollup for the Project Order contribution by employee and period.
 create or replace view public.v_project_order_payroll_by_employee_period
 with (security_invoker = true) as
