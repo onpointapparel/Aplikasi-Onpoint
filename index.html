@@ -778,6 +778,18 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="worklist-container">
                     <!-- Dynamic Work Cards Injected JS -->
                 </div>
+                <div class="bg-white rounded-2xl border border-violet-200 shadow-sm overflow-hidden">
+                  <div class="p-4 border-b border-violet-100 flex flex-wrap items-center justify-between gap-3">
+                    <div><h3 class="font-bold text-violet-900">Project Order · Penugasan Jahit</h3><p class="text-[10px] text-slate-500 mt-1">CS/Owner mengatur komponen dan pembagian. Produksi melaporkan hasil jahit bertahap.</p></div>
+                    <div class="flex flex-wrap gap-2" id="project-sewing-role-actions">
+                      <button onclick="openProjectSewingRateModal()" class="bg-slate-800 text-white px-3 py-2 rounded-lg text-xs font-bold">Master Tarif</button>
+                      <button onclick="openProjectSewingComponentModal()" class="bg-violet-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Atur Komponen</button>
+                      <button onclick="openProjectSewingAssignmentModal()" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Bagi Penjahit</button>
+                      <button onclick="openProjectSewingCompletionModal()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Catat Selesai</button>
+                    </div>
+                  </div>
+                  <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-violet-50 text-violet-900"><tr><th class="p-3">Order / Produk</th><th class="p-3">Komponen</th><th class="p-3">Target</th><th class="p-3">Dibagi</th><th class="p-3">Selesai</th><th class="p-3">Tarif</th><th class="p-3">Status</th></tr></thead><tbody id="project-sewing-worklist-body"><tr><td colspan="7" class="p-4 text-center text-slate-400">Memuat data jahit...</td></tr></tbody></table></div>
+                </div>
             </section>
 
             <!-- 5. VIEW WORKFLOW PRODUKSI & QC DEFECTS -->
@@ -2813,6 +2825,7 @@
             }
 
             if (tabId === 'order-komunitas') communityRender();
+            if (tabId === 'daftar-pengerjaan') loadProjectSewingData().catch(err => showToast('Gagal memuat Project Order Jahit: '+err.message,'error'));
             if (tabId === 'dashboard') renderCharts();
             if (tabId === 'order-baru' && document.getElementById('sizes-container').children.length === 0) {
                 resetOrderForm();
@@ -4837,12 +4850,19 @@
         async function loadProjectSewingData(){
           const names=['sewing_rate_catalog','project_order_sewing_components','project_order_sewing_assignments','project_order_sewing_completions'];
           const results=await Promise.all(names.map(name=>supabaseClient.from(name).select('*')));
+          if(!Array.isArray(appData.employees)||!appData.employees.length){
+            const employeeResult=await supabaseClient.from('employees').select('*').eq('active',true).order('name');
+            if(!employeeResult.error)appData.employees=(employeeResult.data||[]).map(x=>({id:x.employee_id,name:x.name||'',type:x.division||'Jahit',rate:Number(x.rate_per_piece||0),active:x.active!==false}));
+          }
           for(let i=0;i<results.length;i++) if(results[i].error&&!projectSewingMissing(results[i].error)) throw sbError(results[i].error,'Gagal memuat '+names[i]+'.');
           projectSewingRates=results[0].error?[]:(results[0].data||[]);
           projectSewingComponents=results[1].error?[]:(results[1].data||[]);
           projectSewingAssignments=results[2].error?[]:(results[2].data||[]);
           projectSewingCompletions=results[3].error?[]:(results[3].data||[]);
           renderProjectSewingData();
+          const role=String(appData.role||'').toLowerCase(),actions=document.getElementById('project-sewing-role-actions');
+          if(actions){actions.querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('hidden',(i===0&&role!=='owner')||((i===1||i===2)&&!['owner','cs'].includes(role))||(i===3&&!['owner','produksi'].includes(role)));});}
+          const workBody=document.getElementById('project-sewing-worklist-body');if(workBody)workBody.innerHTML=body?.innerHTML||'<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada komponen.</td></tr>';
         }
         function renderProjectSewingData(){
           const body=document.getElementById('project-sewing-component-body');if(!body)return;
@@ -4872,6 +4892,7 @@
           await loadProjectSewingData();openProjectSewingRateModal();showToast('Master tarif komponen tersimpan.','success');
         }
         function openProjectSewingComponentModal(){
+          if(!['owner','cs'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Owner/CS yang dapat mengatur komponen.','error');
           const products=projectSewingProductIndex(),opts=[...products.entries()];
           if(!opts.length)return showToast('Belum ada produk Project Order. Simpan Project Order terlebih dahulu.','error');
           if(!projectSewingRates.some(r=>r.is_active!==false))return showToast('Buat Master Tarif Jahit terlebih dahulu.','error');
@@ -4891,6 +4912,7 @@
           closeModal('modalProjectSewingComponent');await loadProjectSewingData();showToast('Komponen jahit tersimpan dengan tarif snapshot.','success');
         }
         function openProjectSewingAssignmentModal(){
+          if(!['owner','cs'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Owner/CS yang dapat membagi pekerjaan.','error');
           const available=projectSewingComponents.filter(c=>{const used=projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0);return used<Number(c.sewing_target_qty||0);});
           const workers=appData.employees.filter(e=>e.active!==false&&String(e.type).toLowerCase()==='jahit');
           if(!available.length)return showToast('Belum ada komponen dengan qty yang dapat dibagikan.','error');
@@ -4907,6 +4929,7 @@
           closeModal('modalProjectSewingAssignment');await loadProjectSewingData();showToast('Pembagian penjahit berhasil disimpan.','success');
         }
         function openProjectSewingCompletionModal(){
+          if(!['owner','produksi'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Produksi/Owner yang dapat mencatat hasil jahit.','error');
           const p=getActivePayrollPeriod();if(!p||String(p.status).toUpperCase()!=='OPEN')return showToast('Pilih periode payroll yang masih terbuka.','error');
           const rows=projectSewingAssignments.filter(a=>a.is_active!==false).map(a=>{const done=projectSewingCompletions.filter(x=>String(x.assignment_id)===String(a.assignment_id)).reduce((s,x)=>s+Number(x.completed_qty||0),0);return{...a,remaining:Number(a.assigned_qty)-done};}).filter(a=>a.remaining>0);
           if(!rows.length)return showToast('Belum ada penugasan dengan sisa pekerjaan.','error');
