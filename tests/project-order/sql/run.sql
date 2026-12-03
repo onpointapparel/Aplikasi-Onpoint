@@ -48,14 +48,14 @@ do $$ begin
 end $$;
 
 -- Completion trigger must create its payroll source exactly once.
-do $ declare n integer; gross numeric;
+do $$ declare n integer; gross numeric;
 begin
  select count(*),sum(amount) into n,gross
  from public.project_order_payroll_sources where completion_id='DONE-1';
  if n <> 1 or gross <> 12000 then
    raise exception 'TEST FAILED: completion did not create one payroll source (rows %, gross %)',n,gross;
  end if;
-end $;
+end $$;
 
 -- Unique completion source prevents duplicate payroll.
 do $$ begin
