@@ -758,6 +758,22 @@
                 </div>
             </section>
             
+            <section id="view-project-sewing" class="space-y-6 hidden">
+              <div><h2 class="text-2xl font-bold text-slate-800">Project Order · Manajemen Jahit</h2><p class="text-slate-500 text-sm">Kelola master tarif, komponen produk, pembagian penjahit, dan laporan selesai jahit per batch.</p></div>
+                <div class="bg-white rounded-2xl border border-violet-200 shadow-sm overflow-hidden">
+                  <div class="p-4 border-b border-violet-100 flex flex-wrap items-center justify-between gap-3">
+                    <div><h3 class="font-bold text-violet-900">Project Order · Penugasan Jahit</h3><p class="text-[10px] text-slate-500 mt-1">CS/Owner mengatur komponen dan pembagian. Produksi melaporkan hasil jahit bertahap.</p></div>
+                    <div class="flex flex-wrap gap-2" id="project-sewing-role-actions">
+                      <button onclick="openProjectSewingRateModal()" class="bg-slate-800 text-white px-3 py-2 rounded-lg text-xs font-bold">Master Tarif</button>
+                      <button onclick="openProjectSewingComponentModal()" class="bg-violet-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Atur Komponen</button>
+                      <button onclick="openProjectSewingAssignmentModal()" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Bagi Penjahit</button>
+                      <button onclick="openProjectSewingCompletionModal()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Catat Selesai</button>
+                    </div>
+                  </div>
+                  <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-violet-50 text-violet-900"><tr><th class="p-3">Order / Produk</th><th class="p-3">Komponen</th><th class="p-3">Target</th><th class="p-3">Dibagi</th><th class="p-3">Selesai</th><th class="p-3">Tarif</th><th class="p-3">Status</th></tr></thead><tbody id="project-sewing-worklist-body"><tr><td colspan="7" class="p-4 text-center text-slate-400">Memuat data jahit...</td></tr></tbody></table></div>
+                </div>
+            </section>
+
             <!-- 4. VIEW NEW: DAFTAR PENGERJAAN DIVISI PRODUKSI -->
             <section id="view-daftar-pengerjaan" class="space-y-6 hidden">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -778,18 +794,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="worklist-container">
                     <!-- Dynamic Work Cards Injected JS -->
                 </div>
-                <div class="bg-white rounded-2xl border border-violet-200 shadow-sm overflow-hidden">
-                  <div class="p-4 border-b border-violet-100 flex flex-wrap items-center justify-between gap-3">
-                    <div><h3 class="font-bold text-violet-900">Project Order · Penugasan Jahit</h3><p class="text-[10px] text-slate-500 mt-1">CS/Owner mengatur komponen dan pembagian. Produksi melaporkan hasil jahit bertahap.</p></div>
-                    <div class="flex flex-wrap gap-2" id="project-sewing-role-actions">
-                      <button onclick="openProjectSewingRateModal()" class="bg-slate-800 text-white px-3 py-2 rounded-lg text-xs font-bold">Master Tarif</button>
-                      <button onclick="openProjectSewingComponentModal()" class="bg-violet-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Atur Komponen</button>
-                      <button onclick="openProjectSewingAssignmentModal()" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Bagi Penjahit</button>
-                      <button onclick="openProjectSewingCompletionModal()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Catat Selesai</button>
-                    </div>
-                  </div>
-                  <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-violet-50 text-violet-900"><tr><th class="p-3">Order / Produk</th><th class="p-3">Komponen</th><th class="p-3">Target</th><th class="p-3">Dibagi</th><th class="p-3">Selesai</th><th class="p-3">Tarif</th><th class="p-3">Status</th></tr></thead><tbody id="project-sewing-worklist-body"><tr><td colspan="7" class="p-4 text-center text-slate-400">Memuat data jahit...</td></tr></tbody></table></div>
-                </div>
+
             </section>
 
             <!-- 5. VIEW WORKFLOW PRODUKSI & QC DEFECTS -->
@@ -2758,6 +2763,7 @@
                     { id: 'order-komunitas', label: 'Order Komunitas', icon: 'fa-people-group' },
                     { id: 'design-center', label: 'Design Center', icon: 'fa-palette' },
                     { id: 'produksi-kanban', label: 'Produksi & QC', icon: 'fa-diagram-project' },
+                    { id: 'project-sewing', label: 'Project Order Jahit', icon: 'fa-scissors' },
                     { id: 'crm', label: 'Pelanggan', icon: 'fa-users' },
                     { id: 'pengeluaran', label: 'Keuangan', icon: 'fa-wallet' },
                     { id: 'gaji-karyawan', label: 'Gaji Karyawan', icon: 'fa-users-gear' },
@@ -2775,6 +2781,7 @@
                     { id: 'order-komunitas', label: 'Order Komunitas', icon: 'fa-people-group' },
                     { id: 'design-center', label: 'Design Center', icon: 'fa-palette' },
                     { id: 'daftar-pesanan', label: 'Status Order', icon: 'fa-list-check' },
+                    { id: 'project-sewing', label: 'Project Order Jahit', icon: 'fa-scissors' },
                     { id: 'crm', label: 'Data Customer', icon: 'fa-address-book' }
                 ];
                 document.querySelectorAll('.owner-only').forEach(el => el.classList.add('hidden'));
@@ -2783,6 +2790,7 @@
                 document.getElementById('sidebar-owner-profile')?.classList.add('hidden');
                 tabs = [
                     { id: 'daftar-pengerjaan', label: 'Task Divisi Produksi', icon: 'fa-list-ol' },
+                    { id: 'project-sewing', label: 'Project Order Jahit', icon: 'fa-scissors' },
                     { id: 'produksi-kanban', label: 'Board Workflow & QC', icon: 'fa-diagram-project' },
                     { id: 'total-produksi', label: 'Total Produksi Kaos', icon: 'fa-chart-column' },
                     { id: 'daftar-pesanan', label: 'Lihat SPK Order', icon: 'fa-list-check' },
@@ -2825,7 +2833,7 @@
             }
 
             if (tabId === 'order-komunitas') communityRender();
-            if (tabId === 'daftar-pengerjaan') loadProjectSewingData().catch(err => showToast('Gagal memuat Project Order Jahit: '+err.message,'error'));
+            if (tabId === 'project-sewing') loadProjectSewingData().catch(err => showToast('Gagal memuat Project Order Jahit: '+err.message,'error'));
             if (tabId === 'dashboard') renderCharts();
             if (tabId === 'order-baru' && document.getElementById('sizes-container').children.length === 0) {
                 resetOrderForm();
