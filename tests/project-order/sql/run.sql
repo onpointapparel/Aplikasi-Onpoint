@@ -88,7 +88,7 @@ end $$;
 -- Overlapping OPEN periods must not be guessed by the completion trigger.
 insert into public.payroll_periods(period_id,status,start_date,end_date)
 values ('PERIOD-OVERLAP','OPEN',current_date-1,current_date+1);
-do $ begin
+do $$ begin
   begin
     insert into public.project_order_sewing_completions(completion_id,assignment_id,completed_qty,completed_at)
     values ('DONE-AMBIGUOUS','ASG-1',1,now());
@@ -96,7 +96,7 @@ do $ begin
   exception when others then
     if sqlerrm = 'TEST FAILED: overlapping open payroll periods were accepted' then raise; end if;
   end;
-end $;
+end $$;
 delete from public.payroll_periods where period_id='PERIOD-OVERLAP';
 
 -- Unique completion source prevents duplicate payroll.
