@@ -171,7 +171,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 revoke all on function public.create_project_order_payroll_source_after_completion() from public;
 drop trigger if exists trg_create_project_order_payroll_source_after_completion
