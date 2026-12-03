@@ -25,7 +25,12 @@ values ('RATE-TOP','Jersey','Atasan','Atasan Jersey',4000);
 -- RLS: CS may read the catalog but cannot maintain tariff values.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-do $$ begin
+do $ declare n integer;
+begin
+  select count(*) into n from public.v_project_sewing_active_employees;
+  if n <> 2 then raise exception 'TEST FAILED: CS cannot read the limited active employee directory'; end if;
+end $;
+do $ begin
   begin
     insert into public.sewing_rate_catalog(rate_id,product_category,component_type,component_name,rate_per_piece)
     values ('RATE-CS-BLOCK','Jersey','Atasan','Tarif tidak sah',1);
