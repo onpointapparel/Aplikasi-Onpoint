@@ -224,3 +224,14 @@ Perhatian:
 - Divisi Sablon belum masuk ke refactor agregasi ini.
 - SQL unified source masih draft dan wajib diuji pada staging setelah tiga draft prasyarat.
 - Belum dilakukan uji runtime terhadap Supabase atau browser; tidak ada SQL dijalankan, tidak ada data produksi dibaca/ditulis pada tahap ini, dan tidak ada perubahan pada `main`.
+
+
+## 16. Integrasi operasional komponen jahit Project Order — 3 Desember 2026
+
+UI `view-daftar-pengerjaan` kini menyediakan panel Project Order Jahit untuk peran Owner, CS, dan Produksi. Owner dapat mengelola master tarif; Owner/CS dapat membuat komponen serta assignment; Owner/Produksi dapat mencatat completion.
+
+Completion batch otomatis menghasilkan `project_order_payroll_sources` melalui trigger setelah insert. Fungsi trigger berjalan sebagai `SECURITY DEFINER` dengan `search_path` terbatas karena Produksi tidak memiliki hak tulis langsung ke tabel payroll source. Satu `completion_id` hanya dapat menghasilkan satu source; retry tidak menggandakan upah. Jika tidak ada periode payroll OPEN yang meliputi tanggal completion, insert completion ditolak agar hasil kerja tidak tercatat tanpa periode payroll.
+
+Payroll Jahit tetap disinkronkan melalui `syncJahitPayroll()` per karyawan. Fungsi tersebut menggabungkan sumber REGULAR dan PROJECT, menjaga `paid_amount` berdasarkan histori pembayaran, dan tidak mengubah `payroll_payments`.
+
+Pengujian CI memakai PostgreSQL 16 disposable dan fixture skema inti minimal. Cakupan meliputi penerapan empat draft SQL, assignment over-allocation, completion over-allocation, pembentukan payroll source otomatis, pencegahan source ganda, penolakan order PROJECT pada generic ledger, serta agregasi sumber gabungan. Ini belum menggantikan uji integrasi Supabase Auth/RLS/PostgREST dan uji browser pada lingkungan staging.
