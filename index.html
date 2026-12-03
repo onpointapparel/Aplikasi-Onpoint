@@ -4884,6 +4884,10 @@
             return '<tr class="border-t"><td class="p-3"><b>'+pwEsc(product?.orderId||'-')+'</b><div class="text-slate-500">'+pwEsc(product?.name||'Produk tidak ditemukan')+'</div></td><td class="p-3"><b>'+pwEsc(c.component_name)+'</b><div class="text-slate-400">'+pwEsc(c.component_type)+'</div></td><td class="p-3">'+Number(c.sewing_target_qty||0)+' pcs <span class="text-[10px] text-slate-400">('+Number(c.paid_qty||0)+' + '+Number(c.bonus_qty||0)+' bonus)</span></td><td class="p-3">'+assigned+' pcs</td><td class="p-3">'+completed+' pcs</td><td class="p-3">'+formatRp(c.rate_snapshot)+'</td><td class="p-3"><span class="rounded-full px-2 py-1 '+(status==='Selesai'?'bg-emerald-100 text-emerald-700':status==='Proses'?'bg-amber-100 text-amber-700':'bg-slate-100 text-slate-600')+'">'+status+'</span></td></tr>';
           }).join('');
         }
+        function getActiveProjectSewingRates(){
+          const today=new Date().toISOString().slice(0,10);
+          return projectSewingRates.filter(r=>r.is_active!==false&&(!r.effective_from||String(r.effective_from).slice(0,10)<=today)&&(!r.effective_until||String(r.effective_until).slice(0,10)>=today));
+        }
         function openProjectSewingRateModal(){
           if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat mengelola master tarif jahit.','error');
           document.getElementById('psr-category').value='Jersey';document.getElementById('psr-type').value='Atasan';document.getElementById('psr-name').value='Atasan Jersey';document.getElementById('psr-rate').value='';
@@ -4903,9 +4907,9 @@
           if(!['owner','cs'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Owner/CS yang dapat mengatur komponen.','error');
           const products=projectSewingProductIndex(),opts=[...products.entries()];
           if(!opts.length)return showToast('Belum ada produk Project Order. Simpan Project Order terlebih dahulu.','error');
-          if(!projectSewingRates.some(r=>r.is_active!==false))return showToast('Buat Master Tarif Jahit terlebih dahulu.','error');
+          if(!getActiveProjectSewingRates().length)return showToast('Buat Master Tarif Jahit terlebih dahulu.','error');
           document.getElementById('psc-product').innerHTML=opts.map(([id,p])=>'<option value="'+pwEsc(id)+'">'+pwEsc(p.orderId)+' · '+pwEsc(p.name)+' ('+Number(p.qtyTotal||0)+' pcs)</option>').join('');
-          document.getElementById('psc-rate').innerHTML=projectSewingRates.filter(r=>r.is_active!==false).map(r=>'<option value="'+pwEsc(r.rate_id)+'">'+pwEsc(r.product_category)+' · '+pwEsc(r.component_name)+' — '+formatRp(r.rate_per_piece)+'/pcs</option>').join('');
+          document.getElementById('psc-rate').innerHTML=getActiveProjectSewingRates().map(r=>'<option value="'+pwEsc(r.rate_id)+'">'+pwEsc(r.product_category)+' · '+pwEsc(r.component_name)+' — '+formatRp(r.rate_per_piece)+'/pcs</option>').join('');
           document.getElementById('psc-paid').value='0';document.getElementById('psc-bonus').value='0';previewProjectSewingRate();openModal('modalProjectSewingComponent');
         }
         function previewProjectSewingRate(){const r=projectSewingRates.find(x=>String(x.rate_id)===String(document.getElementById('psc-rate')?.value));const el=document.getElementById('psc-rate-preview');if(el)el.textContent=r?formatRp(r.rate_per_piece):'Rp0';}
