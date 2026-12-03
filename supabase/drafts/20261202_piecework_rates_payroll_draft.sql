@@ -68,7 +68,7 @@ as $
   where u.auth_user_id = auth.uid()
     and coalesce(u.active, true) = true
   limit 1;
-$;
+$$;
 
 revoke all on function public.onpoint_piecework_current_role() from public;
 grant execute on function public.onpoint_piecework_current_role() to authenticated;
@@ -168,7 +168,7 @@ begin
   new.created_by := auth.uid();
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists trg_validate_production_piecework_completion
   on public.production_piecework_completions;
