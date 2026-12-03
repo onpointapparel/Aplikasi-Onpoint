@@ -1,0 +1,89 @@
+\set ON_ERROR_STOP on
+-- Apply in dependency order against a throwaway PostgreSQL database.
+\ir ../fixtures/project_order_core_fixture.sql
+\ir ../../supabase/drafts/20261130_project_order_schema_draft.sql
+\ir ../../supabase/drafts/20261130_project_order_payroll_bridge_draft.sql
+\ir ../../supabase/drafts/20261202_piecework_rates_payroll_draft.sql
+\ir ../../supabase/drafts/20261202_unified_piecework_payroll_draft.sql
+
+-- Seed minimum trusted masters.
+insert into public.users(auth_user_id,role,active) values ('00000000-0000-0000-0000-000000000001','owner',true);
+insert into public.employees(employee_id,name,division) values
+ ('TAILOR-1','Penjahit Satu','Jahit'), ('TAILOR-2','Penjahit Dua','Jahit');
+insert into public.payroll_periods(period_id,status,start_date,end_date)
+values ('PERIOD-1','OPEN',current_date-1,current_date+1);
+insert into public.orders(order_id,order_type) values ('REG-1','REGULAR'),('PRJ-1','PROJECT');
+
+insert into public.project_order_products(product_id,order_id,product_name,qty_total)
+values ('PROD-1','PRJ-1','Jersey Set',10);
+insert into public.sewing_rate_catalog(rate_id,product_category,component_type,component_name,rate_per_piece)
+values ('RATE-TOP','Jersey','Atasan','Atasan Jersey',4000);
+insert into public.project_order_sewing_components(component_id,product_id,component_name,component_type,paid_qty,bonus_qty,rate_id,rate_snapshot)
+values ('COMP-1','PROD-1','Atasan Jersey','Atasan',9,1,'RATE-TOP',4000);
+insert into public.project_order_sewing_assignments(assignment_id,component_id,employee_id,assigned_qty)
+values ('ASG-1','COMP-1','TAILOR-1',6),('ASG-2','COMP-1','TAILOR-2',4);
+
+-- Assignment guard: cannot allocate more than 10 target pieces.
+do $$ begin
+  begin
+    insert into public.project_order_sewing_assignments(assignment_id,component_id,employee_id,assigned_qty)
+    values ('ASG-OVER','COMP-1','TAILOR-1',1);
+    raise exception 'TEST FAILED: assignment over-allocation accepted';
+  exception when others then
+    if sqlerrm = 'TEST FAILED: assignment over-allocation accepted' then raise; end if;
+  end;
+end $$;
+
+insert into public.project_order_sewing_completions(completion_id,assignment_id,completed_qty,completed_at)
+values ('DONE-1','ASG-1',3,now());
+-- Partial completion allowed; over-completion must fail.
+do $$ begin
+  begin
+    insert into public.project_order_sewing_completions(completion_id,assignment_id,completed_qty,completed_at)
+    values ('DONE-OVER','ASG-1',4,now());
+    raise exception 'TEST FAILED: completion over-allocation accepted';
+  exception when others then
+    if sqlerrm = 'TEST FAILED: completion over-allocation accepted' then raise; end if;
+  end;
+end $$;
+
+insert into public.project_order_payroll_sources(
+ payroll_source_id,completion_id,period_id,employee_id,division,qty,rate_per_piece,amount
+) values ('SRC-1','DONE-1','PERIOD-1','TAILOR-1','Jahit',3,4000,12000);
+
+-- Unique completion source prevents duplicate payroll.
+do $$ begin
+  begin
+    insert into public.project_order_payroll_sources(
+      payroll_source_id,completion_id,period_id,employee_id,division,qty,rate_per_piece,amount
+    ) values ('SRC-DUP','DONE-1','PERIOD-1','TAILOR-1','Jahit',3,4000,12000);
+    raise exception 'TEST FAILED: duplicate completion source accepted';
+  exception when unique_violation then null;
+  end;
+end $$;
+
+-- Generic piecework ledger accepts regular orders only.
+insert into public.production_piecework_rates(rate_id,application_type,division,rate_per_piece)
+values ('GEN-JAHIT','Jersey','Jahit',2500);
+insert into public.production_piecework_completions(
+ completion_id,order_id,application_type,division,employee_id,period_id,qty_completed,rate_per_piece,completed_at
+) values ('REG-DONE','REG-1','Jersey','Jahit','TAILOR-1','PERIOD-1',2,1,now());
+do $$ begin
+  begin
+    insert into public.production_piecework_completions(
+      completion_id,order_id,application_type,division,employee_id,period_id,qty_completed,rate_per_piece,completed_at
+    ) values ('PROJECT-LEDGER-BLOCK','PRJ-1','Jersey','Jahit','TAILOR-1','PERIOD-1',2,1,now());
+    raise exception 'TEST FAILED: project order accepted in generic ledger';
+  exception when others then
+    if sqlerrm = 'TEST FAILED: project order accepted in generic ledger' then raise; end if;
+  end;
+end $$;
+
+-- Unified view must contain one regular + one project source, not duplicates.
+do $$ declare n integer; total numeric;
+begin
+ select count(*),sum(amount) into n,total from public.v_onpoint_piecework_payroll_sources
+ where period_id='PERIOD-1' and employee_id='TAILOR-1';
+ if n <> 2 then raise exception 'TEST FAILED: expected 2 unified source rows, got %',n; end if;
+ if total <> 17000 then raise exception 'TEST FAILED: expected gross 17000, got %',total; end if;
+end $$;
