@@ -138,17 +138,22 @@ set search_path = public, pg_temp
 as $$
 declare
   v_period_id text;
+  v_period_count integer;
 begin
+  select count(*) into v_period_count
+  from public.payroll_periods
+  where upper(status) = 'OPEN'
+    and new.completed_at::date between start_date and end_date;
+
+  if v_period_count <> 1 then
+    raise exception 'Tanggal penyelesaian harus cocok dengan tepat satu periode payroll terbuka (ditemukan %)', v_period_count;
+  end if;
+
   select period_id into v_period_id
   from public.payroll_periods
   where upper(status) = 'OPEN'
     and new.completed_at::date between start_date and end_date
-  order by start_date desc
   limit 1;
-
-  if v_period_id is null then
-    raise exception 'Tidak ditemukan periode payroll terbuka untuk tanggal penyelesaian ini';
-  end if;
 
   insert into public.project_order_payroll_sources(
     payroll_source_id, completion_id, period_id, employee_id, division,
