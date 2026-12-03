@@ -398,7 +398,7 @@ begin
 end;
 $$;
 
-drop trigger if exists trg_guard_project_sewing_assignment_qty on public.project_order_sewing_assignments
+drop trigger if exists trg_guard_project_sewing_assignment_qty on public.project_order_sewing_assignments;
 create trigger trg_guard_project_sewing_assignment_qty
 before insert or update on public.project_order_sewing_assignments
 for each row execute function public.guard_project_sewing_assignment_qty();
@@ -439,7 +439,7 @@ end;
 $$;
 
 revoke all on function public.guard_project_sewing_completion_qty() from public;
-drop trigger if exists trg_guard_project_sewing_completion_qty on public.project_order_sewing_completions
+drop trigger if exists trg_guard_project_sewing_completion_qty on public.project_order_sewing_completions;
 create trigger trg_guard_project_sewing_completion_qty
 before insert or update on public.project_order_sewing_completions
 for each row execute function public.guard_project_sewing_completion_qty();
