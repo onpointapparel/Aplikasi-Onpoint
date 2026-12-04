@@ -4901,7 +4901,10 @@
           if(!category||!type||!name||!Number.isFinite(rate)||rate<0)return showToast('Lengkapi data tarif dengan benar.','error');
           const id='SR-'+[category,type,name].join('-').toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'');
           const {error}=await supabaseClient.from('sewing_rate_catalog').upsert({rate_id:id,product_category:category,component_type:type,component_name:name,rate_per_piece:rate,effective_from:new Date().toISOString().slice(0,10),is_active:true,updated_at:new Date().toISOString()},{onConflict:'rate_id'});
-          if(error)return showToast('Gagal menyimpan tarif: '+error.message,'error');
+          if(error){
+            if(projectSewingMissing(error))return showToast('Tabel Master Tarif belum tersedia di database. Skema Project Order perlu dimigrasikan terlebih dahulu. Tidak ada tarif yang tersimpan.','error');
+            return showToast('Gagal menyimpan tarif: '+error.message,'error');
+          }
           await loadProjectSewingData();openProjectSewingRateModal();showToast('Master tarif komponen tersimpan.','success');
         }
         function openProjectSewingComponentModal(){
