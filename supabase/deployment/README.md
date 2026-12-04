@@ -4,7 +4,7 @@
 
 ## Isi paket
 - `project_order_preflight.sql`: pemeriksaan kompatibilitas read-only.
-- `project_order_apply.sql`: paket gabungan empat draft SQL dalam satu transaksi PostgreSQL; berhenti pada error.
+- `project_order_apply.sql`: paket gabungan empat draft SQL dalam satu transaksi PostgreSQL, dapat dijalankan melalui SQL Editor atau psql.
 - `project_order_rollback.sql`: rollback konservatif yang menolak menghapus data Project Order/riwayat payroll. Kolom `orders.order_type` sengaja dipertahankan.
 - `../drafts/`: sumber SQL per modul yang tetap dipertahankan untuk audit.
 
@@ -13,7 +13,7 @@
 2. Jadwalkan maintenance window. Hentikan sementara input order, payroll, dan pencatatan produksi.
 3. Buat backup penuh database melalui Supabase Dashboard (backup/PITR sesuai paket) dan ekspor tabel terkait: `orders`, `order_items`, `users`, `employees`, `payroll_periods`, `payroll_items`, `payroll_payments`. Simpan backup di luar project dan uji bahwa file dapat dibaca.
 4. Jalankan `project_order_preflight.sql` dengan koneksi database yang benar. Jika ada error, STOP. Jangan mengakali pemeriksaan.
-5. Jalankan `project_order_apply.sql` melalui psql sebagai role migrasi yang berwenang, dengan `ON_ERROR_STOP`. Jangan jalankan potongan draft satu per satu.
+5. Jalankan seluruh isi `project_order_apply.sql` melalui Supabase SQL Editor atau psql sebagai role migrasi yang berwenang. File ini SQL biasa (bukan perintah shell) dan seluruh DDL berada dalam satu transaksi. Jangan jalankan potongan draft satu per satu.
 6. Jalankan checklist validasi di bawah. Baru setelah lulus, izinkan aplikasi menggunakan fitur ini.
 
 ## Dampak dan perlindungan order reguler
