@@ -44,7 +44,8 @@ end
 $preflight$;
 
 begin;
-\n-- ===== SOURCE: supabase/drafts/20261130_project_order_schema_draft.sql =====\n-- DRAFT ONLY — Project Order schema extension
+
+-- ===== SOURCE: supabase/drafts/20261130_project_order_schema_draft.sql =====\n-- DRAFT ONLY — Project Order schema extension
 -- Target: Supabase project feuycibgkdiyzvrvltbc
 -- Branch: feature/project-order
 -- IMPORTANT: DO NOT RUN against production yet.
@@ -509,7 +510,8 @@ for each row execute function public.guard_project_sewing_completion_qty();
 -- 7. No Project Order quantities are added to legacy payroll sync until
 --    an idempotent payroll source ledger and double-count prevention are implemented.
 
-\n-- ===== SOURCE: supabase/drafts/20261130_project_order_payroll_bridge_draft.sql =====\n-- DRAFT ONLY — Project Order payroll bridge to existing ONPOINT payroll tables
+
+-- ===== SOURCE: supabase/drafts/20261130_project_order_payroll_bridge_draft.sql =====\n-- DRAFT ONLY — Project Order payroll bridge to existing ONPOINT payroll tables
 -- Run order: after supabase/drafts/20261130_project_order_schema_draft.sql
 -- Target schema inspected: public.employees, public.payroll_periods,
 -- public.payroll_items, public.payroll_payments.
@@ -770,7 +772,8 @@ to authenticated;
 -- 7. Closed periods must reject new sources and edits; corrections require audited reversal.
 -- 8. Test idempotency: unique completion_id prevents a second source row for same batch.
 
-\n-- ===== SOURCE: supabase/drafts/20261202_piecework_rates_payroll_draft.sql =====\n-- DRAFT ONLY — ONPOINT production piecework rates and individual completion ledger
+
+-- ===== SOURCE: supabase/drafts/20261202_piecework_rates_payroll_draft.sql =====\n-- DRAFT ONLY — ONPOINT production piecework rates and individual completion ledger
 -- Branch: feature/project-order
 -- DO NOT EXECUTE ON PRODUCTION without separate explicit user approval.
 -- This extends the existing payroll model without changing existing payroll rows.
@@ -952,7 +955,8 @@ for each row execute function public.validate_production_piecework_completion();
 
 -- This draft intentionally stops before enabling policies or writing payroll_items.
 
-\n-- ===== SOURCE: supabase/drafts/20261202_unified_piecework_payroll_draft.sql =====\n-- DRAFT ONLY — Unified ONPOINT piecework payroll source
+
+-- ===== SOURCE: supabase/drafts/20261202_unified_piecework_payroll_draft.sql =====\n-- DRAFT ONLY — Unified ONPOINT piecework payroll source
 -- Branch: feature/project-order
 -- Depends on:
 --   1) supabase/drafts/20261130_project_order_schema_draft.sql
