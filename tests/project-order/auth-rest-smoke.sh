@@ -84,14 +84,14 @@ DUPLICATE_CODE="$(curl --silent --output /dev/null --write-out '%{http_code}' \
   echo "Duplicate completion should be rejected, got HTTP $DUPLICATE_CODE"; exit 1;
 }
 
-# Produksi must not be able to forge payroll source rows directly.
-PROD_PAYROLL_WRITE_CODE="$(curl --silent --output /dev/null --write-out '%{http_code}' \
-  -X POST -H "apikey: $ANON_KEY" -H "Authorization: Bearer $PROD_TOKEN" \
-  -H "Content-Type: application/json" -H "Prefer: return=minimal" \
-  "$BASE_URL/rest/v1/project_order_payroll_sources" \
-  -d '{"payroll_source_id":"API-PROD-FORGE","completion_id":"API-DONE-1","period_id":"PERIOD-1","employee_id":"TAILOR-2","division":"Jahit","qty":99,"rate_per_piece":1,"amount":99}')"
-[[ "$PROD_PAYROLL_WRITE_CODE" == "401" || "$PROD_PAYROLL_WRITE_CODE" == "403" ]] || {
-  echo "Produksi payroll source write should be denied, got HTTP $PROD_PAYROLL_WRITE_CODE"; exit 1;
+# Produksi must not be able to modify an existing payroll source.
+PROD_PAYROLL_PATCH="$(curl --fail --silent --show-error \
+  -X PATCH -H "apikey: $ANON_KEY" -H "Authorization: Bearer $PROD_TOKEN" \
+  -H "Content-Type: application/json" -H "Prefer: return=representation" \
+  "$BASE_URL/rest/v1/project_order_payroll_sources?payroll_source_id=eq.PPS%3AAPI-DONE-1" \
+  -d '{"amount":1}')"
+[[ "$(jq 'length' <<<"$PROD_PAYROLL_PATCH")" -eq 0 ]] || {
+  echo "Produksi must not be able to modify payroll source rows"; exit 1;
 }
 
 # CS must not see payroll amounts; Owner sees both immutable 4,000-rate snapshots.
