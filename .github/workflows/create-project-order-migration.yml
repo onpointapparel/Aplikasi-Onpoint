@@ -1,6 +1,10 @@
 name: Create Project Order Supabase Migration
 
 on:
+  push:
+    branches: [feature/project-order]
+    paths:
+      - '.github/workflows/create-project-order-migration.yml'
   workflow_dispatch:
 
 permissions:
