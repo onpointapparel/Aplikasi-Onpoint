@@ -1,14 +1,14 @@
 \set ON_ERROR_STOP on
 -- Apply in dependency order against a throwaway PostgreSQL database.
 \ir ../fixtures/project_order_core_fixture.sql
-\ir ../../../supabase/deployment/project_order_preflight.sql
-\ir ../../../supabase/deployment/project_order_apply.sql
-
--- Seed minimum trusted masters.
 insert into public.users(auth_user_id,role,active) values
  ('00000000-0000-0000-0000-000000000001','owner',true),
  ('00000000-0000-0000-0000-000000000002','cs',true),
  ('00000000-0000-0000-0000-000000000003','produksi',true);
+\ir ../../../supabase/deployment/project_order_preflight.sql
+\ir ../../../supabase/deployment/project_order_apply.sql
+
+-- Seed minimum trusted masters.
 insert into public.employees(employee_id,name,division) values
  ('TAILOR-1','Penjahit Satu','Jahit'), ('TAILOR-2','Penjahit Dua','Jahit');
 insert into public.payroll_periods(period_id,status,start_date,end_date)
