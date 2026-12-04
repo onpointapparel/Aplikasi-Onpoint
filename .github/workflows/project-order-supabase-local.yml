@@ -36,6 +36,12 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f tests/project-order/sql/run.sql
+      - name: Test Auth users and role-based PostgREST access
+        env:
+          PGPASSWORD: postgres
+        run: |
+          source <(supabase status -o env)
+          bash tests/project-order/auth-rest-smoke.sh
       - name: Stop local Supabase stack
         if: always()
         run: supabase stop --no-backup
