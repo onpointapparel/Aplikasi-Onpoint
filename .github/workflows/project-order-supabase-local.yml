@@ -41,6 +41,7 @@ jobs:
           PGPASSWORD: postgres
         run: |
           source <(supabase status -o env)
+          export API_URL ANON_KEY SERVICE_ROLE_KEY
           bash tests/project-order/auth-rest-smoke.sh
       - name: Stop local Supabase stack
         if: always()
