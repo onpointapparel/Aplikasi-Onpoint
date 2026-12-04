@@ -2,7 +2,7 @@
 -- Run before backup and before project_order_apply.sql.
 \set ON_ERROR_STOP on
 do $$
-declare missing text[] := array[]::text[];
+declare missing text[] := array[]::text[]; bad_order_type boolean := false;
 begin
   if to_regclass('public.orders') is null then missing := array_append(missing,'public.orders'); end if;
   if to_regclass('public.users') is null then missing := array_append(missing,'public.users'); end if;
@@ -25,11 +25,11 @@ begin
   or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='payroll_periods' and column_name='end_date') then
     raise exception 'Column/type compatibility check failed.';
   end if;
-  if exists(select 1 from information_schema.columns where table_schema='public' and table_name='orders' and column_name='order_type')
-     and exists(select 1 from public.orders where order_type is not null and order_type not in ('REGULAR','PROJECT')) then
-    raise exception 'orders.order_type contains unsupported values.';
+  if exists(select 1 from information_schema.columns where table_schema='public' and table_name='orders' and column_name='order_type') then
+    execute 'select exists(select 1 from public.orders where order_type is not null and order_type not in (''REGULAR'',''PROJECT''))' into bad_order_type;
+    if bad_order_type then raise exception 'orders.order_type contains unsupported values.'; end if;
   end if;
-  if not exists(select 1 from public.users where lower(role) in ('owner','cs','produksi')) then
+  if not exists(select 1 from public.users where coalesce(active,true)=true and lower(role) in ('owner','cs','produksi')) then
     raise exception 'No ONPOINT role mapping found.';
   end if;
   raise notice 'PREFLIGHT OK: required relations, columns and role mapping found. This script made no changes.';
