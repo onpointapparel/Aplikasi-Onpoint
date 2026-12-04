@@ -53,7 +53,7 @@ jobs:
       - name: Validate migration file
         run: |
           file="${{ steps.migration.outputs.path }}"
-          grep -q '^do \\$preflight\\$' "$file"
+          grep -Fq 'do $preflight$' "$file"
           grep -q '^begin;' "$file"
           grep -q '^commit;' "$file"
           if grep -Eq 'supabase db push|--remote|project-ref|service_role' "$file"; then
