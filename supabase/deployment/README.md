@@ -51,3 +51,9 @@ Berkas `project_order_apply.sql` adalah paket SQL terpadu untuk review dan uji i
 ## Batasan yang diketahui
 - Paket telah diuji pada PostgreSQL 16 CI dan Supabase local stack terisolasi. Paket belum dijalankan pada project Supabase remote/produksi; pengujian lokal tidak membuktikan kompatibilitas penuh dengan database produksi yang saat ini dilarang diakses.
 - Backup, preflight, penerapan, dan verifikasi di project tujuan harus dilakukan dan disetujui terpisah.
+
+
+## Membuat migration resmi
+- Jalankan workflow **Create Project Order Supabase Migration** secara manual dari tab GitHub Actions dengan memilih branch `feature/project-order`.
+- Workflow menggunakan Supabase CLI `migration new project_order_complete` untuk membuat nama file timestamp; lalu menyalin paket `project_order_apply.sql`, memeriksa marker preflight/transaksi, dan meng-commit file ke branch fitur.
+- Workflow ini **tidak** menjalankan `supabase link`, `db push`, SQL Editor, atau koneksi database remote. Pembuatan file migration hanya mengatur version control; penerapan database tetap memerlukan backup, preflight pada target, dan persetujuan eksplisit.
