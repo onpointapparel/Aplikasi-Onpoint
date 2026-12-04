@@ -2,7 +2,7 @@
 create schema if not exists auth;
 -- The plain-Postgres CI creates a minimal auth.uid(); local Supabase already
 -- provides the real function. Never replace Supabase's implementation.
-do $ begin
+do $fixture$ begin
   if to_regprocedure('auth.uid()') is null then
     execute $fn$
       create function auth.uid() returns uuid
@@ -14,8 +14,8 @@ do $ begin
       $body$
     $fn$;
   end if;
-end $;
-do $$ begin
+end $fixture$;
+do $ begin
   if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
   if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
 end $$;
