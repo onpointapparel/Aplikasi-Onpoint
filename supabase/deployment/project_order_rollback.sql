@@ -2,7 +2,6 @@
 -- This intentionally refuses to delete feature data or payroll history.
 -- It does NOT drop orders.order_type: that compatibility column is harmless and
 -- dropping it can erase the distinction for Project Orders.
-\set ON_ERROR_STOP on
 begin;
 do $$
 begin
