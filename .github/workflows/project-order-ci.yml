@@ -42,3 +42,7 @@ jobs:
         run: python3 tests/project-order/check_html_js.py
       - name: Apply SQL drafts and run PostgreSQL integration tests
         run: psql -v ON_ERROR_STOP=1 -f tests/project-order/sql/run.sql
+      - name: Verify conservative rollback in a separate empty database
+        run: |
+          createdb -U postgres rollback_ci
+          psql -U postgres -d rollback_ci -v ON_ERROR_STOP=1 -f tests/project-order/sql/rollback_smoke.sql
