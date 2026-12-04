@@ -41,6 +41,7 @@ required_project_order_contracts = {
     "sewing payroll reads unified payroll sources": "from('v_onpoint_piecework_payroll_sources')",
     "sewing workspace mirrors the rendered component list without an undefined variable": "workBody.innerHTML=componentBody?.innerHTML",
     "sewing employee directory errors are surfaced": "Gagal memuat daftar penjahit aktif.",
+    "missing sewing rate table explains required database migration": "Tabel Master Tarif belum tersedia di database. Skema Project Order perlu dimigrasikan terlebih dahulu.",
 }
 for description, needle in required_project_order_contracts.items():
     if needle not in source:
