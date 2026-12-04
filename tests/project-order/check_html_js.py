@@ -30,6 +30,21 @@ parser = Scripts()
 parser.feed(html.read_text(encoding="utf-8"))
 if not parser.items:
     sys.exit("No inline JavaScript blocks found")
+
+source = html.read_text(encoding="utf-8")
+required_project_order_contracts = {
+    "new Project Order products are immediately available to sewing workspace": "projectProducts:products",
+    "sewing workspace indexes products from the order object": "o.projectProducts||[]",
+    "Project Order cloud action persists product records": "from('project_order_products').upsert(productRows",
+    "Project Order cloud action persists product size records": "from('project_order_product_sizes').upsert(sizeRows",
+    "regular payroll fallback excludes Project Orders": "String(o.orderType || o.order_type || 'REGULAR').toUpperCase() === 'PROJECT'",
+    "sewing payroll reads unified payroll sources": "from('v_onpoint_piecework_payroll_sources')",
+}
+for description, needle in required_project_order_contracts.items():
+    if needle not in source:
+        sys.exit(f"FAIL: missing Project Order integration contract: {description}")
+print(f"PASS: {len(required_project_order_contracts)} Project Order integration contracts")
+
 with tempfile.TemporaryDirectory() as tmp:
     for i, code in enumerate(parser.items, 1):
         path = Path(tmp) / f"inline-{i}.js"
