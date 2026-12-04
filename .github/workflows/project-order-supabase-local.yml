@@ -23,6 +23,12 @@ jobs:
         run: |
           supabase status
           supabase status -o env
+      - name: Smoke-test local Auth and PostgREST endpoints
+        shell: bash
+        run: |
+          source <(supabase status -o env)
+          curl --fail --silent --show-error "$API_URL/auth/v1/health"
+          curl --fail --silent --show-error -H "apikey: $ANON_KEY" "$API_URL/rest/v1/" -o /dev/null
       - name: Check inline JavaScript syntax
         run: python3 tests/project-order/check_html_js.py
       - name: Apply drafts and run integration tests on Supabase Postgres
