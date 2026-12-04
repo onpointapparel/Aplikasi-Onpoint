@@ -39,7 +39,7 @@
 
 ## Rollback
 - Rollback bukan tindakan pertama untuk error aplikasi. Jika hanya UI bermasalah, hentikan fitur/rollback aplikasi terlebih dahulu.
-- `project_order_rollback.sql` hanya menghapus objek fitur saat belum ada data dan akan **menolak** berjalan jika menemukan data produk, completion, atau payroll source. Jalankan hanya setelah backup diverifikasi dan setelah app versi sebelumnya dipasang.
+- `project_order_rollback.sql` hanya menghapus objek fitur saat belum ada data dan akan **menolak** berjalan jika menemukan tarif, data produk, ukuran, log, komponen, assignment, completion, atau sumber payroll. Jalankan hanya setelah backup diverifikasi dan setelah app versi sebelumnya dipasang.
 - Kolom `orders.order_type` tidak dihapus untuk menghindari kehilangan semantik Project Order. Tabel piecework shared hanya dihapus saat ledger kosong.
 - Jika sudah ada data Project Order atau payroll, jangan jalankan rollback destruktif. Gunakan forward-fix atau restore backup yang telah diverifikasi dengan prosedur DBA.
 - Karena migrasi mengubah fungsi validasi generic piecework, uji fungsi regular di staging terlebih dahulu. Jangan menganggap rollback aplikasi saja mengembalikan definisi fungsi DB.
