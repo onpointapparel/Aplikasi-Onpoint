@@ -6,8 +6,7 @@ insert into public.users(auth_user_id,role,active) values
  ('00000000-0000-0000-0000-000000000001','owner',true),
  ('00000000-0000-0000-0000-000000000002','cs',true),
  ('00000000-0000-0000-0000-000000000003','produksi',true);
-\ir ../../../supabase/deployment/project_order_preflight.sql
-\ir ../../../supabase/deployment/project_order_apply.sql
+\ir ../../../supabase/migrations/20261204172249_project_order_complete.sql
 do $legacy_check$
 begin
   if (select order_type from public.orders where order_id='LEGACY-REG') <> 'REGULAR' then
@@ -143,8 +142,7 @@ end $$;
 
 
 -- Reapply the migration drafts to confirm the DDL is safe to rerun.
-\ir ../../../supabase/deployment/project_order_preflight.sql
-\ir ../../../supabase/deployment/project_order_apply.sql
+\ir ../../../supabase/migrations/20261204172249_project_order_complete.sql
 
 do $$ declare n integer;
 begin
