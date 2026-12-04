@@ -5,21 +5,20 @@
 begin;
 do $$
 begin
-  if to_regclass('public.project_order_products') is not null
-     and exists(select 1 from public.project_order_products) then
-    raise exception 'ROLLBACK STOPPED: Project Order product data exists. Preserve data; use a reviewed forward-fix or restore a verified backup.';
+  if (to_regclass('public.project_order_products') is not null and exists(select 1 from public.project_order_products))
+     or (to_regclass('public.project_order_product_sizes') is not null and exists(select 1 from public.project_order_product_sizes))
+     or (to_regclass('public.project_order_production_logs') is not null and exists(select 1 from public.project_order_production_logs))
+     or (to_regclass('public.sewing_rate_catalog') is not null and exists(select 1 from public.sewing_rate_catalog))
+     or (to_regclass('public.project_order_sewing_components') is not null and exists(select 1 from public.project_order_sewing_components))
+     or (to_regclass('public.project_order_sewing_component_sizes') is not null and exists(select 1 from public.project_order_sewing_component_sizes))
+     or (to_regclass('public.project_order_sewing_assignments') is not null and exists(select 1 from public.project_order_sewing_assignments))
+     or (to_regclass('public.project_order_sewing_completions') is not null and exists(select 1 from public.project_order_sewing_completions))
+     or (to_regclass('public.project_order_payroll_sources') is not null and exists(select 1 from public.project_order_payroll_sources)) then
+    raise exception 'ROLLBACK STOPPED: Project Order records, rates, assignments, or completion history exists. Preserve feature data; use a reviewed forward-fix or restore a verified backup.';
   end if;
-  if to_regclass('public.project_order_sewing_completions') is not null
-     and exists(select 1 from public.project_order_sewing_completions) then
-    raise exception 'ROLLBACK STOPPED: sewing completion history exists.';
-  end if;
-  if to_regclass('public.project_order_payroll_sources') is not null
-     and exists(select 1 from public.project_order_payroll_sources) then
-    raise exception 'ROLLBACK STOPPED: payroll source history exists.';
-  end if;
-  if to_regclass('public.production_piecework_completions') is not null
-     and exists(select 1 from public.production_piecework_completions) then
-    raise exception 'ROLLBACK STOPPED: regular piecework completion history exists; do not remove shared payroll objects.';
+  if (to_regclass('public.production_piecework_rates') is not null and exists(select 1 from public.production_piecework_rates))
+     or (to_regclass('public.production_piecework_completions') is not null and exists(select 1 from public.production_piecework_completions)) then
+    raise exception 'ROLLBACK STOPPED: generic piecework rates or completion history exists; do not remove payroll objects.';
   end if;
 end $$;
 
