@@ -9,7 +9,7 @@
 - `../drafts/`: sumber SQL per modul yang tetap dipertahankan untuk audit.
 
 ## Catatan migrasi Supabase
-Berkas `project_order_apply.sql` adalah paket SQL terpadu untuk review dan uji isolasi. Berkas ini belum menjadi migration history resmi Supabase. Sebelum penerapan remote yang dikelola dengan Supabase CLI, salin isi SQL final ke file bernomor yang dibuat menggunakan `supabase migration new`, lalu uji melalui `supabase db reset`/CI dan deploy dengan `supabase db push`. Jangan mencampur perubahan SQL Editor manual dengan alur migration history karena perubahan remote langsung tidak tercatat oleh migration history.
+Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase migration new` dan disimpan di `supabase/migrations/20261204172249_project_order_complete.sql`. Paket `project_order_apply.sql` tetap dipertahankan sebagai salinan SQL terpadu untuk review dan penggunaan terkontrol. CI menjalankan file migration resmi terhadap fixture PostgreSQL yang merepresentasikan skema ONPOINT lama, bukan terhadap database produksi. Jangan mencampur perubahan SQL Editor manual dengan alur migration history karena perubahan remote langsung tidak tercatat oleh migration history.
 
 ## Urutan penerapan (operator setelah persetujuan eksplisit)
 1. Pastikan branch aplikasi yang akan dipakai sudah sesuai; jangan merge/deploy sebagai bagian dari migrasi ini.
