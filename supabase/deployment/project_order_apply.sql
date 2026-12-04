@@ -2,7 +2,6 @@
 -- GENERATED FROM REVIEWED DRAFTS. Apply only after separate explicit approval.
 -- Run with psql -v ON_ERROR_STOP=1 -f supabase/deployment/project_order_apply.sql
 -- Preflight is also embedded here. All DDL is wrapped in one transaction.
-\set ON_ERROR_STOP on
 
 do $preflight$
 declare missing text[] := array[]::text[]; bad_order_type boolean := false;
