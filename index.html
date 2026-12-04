@@ -4859,7 +4859,8 @@
           const names=['sewing_rate_catalog','project_order_sewing_components','project_order_sewing_assignments','project_order_sewing_completions'];
           const results=await Promise.all(names.map(name=>supabaseClient.from(name).select('*')));
           const employeeResult=await supabaseClient.from('v_project_sewing_active_employees').select('employee_id,name,division,active').order('name');
-          if(!employeeResult.error)appData.employees=(employeeResult.data||[]).map(x=>({id:x.employee_id,name:x.name||'',type:x.division||'Jahit',rate:Number(x.rate_per_piece||0),active:x.active!==false}));
+          if(employeeResult.error&&!projectSewingMissing(employeeResult.error))throw sbError(employeeResult.error,'Gagal memuat daftar penjahit aktif.');
+          if(!employeeResult.error)appData.employees=(employeeResult.data||[]).map(x=>({id:x.employee_id,name:x.name||'',type:x.division||'Jahit',rate:0,active:x.active!==false}));
           for(let i=0;i<results.length;i++) if(results[i].error&&!projectSewingMissing(results[i].error)) throw sbError(results[i].error,'Gagal memuat '+names[i]+'.');
           projectSewingRates=results[0].error?[]:(results[0].data||[]);
           projectSewingComponents=results[1].error?[]:(results[1].data||[]);
@@ -4868,7 +4869,9 @@
           renderProjectSewingData();
           const role=String(appData.role||'').toLowerCase(),actions=document.getElementById('project-sewing-role-actions');
           if(actions){actions.querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('hidden',(i===0&&role!=='owner')||((i===1||i===2)&&!['owner','cs'].includes(role))||(i===3&&!['owner','produksi'].includes(role)));});}
-          const workBody=document.getElementById('project-sewing-worklist-body');if(workBody)workBody.innerHTML=body?.innerHTML||'<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada komponen.</td></tr>';
+          const componentBody=document.getElementById('project-sewing-component-body');
+          const workBody=document.getElementById('project-sewing-worklist-body');
+          if(workBody)workBody.innerHTML=componentBody?.innerHTML||'<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada komponen.</td></tr>';
         }
         function renderProjectSewingData(){
           const body=document.getElementById('project-sewing-component-body');if(!body)return;
