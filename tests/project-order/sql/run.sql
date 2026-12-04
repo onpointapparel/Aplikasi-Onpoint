@@ -8,12 +8,12 @@ insert into public.users(auth_user_id,role,active) values
  ('00000000-0000-0000-0000-000000000003','produksi',true);
 \ir ../../../supabase/deployment/project_order_preflight.sql
 \ir ../../../supabase/deployment/project_order_apply.sql
-do $
+do $legacy_check$
 begin
   if (select order_type from public.orders where order_id='LEGACY-REG') <> 'REGULAR' then
     raise exception 'TEST FAILED: legacy order was not preserved as REGULAR';
   end if;
-end $;
+end $legacy_check$;
 
 -- Seed minimum trusted masters.
 insert into public.employees(employee_id,name,division) values
