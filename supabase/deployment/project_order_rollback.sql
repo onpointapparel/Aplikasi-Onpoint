@@ -26,16 +26,16 @@ end $$;
 
 drop view if exists public.v_onpoint_piecework_payroll_summary;
 drop view if exists public.v_onpoint_piecework_payroll_sources;
+drop view if exists public.v_project_order_payroll_by_employee_period;
+drop view if exists public.v_project_order_payroll_detail;
 drop view if exists public.v_production_piecework_payroll_rollup;
 drop view if exists public.v_project_sewing_active_employees;
 
-drop function if exists public.validate_project_order_payroll_source();
-drop function if exists public.validate_project_order_sewing_completion();
-drop function if exists public.guard_project_sewing_completion_qty();
-drop function if exists public.guard_project_sewing_assignment_qty();
-drop function if exists public.validate_production_piecework_completion();
-drop function if exists public.onpoint_project_current_role();
-drop function if exists public.onpoint_piecework_current_role();
+drop trigger if exists trg_create_project_order_payroll_source_after_completion on public.project_order_sewing_completions;
+drop trigger if exists trg_validate_project_order_payroll_source on public.project_order_payroll_sources;
+drop trigger if exists trg_guard_project_sewing_completion_qty on public.project_order_sewing_completions;
+drop trigger if exists trg_guard_project_sewing_assignment_qty on public.project_order_sewing_assignments;
+drop trigger if exists trg_validate_production_piecework_completion on public.production_piecework_completions;
 
 drop table if exists public.project_order_payroll_sources;
 drop table if exists public.project_order_sewing_completions;
@@ -48,6 +48,14 @@ drop table if exists public.project_order_product_sizes;
 drop table if exists public.project_order_products;
 drop table if exists public.production_piecework_completions;
 drop table if exists public.production_piecework_rates;
+
+drop function if exists public.create_project_order_payroll_source_after_completion();
+drop function if exists public.validate_project_order_payroll_source();
+drop function if exists public.guard_project_sewing_completion_qty();
+drop function if exists public.guard_project_sewing_assignment_qty();
+drop function if exists public.validate_production_piecework_completion();
+drop function if exists public.onpoint_project_current_role();
+drop function if exists public.onpoint_piecework_current_role();
 
 -- Keep orders.order_type in place; it defaults existing/new regular orders to REGULAR.
 commit;
