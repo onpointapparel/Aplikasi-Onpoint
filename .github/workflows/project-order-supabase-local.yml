@@ -1,0 +1,35 @@
+name: Project Order Local Supabase CI
+on:
+  push:
+    branches: [feature/project-order]
+  pull_request:
+    branches: [feature/project-order]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-supabase-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start isolated local Supabase stack
+        run: supabase start -x studio,inbucket,storage-api,realtime,edge-runtime,logflare,vector,imgproxy
+      - name: Verify local Supabase services
+        run: |
+          supabase status
+          supabase status -o env
+      - name: Check inline JavaScript syntax
+        run: python3 tests/project-order/check_html_js.py
+      - name: Apply drafts and run integration tests on Supabase Postgres
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f tests/project-order/sql/run.sql
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
