@@ -65,11 +65,12 @@ CS_WRITE_CODE="$(curl --silent --output /dev/null --write-out '%{http_code}' \
 }
 
 # Produksi can submit a partial completion; payroll source is created by the trusted trigger.
+COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 curl --fail --silent --show-error \
   -X POST -H "apikey: $ANON_KEY" -H "Authorization: Bearer $PROD_TOKEN" \
   -H "Content-Type: application/json" -H "Prefer: return=minimal" \
   "$BASE_URL/rest/v1/project_order_sewing_completions" \
-  -d '{"completion_id":"API-DONE-1","assignment_id":"ASG-2","completed_qty":1,"completed_at":"now()"}'
+  -d "{\"completion_id\":\"API-DONE-1\",\"assignment_id\":\"ASG-2\",\"completed_qty\":1,\"completed_at\":\"$COMPLETED_AT\"}"
 
 # Owner can inspect the generated payroll source; amount must use the stored 4,000 rate snapshot.
 OWNER_SOURCE="$(curl --fail --silent --show-error \
