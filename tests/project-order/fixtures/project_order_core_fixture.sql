@@ -43,3 +43,6 @@ create table public.payroll_periods (
 create table public.payroll_items (
   payroll_item_id text primary key
 );
+
+-- Existing payroll payments table required by deployment preflight; fixture only.
+create table public.payroll_payments (payment_id text primary key);
