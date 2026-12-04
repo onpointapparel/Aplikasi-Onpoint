@@ -1,0 +1,72 @@
+name: Create Project Order Supabase Migration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  create-migration:
+    if: github.ref == 'refs/heads/feature/project-order'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/project-order
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify source package
+        run: |
+          test -s supabase/deployment/project_order_apply.sql
+          test -s supabase/deployment/project_order_preflight.sql
+          if compgen -G 'supabase/migrations/*_project_order_complete.sql' > /dev/null; then
+            echo "A Project Order migration already exists. Refusing to create a duplicate."
+            exit 1
+          fi
+
+      - name: Generate official migration filename with Supabase CLI
+        id: migration
+        run: |
+          mkdir -p supabase/migrations
+          before="$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)"
+          npx --yes supabase@3.5.0 migration new project_order_complete
+          after="$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | sort)"
+          new_files="$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after"))"
+          count="$(printf '%s\n' "$new_files" | sed '/^$/d' | wc -l)"
+          if [ "$count" -ne 1 ]; then
+            echo "Expected exactly one CLI-generated migration file, found $count"
+            exit 1
+          fi
+          migration_path="supabase/migrations/$new_files"
+          cp supabase/deployment/project_order_apply.sql "$migration_path"
+          test -s "$migration_path"
+          echo "path=$migration_path" >> "$GITHUB_OUTPUT"
+          echo "Generated migration: $migration_path"
+
+      - name: Validate migration file
+        run: |
+          file="${{ steps.migration.outputs.path }}"
+          grep -q '^do \\$preflight\\$' "$file"
+          grep -q '^begin;' "$file"
+          grep -q '^commit;' "$file"
+          if grep -Eq 'supabase db push|--remote|project-ref|service_role' "$file"; then
+            echo "Unexpected deployment command or credential reference in SQL migration."
+            exit 1
+          fi
+
+      - name: Commit migration to feature branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "${{ steps.migration.outputs.path }}"
+          git commit -m "Add official Project Order Supabase migration"
+          git push origin HEAD:feature/project-order
