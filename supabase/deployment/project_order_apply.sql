@@ -5,7 +5,7 @@
 \set ON_ERROR_STOP on
 
 do $preflight$
-declare missing text[] := array[]::text[];
+declare missing text[] := array[]::text[]; bad_order_type boolean := false;
 begin
   if to_regclass('public.orders') is null then missing := array_append(missing,'public.orders'); end if;
   if to_regclass('public.users') is null then missing := array_append(missing,'public.users'); end if;
@@ -32,12 +32,12 @@ begin
     raise exception 'PREFLIGHT FAILED: schema columns/types do not match the reviewed ONPOINT assumptions. No changes applied.';
   end if;
 
-  if exists(select 1 from public.orders where order_type is not null and order_type not in ('REGULAR','PROJECT'))
-     and exists(select 1 from information_schema.columns where table_schema='public' and table_name='orders' and column_name='order_type') then
-    raise exception 'PREFLIGHT FAILED: orders.order_type contains unsupported values.';
+  if exists(select 1 from information_schema.columns where table_schema='public' and table_name='orders' and column_name='order_type') then
+    execute 'select exists(select 1 from public.orders where order_type is not null and order_type not in (''REGULAR'',''PROJECT''))' into bad_order_type;
+    if bad_order_type then raise exception 'PREFLIGHT FAILED: orders.order_type contains unsupported values.'; end if;
   end if;
 
-  if not exists(select 1 from public.users where lower(role) in ('owner','cs','produksi')) then
+  if not exists(select 1 from public.users where coalesce(active,true)=true and lower(role) in ('owner','cs','produksi')) then
     raise exception 'PREFLIGHT FAILED: no active ONPOINT role mapping found in public.users.';
   end if;
 end
