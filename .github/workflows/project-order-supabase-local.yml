@@ -17,8 +17,18 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
-      - name: Start isolated local Supabase stack
-        run: supabase start -x studio,inbucket,storage-api,realtime,edge-runtime,logflare,vector,imgproxy
+      - name: Start isolated local Supabase stack without auto-applying ONPOINT migration
+        shell: bash
+        run: |
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_project_order_complete.sql' -print -quit)"
+          if [[ -z "$migration_file" ]]; then echo 'Official Project Order migration not found'; exit 1; fi
+          mkdir -p /tmp/onpoint-migration-hold
+          mv "$migration_file" /tmp/onpoint-migration-hold/
+          restore_migration() { mv /tmp/onpoint-migration-hold/"$(basename "$migration_file")" "$migration_file"; }
+          trap restore_migration EXIT
+          supabase start -x studio,inbucket,storage-api,realtime,edge-runtime,logflare,vector,imgproxy
+          restore_migration
+          trap - EXIT
       - name: Verify local Supabase services
         run: |
           supabase status
