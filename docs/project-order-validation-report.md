@@ -86,7 +86,7 @@ Catatan tetap berlaku: ini bukan browser E2E dengan sesi aplikasi pengguna. Tida
 
 ### Hasil validasi
 - Project Order CI run 83: **success** (pemeriksaan JS, migrasi paket pada PostgreSQL 16, integration tests, dan rollback smoke test database kosong).
-- Project Order Local Supabase CI run 46: masih berjalan saat laporan ini ditulis; hasilnya belum diklaim.
+- Project Order Local Supabase CI run 46: **success** (stack Supabase lokal, Auth/PostgREST smoke tests, penerapan paket SQL, dan uji akses role-based).
 - Pengujian ini hanya pada database CI/terisolasi. Tidak ada koneksi, query, perubahan, atau deployment ke Supabase produksi.
 - Paket masih berupa SQL deployment/review; sebelum deployment yang dikelola Supabase CLI, SQL final harus dimasukkan ke migration file bernomor yang dibuat dengan `supabase migration new`, diuji lokal, dan dicatat dalam migration history.
 
