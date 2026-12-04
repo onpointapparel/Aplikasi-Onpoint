@@ -24,10 +24,7 @@ create table public.users (
   role text not null,
   active boolean default true
 );
-create table public.orders (
-  order_id text primary key,
-  order_type text not null default 'REGULAR'
-);
+create table public.orders (order_id text primary key);
 create table public.employees (
   employee_id text primary key,
   name text not null,
