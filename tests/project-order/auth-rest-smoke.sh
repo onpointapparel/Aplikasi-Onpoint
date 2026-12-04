@@ -64,19 +64,27 @@ CS_WRITE_CODE="$(curl --silent --output /dev/null --write-out '%{http_code}' \
   echo "CS tariff write should be denied, got HTTP $CS_WRITE_CODE"; exit 1;
 }
 
-# Produksi can submit a partial completion; payroll source is created by the trusted trigger.
+# Produksi submits two partial completion batches; each creates one payroll source.
 COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-curl --fail --silent --show-error \
-  -X POST -H "apikey: $ANON_KEY" -H "Authorization: Bearer $PROD_TOKEN" \
-  -H "Content-Type: application/json" -H "Prefer: return=minimal" \
-  "$BASE_URL/rest/v1/project_order_sewing_completions" \
-  -d "{\"completion_id\":\"API-DONE-1\",\"assignment_id\":\"ASG-2\",\"completed_qty\":1,\"completed_at\":\"$COMPLETED_AT\"}"
+for completion in API-DONE-1 API-DONE-2; do
+  curl --fail --silent --show-error \
+    -X POST -H "apikey: $ANON_KEY" -H "Authorization: Bearer $PROD_TOKEN" \
+    -H "Content-Type: application/json" -H "Prefer: return=minimal" \
+    "$BASE_URL/rest/v1/project_order_sewing_completions" \
+    -d "{\"completion_id\":\"$completion\",\"assignment_id\":\"ASG-2\",\"completed_qty\":1,\"completed_at\":\"$COMPLETED_AT\"}"
+done
 
-# Owner can inspect the generated payroll source; amount must use the stored 4,000 rate snapshot.
+# CS must not see payroll amounts; Owner sees both immutable 4,000-rate snapshots.
+CS_PAYROLL="$(curl --fail --silent --show-error \
+  -H "apikey: $ANON_KEY" -H "Authorization: Bearer $CS_TOKEN" \
+  "$BASE_URL/rest/v1/project_order_payroll_sources?select=completion_id,amount")"
+[[ "$(jq 'length' <<<"$CS_PAYROLL")" -eq 0 ]]
+
 OWNER_SOURCE="$(curl --fail --silent --show-error \
   -H "apikey: $ANON_KEY" -H "Authorization: Bearer $OWNER_TOKEN" \
-  "$BASE_URL/rest/v1/project_order_payroll_sources?select=completion_id,qty,rate_per_piece,amount&completion_id=eq.API-DONE-1")"
-[[ "$(jq 'length' <<<"$OWNER_SOURCE")" -eq 1 ]]
-[[ "$(jq -r '.[0].amount' <<<"$OWNER_SOURCE")" == "4000.00" || "$(jq -r '.[0].amount' <<<"$OWNER_SOURCE")" == "4000" ]]
+  "$BASE_URL/rest/v1/project_order_payroll_sources?select=completion_id,qty,rate_per_piece,amount&completion_id=in.(API-DONE-1,API-DONE-2)")"
+[[ "$(jq 'length' <<<"$OWNER_SOURCE")" -eq 2 ]]
+[[ "$(jq '[.[].qty] | add' <<<"$OWNER_SOURCE")" == "2" ]]
+[[ "$(jq '[.[].amount] | add' <<<"$OWNER_SOURCE")" == "8000" ]]
 
-echo "PASS: Auth sign-in, CS read/write RLS, Produksi completion API, and Owner payroll-source visibility"
+echo "PASS: Auth sign-in, CS read/write/payroll RLS, Produksi partial completion batches, and Owner payroll-source totals"
