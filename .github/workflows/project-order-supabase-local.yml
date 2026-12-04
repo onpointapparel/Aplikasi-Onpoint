@@ -31,7 +31,7 @@ jobs:
           curl --fail --silent --show-error -H "apikey: $ANON_KEY" "$API_URL/rest/v1/" -o /dev/null
       - name: Check inline JavaScript syntax
         run: python3 tests/project-order/check_html_js.py
-      - name: Apply drafts and run integration tests on Supabase Postgres
+      - name: Apply official Project Order migration and run integration tests on Supabase Postgres
         env:
           PGPASSWORD: postgres
         run: |
