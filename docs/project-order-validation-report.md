@@ -66,3 +66,29 @@ Local Supabase CI menjalankan stack lokal terisolasi, menerapkan draft SQL pada 
 Local Supabase CI berhasil menjalankan stack Supabase lokal, health check Auth/PostgREST, pemeriksaan sintaks JavaScript, penerapan draft SQL pada database sementara, tes integrasi PostgreSQL, serta tes JWT dan RLS untuk Owner/CS/Produksi.
 
 Catatan tetap berlaku: ini bukan browser E2E dengan sesi aplikasi pengguna. Tidak ada migrasi ke Supabase produksi, merge, atau deployment.
+
+
+## Paket migrasi Project Order, validasi, dan rollback (4 Desember 2026)
+
+### Berkas deployment
+- `supabase/deployment/project_order_preflight.sql`: pemeriksaan read-only untuk relasi, tipe kolom kunci, role mapping, dan nilai `orders.order_type`.
+- `supabase/deployment/project_order_apply.sql`: paket gabungan empat draft SQL (Project Order, payroll bridge, piecework regular, unified payroll) dalam satu transaksi. Jika satu pernyataan gagal, seluruh transaksi dibatalkan.
+- `supabase/deployment/project_order_rollback.sql`: rollback konservatif. Menolak berjalan bila ada tarif, produk, ukuran, log, komponen, assignment, completion, atau sumber payroll; mempertahankan `orders.order_type` untuk menjaga semantik order.
+- `supabase/deployment/README.md`: prosedur backup, preflight, penerapan, validasi, dan batasan rollback.
+- `tests/project-order/sql/rollback_smoke.sql`: uji rollback pada database kosong terisolasi.
+
+### Perlindungan order reguler
+- CI menggunakan fixture dengan bentuk tabel `orders` lama (tanpa `order_type`) dan satu order lama sebelum migrasi.
+- Setelah migrasi, test memastikan order lama tetap bertipe `REGULAR`.
+- Test payroll memastikan order REGULAR tetap diterima pada ledger generic, sedangkan PROJECT ditolak dari ledger tersebut.
+- View gabungan membaca sumber REGULAR dan PROJECT; migrasi tidak menulis ulang `payroll_items` atau `payroll_payments`.
+- Tidak ada update massal atas `orders`, `order_items`, pembayaran, atau riwayat payroll.
+
+### Hasil validasi
+- Project Order CI run 83: **success** (pemeriksaan JS, migrasi paket pada PostgreSQL 16, integration tests, dan rollback smoke test database kosong).
+- Project Order Local Supabase CI run 46: masih berjalan saat laporan ini ditulis; hasilnya belum diklaim.
+- Pengujian ini hanya pada database CI/terisolasi. Tidak ada koneksi, query, perubahan, atau deployment ke Supabase produksi.
+- Paket masih berupa SQL deployment/review; sebelum deployment yang dikelola Supabase CLI, SQL final harus dimasukkan ke migration file bernomor yang dibuat dengan `supabase migration new`, diuji lokal, dan dicatat dalam migration history.
+
+### Status gerbang produksi
+**Belum siap diterapkan ke produksi tanpa langkah operasional tambahan.** Perlu backup database yang dapat dipulihkan, review akhir struktur aktual pada lingkungan yang diizinkan, formalization migration history, uji browser end-to-end, dan persetujuan eksplisit sebelum menyentuh database produksi.
