@@ -1,10 +1,8 @@
 \set ON_ERROR_STOP on
 -- Apply in dependency order against a throwaway PostgreSQL database.
 \ir ../fixtures/project_order_core_fixture.sql
-\ir ../../../supabase/drafts/20261130_project_order_schema_draft.sql
-\ir ../../../supabase/drafts/20261130_project_order_payroll_bridge_draft.sql
-\ir ../../../supabase/drafts/20261202_piecework_rates_payroll_draft.sql
-\ir ../../../supabase/drafts/20261202_unified_piecework_payroll_draft.sql
+\ir ../../../supabase/deployment/project_order_preflight.sql
+\ir ../../../supabase/deployment/project_order_apply.sql
 
 -- Seed minimum trusted masters.
 insert into public.users(auth_user_id,role,active) values
@@ -138,10 +136,8 @@ end $$;
 
 
 -- Reapply the migration drafts to confirm the DDL is safe to rerun.
-\ir ../../../supabase/drafts/20261130_project_order_schema_draft.sql
-\ir ../../../supabase/drafts/20261130_project_order_payroll_bridge_draft.sql
-\ir ../../../supabase/drafts/20261202_piecework_rates_payroll_draft.sql
-\ir ../../../supabase/drafts/20261202_unified_piecework_payroll_draft.sql
+\ir ../../../supabase/deployment/project_order_preflight.sql
+\ir ../../../supabase/deployment/project_order_apply.sql
 
 do $$ declare n integer;
 begin
