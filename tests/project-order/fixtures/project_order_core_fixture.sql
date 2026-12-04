@@ -1,9 +1,20 @@
 -- Isolated CI fixture only. Never pointed at Supabase or production.
 create schema if not exists auth;
-create or replace function auth.uid() returns uuid
-language sql stable as $$
-  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
-$$;
+-- The plain-Postgres CI creates a minimal auth.uid(); local Supabase already
+-- provides the real function. Never replace Supabase's implementation.
+do $ begin
+  if to_regprocedure('auth.uid()') is null then
+    execute $fn$
+      create function auth.uid() returns uuid
+      language sql stable as $body$
+        select coalesce(
+          nullif(current_setting('request.jwt.claim.sub', true), ''),
+          nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')
+        )::uuid
+      $body$
+    $fn$;
+  end if;
+end $;
 do $$ begin
   if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
   if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
