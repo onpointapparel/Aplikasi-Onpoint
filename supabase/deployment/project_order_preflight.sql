@@ -1,6 +1,5 @@
 -- READ-ONLY preflight for ONPOINT Project Order migration.
 -- Run before backup and before project_order_apply.sql.
-\set ON_ERROR_STOP on
 do $$
 declare missing text[] := array[]::text[]; bad_order_type boolean := false;
 begin
