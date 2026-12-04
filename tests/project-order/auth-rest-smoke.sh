@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${API_URL:?API_URL is required}"
+: "${ANON_KEY:?ANON_KEY is required}"
+: "${SERVICE_ROLE_KEY:?SERVICE_ROLE_KEY is required}"
+
+BASE_URL="${API_URL%/}"
+PASSWORD="Local-CI-Only-ChangeMe-2026!"
+
+create_user() {
+  local email="$1"
+  curl --fail --silent --show-error \
+    -H "apikey: $SERVICE_ROLE_KEY" \
+    -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+    -H "Content-Type: application/json" \
+    "$BASE_URL/auth/v1/admin/users" \
+    -d "{\"email\":\"$email\",\"password\":\"$PASSWORD\",\"email_confirm\":true}"
+}
+
+sign_in() {
+  local email="$1"
+  curl --fail --silent --show-error \
+    -H "apikey: $ANON_KEY" \
+    -H "Content-Type: application/json" \
+    "$BASE_URL/auth/v1/token?grant_type=password" \
+    -d "{\"email\":\"$email\",\"password\":\"$PASSWORD\"}" | jq -r '.access_token'
+}
+
+OWNER_JSON="$(create_user owner.project-order@example.test)"
+CS_JSON="$(create_user cs.project-order@example.test)"
+PROD_JSON="$(create_user produksi.project-order@example.test)"
+OWNER_ID="$(jq -r '.id' <<<"$OWNER_JSON")"
+CS_ID="$(jq -r '.id' <<<"$CS_JSON")"
+PROD_ID="$(jq -r '.id' <<<"$PROD_JSON")"
+
+for id in "$OWNER_ID" "$CS_ID" "$PROD_ID"; do
+  [[ "$id" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "Auth user creation returned invalid UUID"; exit 1; }
+done
+
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 \
+  -v owner_id="$OWNER_ID" -v cs_id="$CS_ID" -v prod_id="$PROD_ID" <<'SQL'
+insert into public.users(auth_user_id,role,active)
+values (:'owner_id','owner',true), (:'cs_id','cs',true), (:'prod_id','produksi',true);
+SQL
+
+OWNER_TOKEN="$(sign_in owner.project-order@example.test)"
+CS_TOKEN="$(sign_in cs.project-order@example.test)"
+PROD_TOKEN="$(sign_in produksi.project-order@example.test)"
+
+# CS can read the limited employee selector.
+CS_READ="$(curl --fail --silent --show-error \
+  -H "apikey: $ANON_KEY" -H "Authorization: Bearer $CS_TOKEN" \
+  "$BASE_URL/rest/v1/v_project_sewing_active_employees?select=employee_id,name")"
+[[ "$(jq 'length' <<<"$CS_READ")" -eq 2 ]]
+
+# CS must not be able to write the Owner-only sewing rate catalog.
+CS_WRITE_CODE="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  -X POST -H "apikey: $ANON_KEY" -H "Authorization: Bearer $CS_TOKEN" \
+  -H "Content-Type: application/json" -H "Prefer: return=minimal" \
+  "$BASE_URL/rest/v1/sewing_rate_catalog" \
+  -d '{"rate_id":"API-CS-BLOCK","product_category":"Jersey","component_type":"Atasan","component_name":"Blocked","rate_per_piece":1}')"
+[[ "$CS_WRITE_CODE" == "401" || "$CS_WRITE_CODE" == "403" ]] || {
+  echo "CS tariff write should be denied, got HTTP $CS_WRITE_CODE"; exit 1;
+}
+
+# Produksi can submit a partial completion; payroll source is created by the trusted trigger.
+curl --fail --silent --show-error \
+  -X POST -H "apikey: $ANON_KEY" -H "Authorization: Bearer $PROD_TOKEN" \
+  -H "Content-Type: application/json" -H "Prefer: return=minimal" \
+  "$BASE_URL/rest/v1/project_order_sewing_completions" \
+  -d '{"completion_id":"API-DONE-1","assignment_id":"ASG-2","completed_qty":1,"completed_at":"now()"}'
+
+# Owner can inspect the generated payroll source; amount must use the stored 4,000 rate snapshot.
+OWNER_SOURCE="$(curl --fail --silent --show-error \
+  -H "apikey: $ANON_KEY" -H "Authorization: Bearer $OWNER_TOKEN" \
+  "$BASE_URL/rest/v1/project_order_payroll_sources?select=completion_id,qty,rate_per_piece,amount&completion_id=eq.API-DONE-1")"
+[[ "$(jq 'length' <<<"$OWNER_SOURCE")" -eq 1 ]]
+[[ "$(jq -r '.[0].amount' <<<"$OWNER_SOURCE")" == "4000.00" || "$(jq -r '.[0].amount' <<<"$OWNER_SOURCE")" == "4000" ]]
+
+echo "PASS: Auth sign-in, CS read/write RLS, Produksi completion API, and Owner payroll-source visibility"
