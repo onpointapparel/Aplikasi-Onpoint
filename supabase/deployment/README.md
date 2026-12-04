@@ -26,6 +26,7 @@ Berkas `project_order_apply.sql` adalah paket SQL terpadu untuk review dan uji i
 - View payroll gabungan membaca sumber reguler dan Project Order tanpa menulis ulang `payroll_items` atau `payroll_payments`.
 - Tarif yang dipakai komponen disimpan sebagai snapshot; perubahan master tarif tidak mengubah komponen lama.
 - Semua tabel baru di schema public diberi RLS dan grant eksplisit. Tarif hanya dapat dikelola Owner; Produksi dapat melaporkan batch sesuai policy.
+- Supabase tidak otomatis mengekspos tabel public baru ke Data API pada project baru/yang mengikuti kebijakan terbaru. Setelah migrasi, pastikan tabel/view yang diperlukan aplikasi memang diekspos melalui Data API settings; GRANT dan RLS tetap wajib, dan akses anon tidak diberikan.
 - Migrasi menyentuh fungsi validasi generic piecework untuk memisahkan REGULAR vs PROJECT. Karena itu, wajib uji regresi order reguler sebelum membuka fitur.
 
 ## Validasi pasca-migrasi
@@ -48,5 +49,5 @@ Berkas `project_order_apply.sql` adalah paket SQL terpadu untuk review dan uji i
 - Karena migrasi mengubah fungsi validasi generic piecework, uji fungsi regular di staging terlebih dahulu. Jangan menganggap rollback aplikasi saja mengembalikan definisi fungsi DB.
 
 ## Batasan yang diketahui
-- Paket ini belum dijalankan pada Supabase mana pun. Validasi yang tersedia adalah CI lokal/isolasi; belum membuktikan kompatibilitas dengan database produksi yang saat ini dilarang diakses.
+- Paket telah diuji pada PostgreSQL 16 CI dan Supabase local stack terisolasi. Paket belum dijalankan pada project Supabase remote/produksi; pengujian lokal tidak membuktikan kompatibilitas penuh dengan database produksi yang saat ini dilarang diakses.
 - Backup, preflight, penerapan, dan verifikasi di project tujuan harus dilakukan dan disetujui terpisah.
