@@ -48,3 +48,21 @@ Local Supabase CI menjalankan stack lokal terisolasi, menerapkan draft SQL pada 
 - Tidak ada perubahan pada branch `main`.
 - Tidak ada merge atau deployment.
 - Semua perubahan hanya berada pada branch `feature/project-order`.
+
+## Perbaikan integrasi workspace jahit (4 Desember 2026)
+
+- Memperbaiki proses pemuatan workspace: sinkronisasi daftar komponen ke worklist kini mengambil elemen DOM secara eksplisit, tidak lagi mereferensikan variabel `body` yang tidak dideklarasikan.
+- Kegagalan query direktori penjahit aktif yang bukan karena tabel/view belum tersedia kini ditampilkan sebagai error, bukan diam-diam dianggap daftar karyawan kosong.
+- Menghapus pembacaan `rate_per_piece` dari view direktori penjahit karena view memang hanya mengekspos identitas, nama, divisi, dan status aktif.
+- Menambahkan regression guards untuk kedua perilaku tersebut.
+
+## Hasil CI setelah perbaikan
+
+| Workflow | Run | Hasil |
+|---|---:|---|
+| Project Order CI | 54 | PASS |
+| Project Order Local Supabase CI | 17 | PASS |
+
+Local Supabase CI berhasil menjalankan stack Supabase lokal, health check Auth/PostgREST, pemeriksaan sintaks JavaScript, penerapan draft SQL pada database sementara, tes integrasi PostgreSQL, serta tes JWT dan RLS untuk Owner/CS/Produksi.
+
+Catatan tetap berlaku: ini bukan browser E2E dengan sesi aplikasi pengguna. Tidak ada migrasi ke Supabase produksi, merge, atau deployment.
