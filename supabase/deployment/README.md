@@ -8,6 +8,9 @@
 - `project_order_rollback.sql`: rollback konservatif yang menolak menghapus data Project Order/riwayat payroll. Kolom `orders.order_type` sengaja dipertahankan.
 - `../drafts/`: sumber SQL per modul yang tetap dipertahankan untuk audit.
 
+## Catatan migrasi Supabase
+Berkas `project_order_apply.sql` adalah paket SQL terpadu untuk review dan uji isolasi. Berkas ini belum menjadi migration history resmi Supabase. Sebelum penerapan remote yang dikelola dengan Supabase CLI, salin isi SQL final ke file bernomor yang dibuat menggunakan `supabase migration new`, lalu uji melalui `supabase db reset`/CI dan deploy dengan `supabase db push`. Jangan mencampur perubahan SQL Editor manual dengan alur migration history karena perubahan remote langsung tidak tercatat oleh migration history.
+
 ## Urutan penerapan (operator setelah persetujuan eksplisit)
 1. Pastikan branch aplikasi yang akan dipakai sudah sesuai; jangan merge/deploy sebagai bagian dari migrasi ini.
 2. Jadwalkan maintenance window. Hentikan sementara input order, payroll, dan pencatatan produksi.
