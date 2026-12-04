@@ -1,0 +1,49 @@
+# Paket Migrasi Project Order — ONPOINT
+
+**Status: SIAP DITINJAU, BELUM DITERAPKAN.** Semua berkas berada di branch `feature/project-order`. Tidak ada koneksi atau perubahan ke database Supabase produksi dari proses penyusunan ini.
+
+## Isi paket
+- `project_order_preflight.sql`: pemeriksaan kompatibilitas read-only.
+- `project_order_apply.sql`: paket gabungan empat draft SQL dalam satu transaksi PostgreSQL; berhenti pada error.
+- `project_order_rollback.sql`: rollback konservatif yang menolak menghapus data Project Order/riwayat payroll. Kolom `orders.order_type` sengaja dipertahankan.
+- `../drafts/`: sumber SQL per modul yang tetap dipertahankan untuk audit.
+
+## Urutan penerapan (operator setelah persetujuan eksplisit)
+1. Pastikan branch aplikasi yang akan dipakai sudah sesuai; jangan merge/deploy sebagai bagian dari migrasi ini.
+2. Jadwalkan maintenance window. Hentikan sementara input order, payroll, dan pencatatan produksi.
+3. Buat backup penuh database melalui Supabase Dashboard (backup/PITR sesuai paket) dan ekspor tabel terkait: `orders`, `order_items`, `users`, `employees`, `payroll_periods`, `payroll_items`, `payroll_payments`. Simpan backup di luar project dan uji bahwa file dapat dibaca.
+4. Jalankan `project_order_preflight.sql` dengan koneksi database yang benar. Jika ada error, STOP. Jangan mengakali pemeriksaan.
+5. Jalankan `project_order_apply.sql` melalui psql sebagai role migrasi yang berwenang, dengan `ON_ERROR_STOP`. Jangan jalankan potongan draft satu per satu.
+6. Jalankan checklist validasi di bawah. Baru setelah lulus, izinkan aplikasi menggunakan fitur ini.
+
+## Dampak dan perlindungan order reguler
+- Baris lama `orders` tetap diperlakukan sebagai `REGULAR` melalui default `order_type`; tidak ada update massal ke `orders`, `order_items`, pembayaran, atau payroll historis.
+- Tabel Project Order dan payroll sumber khusus dibuat terpisah.
+- Generic piecework ledger menolak order bertipe PROJECT agar satu batch tidak masuk ke dua ledger.
+- View payroll gabungan membaca sumber reguler dan Project Order tanpa menulis ulang `payroll_items` atau `payroll_payments`.
+- Tarif yang dipakai komponen disimpan sebagai snapshot; perubahan master tarif tidak mengubah komponen lama.
+- Semua tabel baru di schema public diberi RLS dan grant eksplisit. Tarif hanya dapat dikelola Owner; Produksi dapat melaporkan batch sesuai policy.
+- Migrasi menyentuh fungsi validasi generic piecework untuk memisahkan REGULAR vs PROJECT. Karena itu, wajib uji regresi order reguler sebelum membuka fitur.
+
+## Validasi pasca-migrasi
+1. `public.sewing_rate_catalog` ada dan Owner dapat insert/update tarif.
+2. CS dan Produksi dapat membaca tarif tetapi tidak dapat mengubahnya.
+3. Order lama tanpa `order_type` tetap terbaca sebagai REGULAR.
+4. Buat Project Order dummy hanya di lingkungan uji; pastikan produk dan ukuran tersimpan.
+5. Pastikan satu order REGULAR dapat dicatat melalui `production_piecework_completions` dan tampil tepat sekali pada `v_onpoint_piecework_payroll_sources`.
+6. Pastikan insert Project Order ke generic ledger ditolak.
+7. Pastikan penyelesaian jahit Project Order menghasilkan tepat satu `project_order_payroll_sources` row.
+8. Pastikan alokasi dan completion melebihi target ditolak.
+9. Pastikan pembayaran payroll historis dan `payroll_payments` tidak berubah.
+10. Cek Data API exposure/grants dan RLS per role. Jangan membuka akses anon.
+
+## Rollback
+- Rollback bukan tindakan pertama untuk error aplikasi. Jika hanya UI bermasalah, hentikan fitur/rollback aplikasi terlebih dahulu.
+- `project_order_rollback.sql` hanya menghapus objek fitur saat belum ada data dan akan **menolak** berjalan jika menemukan data produk, completion, atau payroll source. Jalankan hanya setelah backup diverifikasi dan setelah app versi sebelumnya dipasang.
+- Kolom `orders.order_type` tidak dihapus untuk menghindari kehilangan semantik Project Order. Tabel piecework shared hanya dihapus saat ledger kosong.
+- Jika sudah ada data Project Order atau payroll, jangan jalankan rollback destruktif. Gunakan forward-fix atau restore backup yang telah diverifikasi dengan prosedur DBA.
+- Karena migrasi mengubah fungsi validasi generic piecework, uji fungsi regular di staging terlebih dahulu. Jangan menganggap rollback aplikasi saja mengembalikan definisi fungsi DB.
+
+## Batasan yang diketahui
+- Paket ini belum dijalankan pada Supabase mana pun. Validasi yang tersedia adalah CI lokal/isolasi; belum membuktikan kompatibilitas dengan database produksi yang saat ini dilarang diakses.
+- Backup, preflight, penerapan, dan verifikasi di project tujuan harus dilakukan dan disetujui terpisah.
