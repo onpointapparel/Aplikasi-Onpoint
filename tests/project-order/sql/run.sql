@@ -149,3 +149,53 @@ begin
  select count(*) into n from public.project_order_payroll_sources where completion_id='DONE-1';
  if n <> 1 then raise exception 'TEST FAILED: reapplying drafts duplicated or removed payroll source'; end if;
 end $$;
+
+-- Payroll aggregation scenarios: multiple tailors and partial completion batches.
+-- Tailor 1 completes the same assignment in two separate batches (3 + 2).
+insert into public.project_order_sewing_completions(completion_id,assignment_id,completed_qty,completed_at)
+values ('DONE-1B','ASG-1',2,now());
+-- Tailor 2 completes their own assignment in one batch (4).
+insert into public.project_order_sewing_completions(completion_id,assignment_id,completed_qty,completed_at)
+values ('DONE-2','ASG-2',4,now());
+
+-- A second regular-order completion for Tailor 2 confirms both source types
+-- can contribute to the same employee/period payroll summary.
+insert into public.production_piecework_completions(
+ completion_id,order_id,application_type,division,employee_id,period_id,qty_completed,rate_per_piece,completed_at
+) values ('REG-DONE-2','REG-1','Jersey','Jahit','TAILOR-2','PERIOD-1',1,1,now());
+
+do $$ declare n integer; q bigint; gross numeric;
+begin
+ select count(*),sum(qty),sum(amount) into n,q,gross
+ from public.v_onpoint_piecework_payroll_sources
+ where period_id='PERIOD-1' and employee_id='TAILOR-1';
+ if n <> 3 or q <> 7 or gross <> 37000 then
+   raise exception 'TEST FAILED: Tailor 1 combined partial payroll mismatch (rows %, qty %, gross %)',n,q,gross;
+ end if;
+
+ select count(*),sum(qty),sum(amount) into n,q,gross
+ from public.v_onpoint_piecework_payroll_sources
+ where period_id='PERIOD-1' and employee_id='TAILOR-2';
+ if n <> 2 or q <> 5 or gross <> 18500 then
+   raise exception 'TEST FAILED: Tailor 2 combined payroll mismatch (rows %, qty %, gross %)',n,q,gross;
+ end if;
+end $$;
+
+-- The summary must retain source provenance while grouping each employee
+-- into the same shared payroll period.
+do $$ declare n integer; regular_n integer; project_n integer;
+begin
+ select count(*) into n
+ from public.v_onpoint_piecework_payroll_summary
+ where period_id='PERIOD-1' and division='Jahit';
+ select count(*) into regular_n
+ from public.v_onpoint_piecework_payroll_summary
+ where period_id='PERIOD-1' and division='Jahit' and source_type='REGULAR_PIECEWORK';
+ select count(*) into project_n
+ from public.v_onpoint_piecework_payroll_summary
+ where period_id='PERIOD-1' and division='Jahit' and source_type='PROJECT_ORDER';
+ if n <> 4 or regular_n <> 2 or project_n <> 2 then
+   raise exception 'TEST FAILED: shared period summary lost source type or employee separation';
+ end if;
+end $$;
+
