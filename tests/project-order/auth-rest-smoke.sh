@@ -81,11 +81,17 @@ CS_WRITE_CODE="$(curl --silent --output /dev/null --write-out '%{http_code}' \
 # Produksi submits two partial completion batches; each creates one payroll source.
 COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 for completion in API-DONE-1 API-DONE-2; do
-  curl --fail --silent --show-error \
+  COMPLETION_RESPONSE="$(curl --silent --show-error --write-out '\n%{http_code}' \
     -X POST -H "apikey: $ANON_KEY" -H "Authorization: Bearer $PROD_TOKEN" \
     -H "Content-Type: application/json" -H "Prefer: return=minimal" \
     "$BASE_URL/rest/v1/project_order_sewing_completions" \
-    -d "{\"completion_id\":\"$completion\",\"assignment_id\":\"ASG-2\",\"completed_qty\":1,\"completed_at\":\"$COMPLETED_AT\"}"
+    -d "{\\"completion_id\\":\\"$completion\\",\\"assignment_id\\":\\"ASG-2\\",\\"completed_qty\\":1,\\"completed_at\\":\\"$COMPLETED_AT\\"}")"
+  COMPLETION_CODE="${COMPLETION_RESPONSE##*$'\\n'}"
+  COMPLETION_BODY="${COMPLETION_RESPONSE%$'\\n'*}"
+  if [[ "$COMPLETION_CODE" != "201" && "$COMPLETION_CODE" != "200" ]]; then
+    echo "Produksi completion insert failed for $completion (HTTP $COMPLETION_CODE): $COMPLETION_BODY" >&2
+    exit 1
+  fi
 done
 
 # Replaying the same completion ID must be rejected.
