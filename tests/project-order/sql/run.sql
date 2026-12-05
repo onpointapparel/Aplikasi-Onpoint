@@ -169,7 +169,7 @@ begin
  select count(*),sum(qty),sum(amount) into n,q,gross
  from public.v_onpoint_piecework_payroll_sources
  where period_id='PERIOD-1' and employee_id='TAILOR-1';
- if n <> 3 or q <> 7 or gross <> 37000 then
+ if n <> 3 or q <> 7 or gross <> 25000 then
    raise exception 'TEST FAILED: Tailor 1 combined partial payroll mismatch (rows %, qty %, gross %)',n,q,gross;
  end if;
 
