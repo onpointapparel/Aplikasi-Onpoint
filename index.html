@@ -4845,7 +4845,7 @@
             showToast('Borongan Sablon berhasil ditambahkan.', 'success');
         }
 
-        let projectSewingRates=[], projectSewingComponents=[], projectSewingAssignments=[], projectSewingCompletions=[];
+        let projectSewingRates=[], projectSewingComponents=[], projectSewingAssignments=[], projectSewingCompletions=[], projectSewingEmployees=[];
         const projectSewingMissing=e=>e&&(e.code==='42P01'||e.code==='PGRST205');
         const projectSewingId=(prefix)=>prefix+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
         const projectSewingProductIndex=()=>{
@@ -4860,7 +4860,7 @@
           const results=await Promise.all(names.map(name=>supabaseClient.from(name).select('*')));
           const employeeResult=await supabaseClient.from('v_project_sewing_active_employees').select('employee_id,name,division,active').order('name');
           if(employeeResult.error&&!projectSewingMissing(employeeResult.error))throw sbError(employeeResult.error,'Gagal memuat daftar penjahit aktif.');
-          if(!employeeResult.error)appData.employees=(employeeResult.data||[]).map(x=>({id:x.employee_id,name:x.name||'',type:x.division||'Jahit',rate:0,active:x.active!==false}));
+          if(!employeeResult.error)projectSewingEmployees=(employeeResult.data||[]).map(x=>({id:x.employee_id,name:x.name||'',type:x.division||'Jahit',active:x.active!==false}));
           for(let i=0;i<results.length;i++) if(results[i].error&&!projectSewingMissing(results[i].error)) throw sbError(results[i].error,'Gagal memuat '+names[i]+'.');
           projectSewingRates=results[0].error?[]:(results[0].data||[]);
           projectSewingComponents=results[1].error?[]:(results[1].data||[]);
@@ -4930,7 +4930,7 @@
         function openProjectSewingAssignmentModal(){
           if(!['owner','cs'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Owner/CS yang dapat membagi pekerjaan.','error');
           const available=projectSewingComponents.filter(c=>{const used=projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0);return used<Number(c.sewing_target_qty||0);});
-          const workers=appData.employees.filter(e=>e.active!==false&&String(e.type).toLowerCase()==='jahit');
+          const workers=projectSewingEmployees.filter(e=>e.active!==false&&String(e.type).toLowerCase()==='jahit');
           if(!available.length)return showToast('Belum ada komponen dengan qty yang dapat dibagikan.','error');
           if(!workers.length)return showToast('Belum ada karyawan divisi Jahit.','error');
           document.getElementById('psa-component').innerHTML=available.map(c=>'<option value="'+pwEsc(c.component_id)+'">'+pwEsc(c.component_name)+' · sisa '+(Number(c.sewing_target_qty)-projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0))+' pcs</option>').join('');
@@ -4949,7 +4949,7 @@
           const p=getActivePayrollPeriod();if(!p||String(p.status).toUpperCase()!=='OPEN')return showToast('Pilih periode payroll yang masih terbuka.','error');
           const rows=projectSewingAssignments.filter(a=>a.is_active!==false).map(a=>{const done=projectSewingCompletions.filter(x=>String(x.assignment_id)===String(a.assignment_id)).reduce((s,x)=>s+Number(x.completed_qty||0),0);return{...a,remaining:Number(a.assigned_qty)-done};}).filter(a=>a.remaining>0);
           if(!rows.length)return showToast('Belum ada penugasan dengan sisa pekerjaan.','error');
-          document.getElementById('psd-assignment').innerHTML=rows.map(a=>{const c=projectSewingComponents.find(x=>String(x.component_id)===String(a.component_id));const e=appData.employees.find(x=>String(x.id)===String(a.employee_id));return '<option value="'+pwEsc(a.assignment_id)+'">'+pwEsc(c?.component_name||'Komponen')+' · '+pwEsc(e?.name||a.employee_id)+' · sisa '+a.remaining+' pcs</option>';}).join('');
+          document.getElementById('psd-assignment').innerHTML=rows.map(a=>{const c=projectSewingComponents.find(x=>String(x.component_id)===String(a.component_id));const e=projectSewingEmployees.find(x=>String(x.id)===String(a.employee_id));return '<option value="'+pwEsc(a.assignment_id)+'">'+pwEsc(c?.component_name||'Komponen')+' · '+pwEsc(e?.name||a.employee_id)+' · sisa '+a.remaining+' pcs</option>';}).join('');
           document.getElementById('psd-qty').value='';document.getElementById('psd-date').value=new Date().toISOString().slice(0,10);document.getElementById('psd-note').value='';openModal('modalProjectSewingCompletion');
         }
         async function handleSaveProjectSewingCompletion(ev){
