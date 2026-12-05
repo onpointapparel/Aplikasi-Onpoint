@@ -1,14 +1,12 @@
 name: Project Order CI
 on:
   push:
-    branches: [feature/project-order]
+    branches: [integration/project-order-clean]
   pull_request:
-    branches: [feature/project-order]
+    branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   project-order-checks:
     runs-on: ubuntu-latest
