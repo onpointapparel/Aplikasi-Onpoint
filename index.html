@@ -143,7 +143,39 @@
         @media (max-width: 520px) {
             .app-sidebar { flex-basis:64px; width:64px; padding-left:6px; padding-right:6px; }
         }
-    </style>
+    
+        /* ONPOINT global theme switch */
+        body.dark-mode { background:#0b1220 !important; color:#e2e8f0 !important; color-scheme:dark; }
+        body.dark-mode .app-main-shell, body.dark-mode .app-content { background:#0b1220 !important; color:#e2e8f0 !important; }
+        body.dark-mode .bg-white { background-color:#172235 !important; }
+        body.dark-mode .bg-slate-50, body.dark-mode .bg-slate-100 { background-color:#111c2e !important; }
+        body.dark-mode .bg-slate-200 { background-color:#263449 !important; }
+        body.dark-mode .text-slate-900, body.dark-mode .text-slate-800, body.dark-mode .text-slate-700 { color:#e5edf8 !important; }
+        body.dark-mode .text-slate-600, body.dark-mode .text-slate-500, body.dark-mode .text-slate-400 { color:#a9b8cc !important; }
+        body.dark-mode .border-slate-100, body.dark-mode .border-slate-200, body.dark-mode .border-slate-300 { border-color:#33445c !important; }
+        body.dark-mode input:not([type="checkbox"]):not([type="radio"]), body.dark-mode select, body.dark-mode textarea { background-color:#101b2d !important; color:#e5edf8 !important; border-color:#40516a !important; }
+        body.dark-mode table thead, body.dark-mode .bg-slate-50 { background-color:#1c2b40 !important; }
+        body.dark-mode table tbody tr { border-color:#33445c !important; }
+        body.dark-mode .shadow-sm, body.dark-mode .shadow, body.dark-mode .shadow-lg { box-shadow:0 5px 18px rgba(0,0,0,.22) !important; }
+        body.dark-mode #cs-notification-panel, body.dark-mode .modal-content { background:#172235 !important; color:#e5edf8 !important; border-color:#33445c !important; }
+        body.dark-mode .community-workspace { color:#e5edf8; }
+        body.dark-mode .community-workspace .community-panel, body.dark-mode .community-workspace .community-kpi-card { background:#172235 !important; border-color:#33445c !important; }
+        body.dark-mode .community-workspace .community-table-wrap { background:#172235 !important; border-color:#33445c !important; }
+        #theme-toggle-btn { cursor:pointer; }
+        #theme-toggle-btn .fa-sun { color:#fbbf24; }
+
+</style>
+<style id="community-workspace-theme">
+.community-workspace{color:#12213b}.community-workspace .community-eyebrow{display:inline-flex;gap:7px;padding:6px 10px;border-radius:999px;background:#e4f7ef;color:#078653;font-size:10px;font-weight:900;letter-spacing:.08em}
+.community-workspace h2{letter-spacing:-.035em;color:#101d3b}.community-workspace #community-project-list-panel,.community-workspace #community-overview-panel,.community-workspace #community-deposits-panel,.community-workspace #community-billing-panel,.community-workspace #community-size-panel,.community-workspace #community-batch-panel,.community-workspace #community-history-panel{border:1px solid #dce5f0!important;border-radius:15px!important;box-shadow:0 4px 14px #1d35500b!important;background:#fff}
+.community-kpi-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.community-kpi-grid>div,.community-kpi-card{min-height:104px;background:linear-gradient(145deg,#fff,#f7faff);border:1px solid #e2e9f3;border-radius:15px;padding:13px;box-shadow:0 3px 10px #1b31500b}
+.community-kpi-grid>div>div:first-child,.community-kpi-icon{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;margin-bottom:8px;font-size:16px}.community-kpi-grid>div:nth-child(1)>div:first-child{background:#e5f4ff;color:#1683cb}.community-kpi-grid>div:nth-child(2)>div:first-child{background:#f0eaff;color:#7045d5}.community-kpi-grid>div:nth-child(3)>div:first-child{background:#e3f8ed;color:#07965e}.community-kpi-grid>div:nth-child(4)>div:first-child{background:#fff2d9;color:#d78a0b}
+.community-kpi-grid>div p,.community-kpi-card p{font-size:10px;font-weight:800;color:#718096;text-transform:uppercase;letter-spacing:.04em}.community-kpi-grid>div h3,.community-kpi-card h3{font-size:clamp(15px,1.4vw,22px);font-weight:900;color:#14213c;margin-top:3px;white-space:nowrap}.community-kpi-icon.icon-blue{background:#e6f1ff;color:#2563eb}.community-kpi-icon.icon-sky{background:#e1f4ff;color:#0284c7}.community-kpi-icon.icon-rose{background:#ffe9ef;color:#d12b55}
+.community-workspace #community-project-list-panel>div:first-child{padding:15px 18px;border-color:#e8edf4}.community-workspace #community-project-list-panel table thead,.community-workspace #community-size-summary table thead{background:#315675;color:#fff}.community-workspace #community-project-list-panel table thead th{font-size:10px;letter-spacing:.035em;padding:13px 12px}.community-workspace #community-project-rows td{padding:13px 12px;border-color:#edf1f6;color:#35445c}.community-workspace #community-project-rows tr:hover{background:#f5f9fd}
+.community-workspace input,.community-workspace select{border-color:#d8e1ec!important;border-radius:9px!important}.community-workspace #community-project-detail nav{background:#edf3f9;border:1px solid #dce6f0;border-radius:12px;padding:5px}.community-workspace #community-overview-panel{padding:18px}.community-workspace #community-overview-panel .grid>div{background:#f2f7fc;border:1px solid #e6edf5;border-radius:12px}.community-workspace #community-deposit-list>div{padding:15px 17px}
+.community-workspace button{transition:transform .15s ease,box-shadow .15s ease}.community-workspace button:hover{filter:brightness(.98)}
+@media(max-width:1100px){.community-kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:640px){.community-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.community-kpi-grid>div,.community-kpi-card{min-height:95px;padding:10px}}
+</style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
 
@@ -216,6 +248,7 @@
             <div id="nav-container"><!-- Dynamic sidebar navigation --></div>
         </nav>
         <div class="sidebar-toolbox" aria-label="Akses cepat">
+            <button id="theme-toggle-btn" onclick="toggleAppTheme()" class="sidebar-tool-button" title="Ganti mode tampilan" aria-label="Ganti mode tampilan"><i id="theme-toggle-icon" class="fa-solid fa-moon"></i></button>
             <div id="cloud-sync-status" class="sidebar-cloud-status" title="Mode Lokal" aria-label="Mode Lokal"><i class="fa-solid fa-cloud text-sky-400"></i><span id="cloud-sync-text" class="sr-only">Mode Lokal</span></div>
             <button onclick="openCloudSyncModal()" class="sidebar-tool-button sidebar-tool-config" title="Database Config" aria-label="Database Config"><i class="fa-solid fa-cloud-arrow-up"></i></button>
             <button id="nav-notification-btn" onclick="toggleCSNotificationPanel()" class="hidden sidebar-tool-button sidebar-tool-notification relative" title="Notifikasi" aria-label="Notifikasi"><i class="fa-regular fa-bell"></i><span id="global-notif-badge" class="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] text-white">0</span></button>
@@ -453,6 +486,51 @@
                 </div>
             </section>
 
+
+            <!-- COMMUNITY ORDER PHASE 1: UI prototype only; no Supabase writes -->
+            <section id="view-order-komunitas" class="community-workspace space-y-5 hidden">
+                <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                    <div>
+                        <div class="flex items-center gap-2 mb-2"><span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-extrabold uppercase tracking-wide">Modul Baru · Tahap 1</span><span class="text-[10px] text-slate-400">Mode pratinjau UI</span></div>
+                        <h2 class="text-2xl md:text-3xl font-extrabold text-slate-900">Order Komunitas</h2>
+                        <p class="text-sm text-slate-500 mt-1">Kelola setoran bertahap, rekap ukuran, batch produksi, invoice, dan pembayaran dalam satu workspace.</p>
+                    </div>
+                    <button type="button" onclick="communityShowCreateProject()" class="bg-brand-600 hover:bg-brand-700 text-white rounded-xl px-4 py-3 text-sm font-bold shadow-sm"><i class="fa-solid fa-plus mr-2"></i>Proyek Komunitas Baru</button>
+                </div>
+                <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 flex gap-3 items-start"><i class="fa-solid fa-flask text-amber-600 mt-0.5"></i><div><p class="text-xs font-extrabold text-amber-900">Pratinjau Tahap 1 — belum terhubung ke database</p><p class="text-[11px] text-amber-800 mt-1">Data di halaman ini adalah data contoh sementara di browser. Tambah setoran, batch, dan revisi belum menyimpan transaksi ke Supabase.</p></div></div>
+                <div class="community-kpi-grid grid grid-cols-2 xl:grid-cols-6 gap-3">
+                    <div class="bg-white rounded-2xl border p-4"><div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 grid place-items-center mb-3"><i class="fa-solid fa-folder-open"></i></div><p class="text-[10px] font-bold text-slate-500 uppercase">Proyek Aktif</p><h3 id="community-kpi-projects" class="text-2xl font-extrabold text-slate-900 mt-1">3</h3></div>
+                    <div class="bg-white rounded-2xl border p-4"><div class="w-9 h-9 rounded-xl bg-violet-100 text-violet-600 grid place-items-center mb-3"><i class="fa-solid fa-boxes-stacked"></i></div><p class="text-[10px] font-bold text-slate-500 uppercase">Total Setoran</p><h3 id="community-kpi-deposits" class="text-2xl font-extrabold text-slate-900 mt-1">12</h3></div>
+                    <div class="bg-white rounded-2xl border p-4"><div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 grid place-items-center mb-3"><i class="fa-solid fa-shirt"></i></div><p class="text-[10px] font-bold text-slate-500 uppercase">Total Item</p><h3 id="community-kpi-qty" class="text-2xl font-extrabold text-slate-900 mt-1">485 pcs</h3></div>
+                    <div class="bg-white rounded-2xl border p-4"><div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 grid place-items-center mb-3"><i class="fa-solid fa-truck-fast"></i></div><p class="text-[10px] font-bold text-slate-500 uppercase">Menunggu Batch</p><h3 id="community-kpi-pending" class="text-2xl font-extrabold text-slate-900 mt-1">5 setoran</h3></div>
+                <div class="community-kpi-card"><div class="community-kpi-icon icon-blue"><i class="fa-solid fa-money-bill-wave"></i></div><p>Nilai Proyek</p><h3 id="community-kpi-value">Rp0</h3></div>
+                    <div class="community-kpi-card"><div class="community-kpi-icon icon-sky"><i class="fa-solid fa-industry"></i></div><p>Batch Produksi</p><h3 id="community-kpi-batches">0 batch</h3></div>
+                    <div class="community-kpi-card"><div class="community-kpi-icon icon-rose"><i class="fa-solid fa-file-invoice-dollar"></i></div><p>Sisa Tagihan</p><h3 id="community-kpi-balance">Rp0</h3></div>
+                </div>
+                <div id="community-project-list-panel" class="bg-white rounded-2xl border overflow-hidden">
+                    <div class="p-5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><h3 class="font-extrabold text-slate-800">Daftar Proyek</h3><p class="text-xs text-slate-500 mt-1">Pantau nilai proyek, jumlah setoran, progres batch, dan sisa tagihan.</p></div><div class="flex gap-2"><input id="community-search" oninput="communityRenderProjects()" placeholder="Cari nama proyek..." class="border rounded-xl px-3 py-2 text-xs w-full sm:w-56"><select id="community-status-filter" onchange="communityRenderProjects()" class="border rounded-xl px-3 py-2 text-xs"><option value="all">Semua status</option><option value="Aktif">Aktif</option><option value="Menunggu batch">Menunggu batch</option><option value="Selesai">Selesai</option></select></div></div>
+                    <div class="overflow-x-auto"><table class="w-full min-w-[760px] text-left text-xs"><thead class="bg-slate-50 text-slate-500 uppercase"><tr><th class="p-4">Proyek / Customer</th><th class="p-4">Setoran</th><th class="p-4">Total Item</th><th class="p-4">Nilai Proyek</th><th class="p-4">Status</th><th class="p-4">Deadline</th><th class="p-4">Aksi</th></tr></thead><tbody id="community-project-rows" class="divide-y divide-slate-100"></tbody></table></div>
+                </div>
+                <div id="community-project-detail" class="hidden space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3"><button onclick="communityBackToProjects()" class="text-xs font-bold text-brand-600"><i class="fa-solid fa-arrow-left mr-1"></i>Daftar Proyek</button><div class="flex flex-wrap gap-2"><button onclick="communityOpenDepositForm()" class="bg-brand-600 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-plus mr-1"></i>Tambah Setoran</button><button onclick="communityCreateBatch()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-layer-group mr-1"></i>Buat Batch Produksi</button></div></div>
+                    <div id="community-overview-panel" class="bg-white rounded-xl border p-4 shadow-sm">
+                        <div class="flex flex-wrap justify-between gap-3"><div><p id="community-detail-code" class="text-[10px] text-slate-400 font-bold uppercase">PROJECT-001</p><h3 id="community-detail-name" class="text-xl font-extrabold text-slate-900 mt-1">Nama Proyek</h3><p id="community-detail-customer" class="text-xs text-slate-500 mt-1">Customer</p></div><div class="text-right"><span id="community-detail-status" class="inline-flex px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">Aktif</span><p id="community-detail-deadline" class="text-xs text-slate-500 mt-2">Deadline</p></div></div>
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-4"><div class="bg-slate-50 rounded-xl p-3"><p class="text-[10px] text-slate-500 uppercase font-bold">Total item</p><b id="community-detail-qty" class="text-xl text-slate-900">0 pcs</b></div><div class="bg-slate-50 rounded-xl p-3"><p class="text-[10px] text-slate-500 uppercase font-bold">Nilai proyek</p><b id="community-detail-value" class="text-lg text-slate-900">Rp0</b></div><div class="bg-slate-50 rounded-xl p-3"><p class="text-[10px] text-slate-500 uppercase font-bold">Setoran</p><b id="community-detail-deposits" class="text-xl text-slate-900">0</b></div><div class="bg-slate-50 rounded-xl p-3"><p class="text-[10px] text-slate-500 uppercase font-bold">Belum dibatch</p><b id="community-detail-unbatched" class="text-xl text-amber-600">0 pcs</b></div></div>
+                    </div>
+                    <nav class="sticky top-0 z-10 bg-slate-100/95 backdrop-blur rounded-xl border border-slate-200 p-1 flex flex-wrap gap-1"><a href="#community-deposits-panel" class="px-3 py-2 rounded-lg bg-white text-brand-700 shadow-sm text-[11px] font-bold">Setoran Item</a><a href="#community-size-panel" class="px-3 py-2 rounded-lg hover:bg-white text-slate-600 text-[11px] font-bold">Rekap Ukuran</a><a href="#community-batch-panel" class="px-3 py-2 rounded-lg hover:bg-white text-slate-600 text-[11px] font-bold">Batch Produksi</a><a href="#community-billing-panel" class="px-3 py-2 rounded-lg hover:bg-white text-slate-600 text-[11px] font-bold">Invoice & Pembayaran</a><a href="#community-history-panel" class="px-3 py-2 rounded-lg hover:bg-white text-slate-600 text-[11px] font-bold">Riwayat</a></nav>
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-3">
+                        <div id="community-deposits-panel" class="xl:col-span-2 bg-white rounded-xl border overflow-hidden shadow-sm">
+                            <div class="p-4 border-b flex justify-between items-center"><div><h4 class="font-extrabold text-sm">Riwayat Setoran Item</h4><p class="text-[10px] text-slate-500 mt-1">Setoran baru menunggu dikumpulkan ke batch produksi.</p></div><span class="text-[10px] text-slate-400">Pilih untuk batch</span></div>
+                            <div id="community-deposit-list" class="divide-y divide-slate-100"></div>
+                        </div>
+                        <div id="community-billing-panel" class="bg-white rounded-xl border p-4 space-y-3 shadow-sm"><h4 class="font-extrabold text-sm">Invoice & Pembayaran</h4><div class="grid grid-cols-2 gap-2"><button type="button" onclick="communitySetBilling('project')" id="community-billing-project" class="border-2 border-brand-500 bg-brand-50 text-brand-700 rounded-xl p-3 text-[10px] font-bold">Invoice seluruh proyek</button><button type="button" onclick="communitySetBilling('deposit')" id="community-billing-deposit" class="border rounded-xl p-3 text-[10px] font-bold text-slate-600">Invoice per setoran</button></div><p id="community-billing-note" class="text-[11px] text-slate-500">Tagihan akumulasi seluruh setoran dalam proyek.</p><div class="border-t pt-3"><div class="flex justify-between text-xs"><span class="text-slate-500">Total nilai</span><b id="community-bill-total">Rp0</b></div><div class="flex justify-between text-xs mt-2"><span class="text-slate-500">Sudah ditagihkan</span><b id="community-bill-invoiced">Rp0</b></div><div class="flex justify-between text-xs mt-2"><span class="text-slate-500">Sisa belum ditagihkan</span><b id="community-bill-open" class="text-amber-600">Rp0</b></div></div><button type="button" onclick="communityPreviewInvoice()" class="w-full bg-slate-900 text-white rounded-xl py-3 text-xs font-bold"><i class="fa-solid fa-file-invoice mr-1"></i>Pratinjau metode invoice</button><div id="community-owner-close" class="hidden border-t pt-3"><button onclick="communityCloseProject()" class="w-full border border-rose-200 text-rose-600 rounded-xl py-2.5 text-xs font-bold">Tutup Proyek (Owner)</button></div></div>
+                    </div>
+                    <div id="community-size-panel" class="bg-white rounded-xl border overflow-hidden shadow-sm"><div class="p-3 border-b"><h4 class="font-extrabold text-sm">Rekap Ukuran & Produk</h4><p class="text-[10px] text-slate-500 mt-1">Akumulasi dari semua setoran, dipisahkan per produk dan varian.</p></div><div id="community-size-summary" class="p-4 overflow-x-auto"></div></div>
+                    <div id="community-batch-panel" class="bg-white rounded-xl border p-3 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="font-extrabold text-sm">Alokasi Batch Produksi</h4><p class="text-[10px] text-slate-500">Pilih setoran dan tentukan qty yang akan masuk ke batch berikutnya.</p></div><button onclick="communityCreateBatch()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-[11px] font-bold">Buat Batch dari Pilihan</button></div><p class="text-[10px] text-slate-500 mt-2">Kontrol alokasi qty tersedia pada setiap kartu setoran di atas. Qty yang belum dialokasikan tetap berada di antrean.</p></div><div id="community-history-panel" class="bg-white rounded-xl border p-3 shadow-sm"><h4 class="font-extrabold text-sm">Aktivitas Proyek</h4><p class="text-[10px] text-slate-500 mt-1">Riwayat setoran dan perubahan jumlah tercantum pada kartu masing-masing setoran selama tahap pratinjau.</p></div><div id="community-deposit-form" class="hidden bg-white rounded-xl border p-4 space-y-3"><div class="flex justify-between items-center"><h4 class="font-extrabold">Input Setoran Baru</h4><button onclick="communityCloseDepositForm()" class="text-slate-400"><i class="fa-solid fa-xmark"></i></button></div><div class="grid sm:grid-cols-2 gap-3"><label class="text-xs font-bold">Nama produk<input id="community-new-product" class="mt-1 w-full border rounded-lg p-2.5" placeholder="Contoh: Kaos komunitas"></label><label class="text-xs font-bold">Bahan / spesifikasi<input id="community-new-fabric" class="mt-1 w-full border rounded-lg p-2.5" placeholder="Cotton Combed 24S"></label><label class="text-xs font-bold">Ukuran<input id="community-new-size" class="mt-1 w-full border rounded-lg p-2.5" placeholder="M"></label><label class="text-xs font-bold">Jumlah (pcs)<input id="community-new-qty" type="number" min="1" class="mt-1 w-full border rounded-lg p-2.5" placeholder="25"></label><label class="text-xs font-bold">Harga per pcs (Rp)<input id="community-new-price" type="number" min="0" class="mt-1 w-full border rounded-lg p-2.5" placeholder="65000"></label><label class="text-xs font-bold">Tanggal setoran<input id="community-new-date" type="date" class="mt-1 w-full border rounded-lg p-2.5"></label></div><p class="text-[10px] text-amber-700 bg-amber-50 p-3 rounded-lg">Tahap 1 menggunakan input contoh lokal. Integrasi katalog dan harga utama dikerjakan pada tahap integrasi data.</p><div class="flex justify-end gap-2"><button onclick="communityCloseDepositForm()" class="px-4 py-2 border rounded-lg text-xs font-bold">Batal</button><button onclick="communitySaveDepositDemo()" class="px-4 py-2 bg-brand-600 text-white rounded-lg text-xs font-bold">Tambahkan ke pratinjau</button></div></div>
+                </div>
+                <div id="community-create-project-panel" class="hidden bg-white rounded-2xl border p-5"><div class="flex justify-between items-center mb-4"><h3 class="font-extrabold">Buat Proyek Komunitas</h3><button onclick="communityHideCreateProject()" class="text-slate-400"><i class="fa-solid fa-xmark"></i></button></div><div class="grid sm:grid-cols-2 gap-3"><label class="text-xs font-bold">Nama proyek<input id="community-project-name" class="mt-1 w-full border rounded-lg p-2.5" placeholder="Komunitas Motor X"></label><label class="text-xs font-bold">Nama customer<input id="community-project-customer" class="mt-1 w-full border rounded-lg p-2.5" placeholder="Nama ketua komunitas"></label><label class="text-xs font-bold">Deadline<input id="community-project-deadline" type="date" class="mt-1 w-full border rounded-lg p-2.5"></label><label class="text-xs font-bold">WhatsApp<input id="community-project-phone" class="mt-1 w-full border rounded-lg p-2.5" placeholder="08..."></label></div><p class="text-[10px] text-amber-700 bg-amber-50 p-3 rounded-lg mt-3">Proyek yang dibuat di tahap pratinjau hanya tersimpan sementara di browser.</p><div class="flex justify-end mt-4"><button onclick="communityCreateProjectDemo()" class="bg-brand-600 text-white px-4 py-2.5 rounded-lg text-xs font-bold">Buat proyek contoh</button></div></div>
+            </section>
+
             <!-- 2. VIEW ORDER BARU & PRE-COSTING CALCULATOR -->
             <section id="view-order-baru" class="space-y-6 hidden">
                 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -468,6 +546,20 @@
                         </span>
                     </div>
 
+                    <div class="px-6 pt-5 flex gap-3 border-b">
+<button type="button" onclick="setOrderEntryMode('regular')" class="px-4 py-2 rounded-lg text-xs font-bold bg-slate-900 text-white">Order Reguler</button>
+<button type="button" onclick="setOrderEntryMode('project')" class="px-4 py-2 rounded-lg text-xs font-bold bg-violet-100 text-violet-700">Project Order · Min. 100 Pcs</button></div>
+<form id="form-project-order" onsubmit="handleSaveProjectOrder(event)" class="hidden p-6 space-y-5">
+<div class="rounded-xl bg-violet-50 border border-violet-200 p-4 text-sm text-violet-900"><b>Project Order</b> — satu nomor order untuk beberapa jenis produk. Minimum total 100 pcs.</div>
+<div class="grid md:grid-cols-3 gap-3">
+<label class="text-xs font-bold">CUSTOMER *<input id="proj-customer" required list="customer-list" class="mt-1 w-full border rounded-lg p-3"></label>
+<label class="text-xs font-bold">WHATSAPP *<input id="proj-phone" required class="mt-1 w-full border rounded-lg p-3"></label>
+<label class="text-xs font-bold">DEADLINE *<input id="proj-deadline" type="date" required class="mt-1 w-full border rounded-lg p-3"></label>
+<label class="text-xs font-bold">DP (RP)<input id="proj-dp" type="number" min="0" value="0" class="mt-1 w-full border rounded-lg p-3"></label>
+<label class="text-xs font-bold md:col-span-2">CATATAN<input id="proj-notes" class="mt-1 w-full border rounded-lg p-3"></label></div>
+<div class="flex justify-between items-center"><b>DAFTAR PRODUK</b><button type="button" onclick="addProjectProduct()" class="bg-violet-600 text-white rounded-lg px-4 py-2 text-xs font-bold">+ Tambah Produk</button></div>
+<div id="project-products-list" class="space-y-4"></div>
+<div class="bg-slate-900 text-white rounded-xl p-5 flex flex-wrap justify-between gap-4"><div><small>TOTAL QTY</small><div id="project-total-qty" class="text-2xl font-extrabold">0 Pcs</div></div><div><small>TOTAL HARGA</small><div id="project-total-price" class="text-2xl font-extrabold text-sky-300">Rp 0</div></div><button type="submit" class="bg-emerald-500 rounded-lg px-6 py-3 font-bold">Simpan Project Order</button></div></form>
                     <form id="form-new-order" onsubmit="handleSaveOrder(event)" class="p-6 space-y-6">
                         <input type="hidden" id="ord-id">
                         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -666,6 +758,22 @@
                 </div>
             </section>
             
+            <section id="view-project-sewing" class="space-y-6 hidden">
+              <div><h2 class="text-2xl font-bold text-slate-800">Project Order · Manajemen Jahit</h2><p class="text-slate-500 text-sm">Kelola master tarif, komponen produk, pembagian penjahit, dan laporan selesai jahit per batch.</p></div>
+                <div class="bg-white rounded-2xl border border-violet-200 shadow-sm overflow-hidden">
+                  <div class="p-4 border-b border-violet-100 flex flex-wrap items-center justify-between gap-3">
+                    <div><h3 class="font-bold text-violet-900">Project Order · Penugasan Jahit</h3><p class="text-[10px] text-slate-500 mt-1">CS/Owner mengatur komponen dan pembagian. Produksi melaporkan hasil jahit bertahap.</p></div>
+                    <div class="flex flex-wrap gap-2" id="project-sewing-role-actions">
+                      <button onclick="openProjectSewingRateModal()" class="bg-slate-800 text-white px-3 py-2 rounded-lg text-xs font-bold">Master Tarif</button>
+                      <button onclick="openProjectSewingComponentModal()" class="bg-violet-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Atur Komponen</button>
+                      <button onclick="openProjectSewingAssignmentModal()" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Bagi Penjahit</button>
+                      <button onclick="openProjectSewingCompletionModal()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold">Catat Selesai</button>
+                    </div>
+                  </div>
+                  <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-violet-50 text-violet-900"><tr><th class="p-3">Order / Produk</th><th class="p-3">Komponen</th><th class="p-3">Target</th><th class="p-3">Dibagi</th><th class="p-3">Selesai</th><th class="p-3">Tarif</th><th class="p-3">Status</th></tr></thead><tbody id="project-sewing-worklist-body"><tr><td colspan="7" class="p-4 text-center text-slate-400">Memuat data jahit...</td></tr></tbody></table></div>
+                </div>
+            </section>
+
             <!-- 4. VIEW NEW: DAFTAR PENGERJAAN DIVISI PRODUKSI -->
             <section id="view-daftar-pengerjaan" class="space-y-6 hidden">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -686,6 +794,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="worklist-container">
                     <!-- Dynamic Work Cards Injected JS -->
                 </div>
+
             </section>
 
             <!-- 5. VIEW WORKFLOW PRODUKSI & QC DEFECTS -->
@@ -927,6 +1036,23 @@
                 </div>
 
                 <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+<div class="p-4 flex items-center justify-between gap-3"><div><h3 class="font-bold text-slate-800 text-sm">Borongan Produksi per Karyawan</h3><p class="text-[10px] text-slate-400">Pencatatan hasil kerja individual, termasuk pcs bonus.</p></div><div class="flex gap-2"><button onclick="openPieceworkRateModal()" class="bg-slate-800 text-white px-3 py-2 rounded-lg text-xs font-bold">Atur Tarif</button><button onclick="openPieceworkCompletionModal()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold">+ Catat Hasil</button></div></div>
+<div class="overflow-x-auto"><table class="w-full text-xs"><thead class="bg-slate-50"><tr><th class="p-3 text-left">Tanggal</th><th class="p-3 text-left">Order</th><th class="p-3 text-left">Aplikasi</th><th class="p-3 text-left">Karyawan</th><th class="p-3">Divisi</th><th class="p-3">Qty</th><th class="p-3">Tarif</th><th class="p-3">Total</th></tr></thead><tbody id="piecework-completion-body"><tr><td colspan="8" class="p-4 text-center text-slate-400">Belum ada catatan.</td></tr></tbody></table></div></div>
+<div class="bg-white rounded-2xl border border-violet-200 overflow-hidden shadow-sm">
+  <div class="p-4 border-b border-violet-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+    <div><h3 class="font-bold text-violet-900 text-sm">Project Order · Manajemen Jahit</h3><p class="text-[10px] text-slate-500 mt-1">Tarif komponen, pembagian penjahit, hasil jahit bertahap, dan sumber payroll otomatis.</p></div>
+    <div class="flex flex-wrap gap-2">
+      <button onclick="openProjectSewingRateModal()" class="bg-slate-800 text-white px-3 py-2 rounded-lg text-xs font-bold">1. Master Tarif</button>
+      <button onclick="openProjectSewingComponentModal()" class="bg-violet-600 text-white px-3 py-2 rounded-lg text-xs font-bold">2. Atur Komponen</button>
+      <button onclick="openProjectSewingAssignmentModal()" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-bold">3. Bagi Penjahit</button>
+      <button onclick="openProjectSewingCompletionModal()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold">4. Catat Selesai</button>
+      <button onclick="syncJahitPayroll()" class="bg-amber-500 text-white px-3 py-2 rounded-lg text-xs font-bold">5. Sync Payroll</button>
+    </div>
+  </div>
+  <div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-violet-50 text-violet-900"><tr><th class="p-3">Order / Produk</th><th class="p-3">Komponen</th><th class="p-3">Target</th><th class="p-3">Dibagi</th><th class="p-3">Selesai</th><th class="p-3">Tarif / Pcs</th><th class="p-3">Status</th></tr></thead><tbody id="project-sewing-component-body"><tr><td colspan="7" class="p-4 text-center text-slate-400">Memuat data komponen jahit...</td></tr></tbody></table></div>
+  <div class="p-3 border-t bg-slate-50 text-[10px] text-slate-500">Setiap laporan selesai jahit otomatis membuat satu sumber payroll berdasarkan tarif snapshot dan periode terbuka. Pcs bonus tetap dihitung sebagai hasil jahit.</div>
+</div>
+<div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
                     <div class="p-4 border-b border-slate-100 flex items-center justify-between">
                         <div><h3 class="font-bold text-slate-800 text-sm">Daftar Karyawan</h3><p class="text-[10px] text-slate-400 mt-1">Tarif Jahit default Rp4.000/pcs dan dapat diubah Owner.</p></div>
                     </div>
@@ -1450,6 +1576,17 @@
         </div>
     </div>
 
+    
+<div id="modalProjectSewingRate" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-xl rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Master Tarif Jahit per Komponen</b><button type="button" onclick="closeModal('modalProjectSewingRate')">✕</button></div><form onsubmit="handleSaveProjectSewingRate(event)" class="space-y-3 text-xs"><div class="grid grid-cols-2 gap-3"><label>Kategori Produk<input id="psr-category" required placeholder="Jersey / Kaos / Kemeja" class="w-full border rounded-lg p-2 mt-1"></label><label>Tipe Komponen<input id="psr-type" required placeholder="Atasan / Celana / Utuh" class="w-full border rounded-lg p-2 mt-1"></label><label class="col-span-2">Nama Komponen<input id="psr-name" required placeholder="Atasan Jersey" class="w-full border rounded-lg p-2 mt-1"></label><label class="col-span-2">Tarif Jahit / Pcs<input id="psr-rate" type="number" min="0" step="100" required class="w-full border rounded-lg p-2 mt-1"></label></div><p class="text-[10px] text-slate-500">Tarif baru tidak mengubah tarif snapshot komponen yang sudah dibuat.</p><div class="flex justify-end"><button class="bg-violet-600 text-white rounded-lg px-4 py-2 font-bold">Simpan Tarif</button></div></form><div id="project-sewing-rates-list" class="mt-4 border-t pt-3 space-y-2 text-xs"></div></div></div>
+<div id="modalProjectSewingComponent" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-xl rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Atur Komponen Jahit Project Order</b><button type="button" onclick="closeModal('modalProjectSewingComponent')">✕</button></div><form onsubmit="handleSaveProjectSewingComponent(event)" class="space-y-3 text-xs"><label class="block">Project Order / Produk<select id="psc-product" required class="w-full border rounded-lg p-2 mt-1"></select></label><label class="block">Tarif Komponen<select id="psc-rate" required onchange="previewProjectSewingRate()" class="w-full border rounded-lg p-2 mt-1"></select></label><div class="grid grid-cols-2 gap-3"><label>Qty Berbayar<input id="psc-paid" type="number" min="0" value="0" required class="w-full border rounded-lg p-2 mt-1"></label><label>Qty Bonus<input id="psc-bonus" type="number" min="0" value="0" required class="w-full border rounded-lg p-2 mt-1"></label></div><div class="rounded-lg bg-violet-50 p-3 flex justify-between"><span>Tarif snapshot / pcs</span><b id="psc-rate-preview">Rp0</b></div><div class="flex justify-end"><button class="bg-violet-600 text-white rounded-lg px-4 py-2 font-bold">Simpan Komponen</button></div></form></div></div>
+<div id="modalProjectSewingAssignment" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-lg rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Pembagian Komponen ke Penjahit</b><button type="button" onclick="closeModal('modalProjectSewingAssignment')">✕</button></div><form onsubmit="handleSaveProjectSewingAssignment(event)" class="space-y-3 text-xs"><label class="block">Komponen<select id="psa-component" required class="w-full border rounded-lg p-2 mt-1"></select></label><label class="block">Penjahit<select id="psa-employee" required class="w-full border rounded-lg p-2 mt-1"></select></label><label class="block">Jumlah Dibagikan (pcs)<input id="psa-qty" type="number" min="1" required class="w-full border rounded-lg p-2 mt-1"></label><label class="block">Catatan<input id="psa-note" class="w-full border rounded-lg p-2 mt-1"></label><div class="flex justify-end"><button class="bg-blue-600 text-white rounded-lg px-4 py-2 font-bold">Simpan Pembagian</button></div></form></div></div>
+<div id="modalProjectSewingCompletion" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-lg rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Laporan Selesai Jahit Bertahap</b><button type="button" onclick="closeModal('modalProjectSewingCompletion')">✕</button></div><form onsubmit="handleSaveProjectSewingCompletion(event)" class="space-y-3 text-xs"><label class="block">Penugasan<select id="psd-assignment" required class="w-full border rounded-lg p-2 mt-1"></select></label><div class="grid grid-cols-2 gap-3"><label>Qty Selesai<input id="psd-qty" type="number" min="1" required class="w-full border rounded-lg p-2 mt-1"></label><label>Tanggal<input id="psd-date" type="date" required class="w-full border rounded-lg p-2 mt-1"></label></div><label class="block">Catatan<input id="psd-note" class="w-full border rounded-lg p-2 mt-1"></label><div class="flex justify-end"><button class="bg-emerald-600 text-white rounded-lg px-4 py-2 font-bold">Simpan Hasil Jahit</button></div></form></div></div>
+<div id="modalPieceworkRates" class="fixed inset-0 bg-slate-900/60 z-[60] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl p-5"><div class="flex justify-between mb-4"><b>Pengaturan Tarif Produksi</b><button type="button" onclick="closeModal('modalPieceworkRates')">✕</button></div><form onsubmit="handleSavePieceworkRates(event)"><table class="w-full text-xs"><thead><tr><th class="p-2 text-left">Jenis</th><th class="p-2 text-left">Divisi</th><th class="p-2">Tarif/Pcs</th><th>Aktif</th></tr></thead><tbody id="piecework-rates-body"></tbody></table><div class="text-right mt-4"><button class="bg-brand-600 text-white rounded-lg px-4 py-2">Simpan Tarif</button></div></form></div></div>
+    <div id="modalPieceworkCompletion" class="fixed inset-0 bg-slate-900/60 z-[60] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-xl rounded-2xl p-5"><div class="flex justify-between mb-4"><b>Catat Hasil Kerja</b><button type="button" onclick="closeModal('modalPieceworkCompletion')">✕</button></div><form onsubmit="handleSavePieceworkCompletion(event)" class="space-y-3 text-xs">
+    <label class="block">Order<select id="pw-order" required class="w-full border p-2 rounded-lg mt-1"></select></label><label class="block">Produk / Referensi<input id="pw-product" class="w-full border p-2 rounded-lg mt-1"></label>
+    <div class="grid grid-cols-2 gap-3"><label>Jenis Aplikasi<select id="pw-app" onchange="refreshPieceworkForm()" class="w-full border p-2 rounded-lg mt-1"><option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option></select></label><label>Divisi<select id="pw-division" onchange="refreshPieceworkForm()" class="w-full border p-2 rounded-lg mt-1"><option>Jahit</option><option>Sablon</option></select></label></div>
+    <label class="block">Karyawan<select id="pw-employee" required class="w-full border p-2 rounded-lg mt-1"></select></label><div class="grid grid-cols-3 gap-2"><label>Qty selesai<input id="pw-qty" type="number" min="1" step="1" required class="w-full border p-2 rounded-lg mt-1"></label><label>Tanggal<input id="pw-date" type="date" required class="w-full border p-2 rounded-lg mt-1"></label><label>Periode<input id="pw-period" readonly class="w-full border p-2 rounded-lg mt-1"></label></div>
+    <div class="bg-slate-50 p-3 rounded-lg flex justify-between"><span>Tarif snapshot/pcs</span><b id="pw-preview">Belum diatur</b></div><label class="block">Catatan<input id="pw-note" class="w-full border p-2 rounded-lg mt-1"></label><div class="text-right"><button class="bg-emerald-600 text-white rounded-lg px-4 py-2">Simpan Hasil</button></div></form></div></div>
     <!-- MODAL BAYAR GAJI -->
     <div id="modalPayrollPayment" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center hidden p-4">
         <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
@@ -1462,6 +1599,20 @@
                 <div><label class="font-bold text-slate-700">Catatan</label><input id="payroll-pay-note" class="w-full border p-2.5 rounded-lg mt-1"></div>
                 <div class="flex justify-end gap-2 border-t pt-3"><button type="button" onclick="closeModal('modalPayrollPayment')" class="px-3 py-2 bg-slate-100 rounded-lg font-bold">Batal</button><button class="px-4 py-2 bg-emerald-600 text-white rounded-lg font-bold">Simpan Pembayaran</button></div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL RINCIAN BORONGAN PAYROLL -->
+    <div id="modalPayrollBreakdown" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
+                <div><h3 class="font-bold text-sm">Rincian Borongan Jahit</h3><p id="payroll-breakdown-subtitle" class="text-[10px] text-slate-300 mt-1"></p></div>
+                <button onclick="closePayrollBreakdown()" class="text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="payroll-breakdown-content" class="p-5 overflow-y-auto text-xs space-y-4">
+                <div class="text-center text-slate-400 py-8">Memuat rincian...</div>
+            </div>
+            <div class="p-4 border-t flex justify-end"><button onclick="closePayrollBreakdown()" class="px-4 py-2 bg-slate-100 rounded-lg font-bold text-xs">Tutup</button></div>
         </div>
     </div>
 
@@ -1614,8 +1765,29 @@
             return data;
         }
 
-        function normalizeOrderFromSupabase(o, items, payments) {
-            const sizes = (items || []).filter(x => String(x.order_id) === String(o.order_id)).map(x => ({
+        function normalizeOrderFromSupabase(o, items, payments, projectProducts = [], projectSizes = []) {
+            const orderProducts = (projectProducts || []).filter(p => String(p.order_id) === String(o.order_id)).sort((a,b) => Number(a.sort_order || 0) - Number(b.sort_order || 0)).map(p => ({
+                id: p.product_id,
+                name: p.product_name || '',
+                fabric: p.fabric || '',
+                printMethod: p.print_method || '',
+                color: p.color || '',
+                specifications: p.specifications || '',
+                designFileUrl: p.design_file_url || '',
+                qtyTotal: Number(p.qty_total || 0),
+                unitPrice: Number(p.unit_price || 0),
+                subtotal: Number(p.subtotal || 0),
+                productionStatus: p.production_status || 'Menunggu Desain',
+                sortOrder: Number(p.sort_order || 0),
+                sizes: (projectSizes || []).filter(z => String(z.product_id) === String(p.product_id)).map(z => ({
+                    id: z.product_size_id, productName: p.product_name || '', productFabric: p.fabric || '',
+                    productPrintMethod: p.print_method || '', productColor: p.color || '', productSpecifications: p.specifications || '',
+                    category: z.category || 'Dewasa', size: z.size || '',
+                    sleeve: normalizeSleeveValue(z.sleeve), qty: Number(z.qty || 0),
+                    price: Number(z.unit_price || 0), subtotal: Number(z.subtotal || 0), bonus: z.bonus === true || z.bonus === 'true'
+                }))
+            }));
+            const sizes = orderProducts.length ? orderProducts.flatMap(p => p.sizes) : (items || []).filter(x => String(x.order_id) === String(o.order_id)).map(x => ({
                 category: x.category || 'Dewasa',
                 sleeve: normalizeSleeveValue(x.sleeve),
                 size: x.size || '',
@@ -1628,6 +1800,7 @@
             return {
                 ...o,
                 id: o.order_id,
+                orderType: String(o.order_type || 'REGULAR').toUpperCase(),
                 createdAt: o.created_at,
                 updatedAt: o.updated_at,
                 designStatus: o.design_status || '',
@@ -1653,6 +1826,7 @@
                 dp: Number(o.dp || 0),
                 deadline: o.deadline || '',
                 sizes,
+                projectProducts: orderProducts,
                 payments: (payments || []).filter(x => String(x.order_id) === String(o.order_id)).map(x => ({
                     id: x.payment_id,
                     date: x.date,
@@ -1688,7 +1862,7 @@
         function formatPaymentDate(value) {
             if (!value) return '-';
             const raw = String(value).trim();
-            const match = raw.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+            const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
             const date = match
                 ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
                 : new Date(raw);
@@ -1792,6 +1966,7 @@
                 created_at: o.created_at || o.createdAt || new Date().toISOString(),
                 updated_at: new Date().toISOString(),
                 customer: o.customer || '', phone: o.phone || '', sablon: o.sablon || '', kain: o.kain || '',
+                order_type: String(o.orderType || o.order_type || 'REGULAR').toUpperCase(),
                 deadline: o.deadline || '', dp: Number(o.dp || 0), status: o.status || '',
                 design_status: o.design_status || o.designStatus || '', design_version: o.design_version || o.designVersion || 'V1',
                 design_mockup_local: o.design_mockup_local || o.designMockupLocal || '',
@@ -1839,11 +2014,18 @@
                     supabaseClient.from('customers').select('*').order('created_at', { ascending: false }),
                     supabaseClient.from('expenses').select('*').order('date', { ascending: false }),
                     supabaseClient.from('stock').select('*'),
-                    supabaseClient.from('defects').select('*').order('created_at', { ascending: false })
+                    supabaseClient.from('defects').select('*').order('created_at', { ascending: false }),
+                    supabaseClient.from('project_order_products').select('*').order('sort_order', { ascending: true }),
+                    supabaseClient.from('project_order_product_sizes').select('*')
                 ]);
-                const labels = ['orders','order_items','payments','customers','expenses','stock','defects'];
-                results.forEach((r,i) => { if (r.error) throw sbError(r.error, `Gagal memuat ${labels[i]}.`); });
-                const [orders, items, payments, customers, expenses, stock, defects] = results.map(r => r.data || []);
+                const labels = ['orders','order_items','payments','customers','expenses','stock','defects','project_order_products','project_order_product_sizes'];
+                results.forEach((r,i) => {
+                    if (!r.error) return;
+                    const optionalProjectTable = i >= 7 && ['42P01','PGRST205'].includes(String(r.error.code || ''));
+                    if (!optionalProjectTable) throw sbError(r.error, `Gagal memuat ${labels[i]}.`);
+                    console.warn(`Tabel ${labels[i]} belum tersedia; data Project Order detail dilewati sampai migrasi disetujui.`, r.error.message);
+                });
+                const [orders, items, payments, customers, expenses, stock, defects, projectProducts, projectSizes] = results.map(r => r.error ? [] : (r.data || []));
 
                 // Periode keuangan harus disimpan bersama di Supabase, bukan hanya LocalStorage.
                 const { data: financeSetting, error: financeSettingError } = await supabaseClient
@@ -1860,7 +2042,7 @@
                 }
                 return { ok: true, data: {
                     financePeriods,
-                    orders: orders.map(o => normalizeOrderFromSupabase(o, items, payments)),
+                    orders: orders.map(o => normalizeOrderFromSupabase(o, items, payments, projectProducts, projectSizes)),
                     payments,
                     customers,
                     expenses: expenses.map(x => ({ id:x.expense_id, date:x.date, category:x.category, desc:x.description, amount:Number(x.amount||0), createdBy:x.created_by||'', status:x.status||'Approved' })),
@@ -1900,6 +2082,19 @@
                     throw new Error(`Verifikasi status order gagal: database mengembalikan \"${data.status || ''}\".`);
                 }
                 return { ok:true, data };
+            }
+
+            if (action === 'saveProjectOrder') {
+                const order=payload.order||{}, products=payload.products||[], row=orderToRow({...order,orderType:'PROJECT'});
+                if(!row.order_id||!products.length) throw new Error('Data Project Order tidak lengkap.');
+                const {error:oe}=await supabaseClient.from('orders').upsert(row,{onConflict:'order_id'});
+                if(oe) throw sbError(oe,'Gagal menyimpan order induk.');
+                const productRows=products.map((p,i)=>({product_id:p.id,order_id:row.order_id,product_name:p.name,fabric:p.fabric,print_method:p.printMethod,color:p.color,specifications:p.specifications,qty_total:p.qtyTotal,unit_price:p.unitPrice,subtotal:p.subtotal,production_status:'Menunggu Desain',sort_order:i}));
+                const {error:pe}=await supabaseClient.from('project_order_products').upsert(productRows,{onConflict:'product_id'});
+                if(pe) throw sbError(pe,'Order induk tersimpan, rincian produk gagal disimpan.');
+                const sizeRows=products.flatMap(p=>p.sizes.map(z=>({product_size_id:z.id,product_id:p.id,category:z.category,size:z.size,sleeve:z.sleeve,qty:z.qty,unit_price:z.bonus?0:z.price,subtotal:z.bonus?0:z.qty*z.price,bonus:!!z.bonus})));
+                if(sizeRows.length){const {error:se}=await supabaseClient.from('project_order_product_sizes').upsert(sizeRows,{onConflict:'product_size_id'});if(se) throw sbError(se,'Produk tersimpan, rincian ukuran gagal disimpan.');}
+                return {ok:true};
             }
 
             if (action === 'saveOrder') {
@@ -2159,6 +2354,7 @@
                 appData.orders = Array.isArray(d.orders) ? d.orders.map(o => ({
                     ...o,
                     sizes: Array.isArray(o.sizes) ? o.sizes.map(s => ({
+                        ...s,
                         category: s.category || 'Dewasa',
                         sleeve: normalizeSleeveValue(s.sleeve),
                         size: s.size || '',
@@ -2564,8 +2760,10 @@
                 tabs = [
                     { id: 'dashboard', label: 'Dashboard', icon: 'fa-chart-pie' },
                     { id: 'daftar-pesanan', label: 'Pesanan', icon: 'fa-list-check' },
+                    { id: 'order-komunitas', label: 'Order Komunitas', icon: 'fa-people-group' },
                     { id: 'design-center', label: 'Design Center', icon: 'fa-palette' },
                     { id: 'produksi-kanban', label: 'Produksi & QC', icon: 'fa-diagram-project' },
+                    { id: 'project-sewing', label: 'Project Order Jahit', icon: 'fa-scissors' },
                     { id: 'crm', label: 'Pelanggan', icon: 'fa-users' },
                     { id: 'pengeluaran', label: 'Keuangan', icon: 'fa-wallet' },
                     { id: 'gaji-karyawan', label: 'Gaji Karyawan', icon: 'fa-users-gear' },
@@ -2580,8 +2778,10 @@
                 document.getElementById('sidebar-owner-profile')?.classList.add('hidden');
                 tabs = [
                     { id: 'cs-workspace', label: 'CS Workspace', icon: 'fa-house' },
+                    { id: 'order-komunitas', label: 'Order Komunitas', icon: 'fa-people-group' },
                     { id: 'design-center', label: 'Design Center', icon: 'fa-palette' },
                     { id: 'daftar-pesanan', label: 'Status Order', icon: 'fa-list-check' },
+                    { id: 'project-sewing', label: 'Project Order Jahit', icon: 'fa-scissors' },
                     { id: 'crm', label: 'Data Customer', icon: 'fa-address-book' }
                 ];
                 document.querySelectorAll('.owner-only').forEach(el => el.classList.add('hidden'));
@@ -2590,6 +2790,7 @@
                 document.getElementById('sidebar-owner-profile')?.classList.add('hidden');
                 tabs = [
                     { id: 'daftar-pengerjaan', label: 'Task Divisi Produksi', icon: 'fa-list-ol' },
+                    { id: 'project-sewing', label: 'Project Order Jahit', icon: 'fa-scissors' },
                     { id: 'produksi-kanban', label: 'Board Workflow & QC', icon: 'fa-diagram-project' },
                     { id: 'total-produksi', label: 'Total Produksi Kaos', icon: 'fa-chart-column' },
                     { id: 'daftar-pesanan', label: 'Lihat SPK Order', icon: 'fa-list-check' },
@@ -2631,6 +2832,8 @@
                 activeBtn.classList.add('is-active');
             }
 
+            if (tabId === 'order-komunitas') communityRender();
+            if (tabId === 'project-sewing') loadProjectSewingData().catch(err => showToast('Gagal memuat Project Order Jahit: '+err.message,'error'));
             if (tabId === 'dashboard') renderCharts();
             if (tabId === 'order-baru' && document.getElementById('sizes-container').children.length === 0) {
                 resetOrderForm();
@@ -2649,7 +2852,7 @@
             if (!deadlineStr) return '<span class="bg-slate-100 text-slate-600 text-[10px] px-2 py-0.5 rounded font-bold">-</span>';
 
             // Parse YYYY-MM-DD sebagai tanggal kalender lokal tanpa pergeseran UTC.
-            const match = String(deadlineStr).match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+            const match = String(deadlineStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
             const target = match
                 ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
                 : new Date(deadlineStr);
@@ -3411,6 +3614,66 @@
             }
         });
 
+        let projectProductCounter=0;
+        function setOrderEntryMode(mode){
+            const p=mode==='project';
+            document.getElementById('form-new-order').classList.toggle('hidden',p);
+            document.getElementById('form-project-order').classList.toggle('hidden',!p);
+            if(p&&!document.getElementById('project-products-list').children.length)addProjectProduct();
+            if(p&&!document.getElementById('proj-deadline').value)document.getElementById('proj-deadline').valueAsDate=new Date();
+        }
+        function addProjectProduct(){
+            const id='PRD-'+Date.now()+'-'+(++projectProductCounter),card=document.createElement('div');
+            card.className='project-product-card border rounded-xl p-4 space-y-3';card.dataset.id=id;
+            card.innerHTML=`<div class="flex justify-between"><b class="text-violet-700">Produk #${projectProductCounter}</b><button type="button" onclick="this.closest('.project-product-card').remove();calculateProjectOrder()" class="text-rose-600 text-xs">Hapus</button></div>
+<div class="grid md:grid-cols-3 gap-2"><input data-f="name" required placeholder="Jenis produk *" class="border rounded-lg p-2 text-sm"><input data-f="fabric" placeholder="Bahan" class="border rounded-lg p-2 text-sm"><input data-f="printMethod" placeholder="Metode aplikasi" class="border rounded-lg p-2 text-sm"><input data-f="color" placeholder="Warna" class="border rounded-lg p-2 text-sm"><input data-f="specifications" placeholder="Spesifikasi tambahan" class="border rounded-lg p-2 text-sm md:col-span-2"></div>
+<div class="flex justify-between"><b class="text-xs">UKURAN & QTY</b><button type="button" onclick="addProjectSize(this)" class="text-blue-600 text-xs">+ Ukuran</button></div><div class="project-sizes space-y-2"></div><div class="text-right text-xs">Qty: <b data-qty>0</b> · Subtotal: <b data-sum>Rp 0</b></div>`;
+            document.getElementById('project-products-list').appendChild(card);addProjectSize(card.querySelector('.project-sizes'));card.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculateProjectOrder));calculateProjectOrder();
+        }
+        function projectSizeOptions(category){
+            return category==='Anak-anak'?['XS','S','M','L','XL']:['S','M','L','XL','XXL','3XL','4XL'];
+        }
+        function updateProjectSizeOptions(select){
+            const row=select.closest('.project-size-row');if(!row)return;
+            const size=row.querySelector('[data-k="size"]'),allowed=projectSizeOptions(select.value),current=size.value;
+            size.innerHTML=allowed.map(v=>'<option value="'+v+'">'+v+'</option>').join('');
+            size.value=allowed.includes(current)?current:(select.value==='Anak-anak'?'M':'L');
+            calculateProjectOrder();
+        }
+        function addProjectSize(target){
+            const list=target.classList?.contains('project-sizes')?target:target.closest('.project-product-card').querySelector('.project-sizes'),row=document.createElement('div');
+            row.className='project-size-row grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 items-end bg-slate-50 border border-slate-200 rounded-xl p-3';
+            row.innerHTML=`<div><label class="block text-[10px] font-bold text-slate-500 mb-1">KATEGORI</label><select data-k="category" class="w-full border rounded-lg p-2 text-xs font-bold" onchange="updateProjectSizeOptions(this)"><option value="Dewasa">Dewasa</option><option value="Anak-anak">Anak-anak</option></select></div>
+<div><label class="block text-[10px] font-bold text-slate-500 mb-1">UKURAN</label><select data-k="size" class="w-full border rounded-lg p-2 text-xs font-bold"><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>3XL</option><option>4XL</option></select></div>
+<div><label class="block text-[10px] font-bold text-slate-500 mb-1">LENGAN</label><select data-k="sleeve" class="w-full border rounded-lg p-2 text-xs font-bold"><option value="Pendek">Lengan Pendek</option><option value="3/4">Lengan 3/4</option><option value="Panjang">Lengan Panjang</option></select></div>
+<div><label class="block text-[10px] font-bold text-slate-500 mb-1">QTY (PCS)</label><input data-k="qty" type="number" min="0" value="0" class="w-full border rounded-lg p-2 text-xs font-bold" placeholder="Qty"></div>
+<div><label class="block text-[10px] font-bold text-slate-500 mb-1">HARGA / PCS</label><input data-k="price" type="number" min="0" value="0" class="w-full border rounded-lg p-2 text-xs font-bold" placeholder="Harga/pcs"></div>
+<div class="flex items-center justify-between gap-2"><label class="text-[10px] font-bold flex items-center gap-1"><input data-k="bonus" type="checkbox" class="accent-amber-500"> FREE BONUS</label><button type="button" onclick="this.closest('.project-size-row').remove();calculateProjectOrder()" class="text-rose-600 hover:bg-rose-50 rounded-lg px-2 py-2 text-xs font-bold" title="Hapus ukuran"><i class="fa-solid fa-trash"></i></button></div>`;
+            list.appendChild(row);row.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',calculateProjectOrder));
+        }
+        function readProjectProducts(){
+            return [...document.querySelectorAll('.project-product-card')].map(card=>{
+                const sizes=[...card.querySelectorAll('.project-size-row')].map((r,i)=>{const g=k=>r.querySelector('[data-k="'+k+'"]');return{id:card.dataset.id+'-SZ-'+(i+1),category:g('category').value,size:g('size').value.trim(),sleeve:g('sleeve').value,qty:Number(g('qty').value||0),price:Number(g('price').value||0),bonus:g('bonus').checked};});
+                const qtyTotal=sizes.reduce((a,z)=>a+z.qty,0),subtotal=sizes.reduce((a,z)=>a+(z.bonus?0:z.qty*z.price),0),field=k=>card.querySelector('[data-f="'+k+'"]').value.trim();
+                return{id:card.dataset.id,name:field('name'),fabric:field('fabric'),printMethod:field('printMethod'),color:field('color'),specifications:field('specifications'),sizes,qtyTotal,subtotal,unitPrice:qtyTotal?subtotal/qtyTotal:0};
+            });
+        }
+        function calculateProjectOrder(){
+            const products=readProjectProducts();let qty=0,sum=0;
+            products.forEach((p,i)=>{qty+=p.qtyTotal;sum+=p.subtotal;const c=document.querySelectorAll('.project-product-card')[i];c.querySelector('[data-qty]').textContent=p.qtyTotal;c.querySelector('[data-sum]').textContent=formatRp(p.subtotal);});
+            document.getElementById('project-total-qty').textContent=qty+' Pcs';document.getElementById('project-total-price').textContent=formatRp(sum);return{products,qty,sum};
+        }
+        function handleSaveProjectOrder(e){
+            e.preventDefault();if(!isCloudConfigured()||!cloudSessionToken){showToast('Project Order memerlukan koneksi Supabase dan sesi login aktif. Data belum disimpan.','error');return;}const {products,qty,sum}=calculateProjectOrder();
+            if(qty<100){showToast('Project Order minimal 100 pcs. Total saat ini '+qty+' pcs.','error');return;}
+            if(!products.length||products.some(p=>!p.name||!p.sizes.length||p.sizes.some(z=>!z.size||z.qty<=0))){showToast('Lengkapi produk, ukuran, dan qty.','error');return;}
+            const customer=document.getElementById('proj-customer').value.trim().toUpperCase(),phone=document.getElementById('proj-phone').value.trim(),id='PRJ-'+Date.now();
+            const sizes=products.flatMap(p=>p.sizes.map(z=>({...z,productName:p.name}))),paidQty=sizes.filter(z=>!z.bonus).reduce((a,z)=>a+z.qty,0),bonusQty=sizes.filter(z=>z.bonus).reduce((a,z)=>a+z.qty,0);
+            const order={id,orderType:'PROJECT',customer,phone,sablon:'Project Multi Produk',kain:'Multi Bahan',deadline:document.getElementById('proj-deadline').value,dp:Number(document.getElementById('proj-dp').value||0),notes:document.getElementById('proj-notes').value,status:'Desain Pending',designStatus:'Belum desain',sizes,projectProducts:products,totalQty:qty,paidQty,bonusQty,totalPrice:sum,totalHpp:0,createdAt:new Date().toISOString().slice(0,10)};
+            appData.orders.unshift(order);saveLocalState();queueCloudSync('saveProjectOrder',{order,products});saveCustomerToCloud({id:'CUS-'+String(phone||customer).replace(/\D/g,'').slice(-12),name:customer,phone,notes:''});
+            showToast('Project Order '+id+' masuk antrean sinkronisasi. Pastikan status cloud berhasil sebelum menagih customer.','success');setOrderEntryMode('regular');document.getElementById('form-project-order').reset();document.getElementById('project-products-list').innerHTML='';setTimeout(()=>switchTab('daftar-pesanan'),500);
+        }
+
         async function handleSaveOrder(e) {
             e.preventDefault();
             const sizes = [];
@@ -3465,6 +3728,7 @@
 
             const orderObj = {
                 id: newId,
+                orderType: isNew ? 'REGULAR' : (appData.orders.find(o => o.id === existingId)?.orderType || 'REGULAR'),
                 customer: document.getElementById('ord-customer').value.toUpperCase(),
                 phone: document.getElementById('ord-wa').value,
                 sablon: document.getElementById('ord-sablon').value,
@@ -4128,6 +4392,7 @@
             }
             payrollLoaded = true;
             renderPayroll();
+            try { await loadPieceworkData(); } catch (err) { console.error("Piecework load:",err); }
         }
 
         function getActivePayrollPeriod() {
@@ -4198,9 +4463,10 @@
                     const p = getPayrollPaidFor(period.period_id, e.id);
                     const r = Math.max(0, t - p);
                     const st = payrollStatus(t, p);
-                    const action = r > 0 && periodOpen
-                        ? `<button onclick="openPayrollPaymentModal('${e.id}')" class="px-2 py-1.5 bg-emerald-100 text-emerald-700 rounded-lg font-bold">Bayar</button>`
-                        : '';
+                    const action = `<div class="flex justify-center gap-1 flex-wrap">
+                        <button onclick="openPayrollBreakdown('${e.id}')" class="px-2 py-1.5 bg-blue-100 text-blue-700 rounded-lg font-bold">Rincian</button>
+                        ${r > 0 && periodOpen ? `<button onclick="openPayrollPaymentModal('${e.id}')" class="px-2 py-1.5 bg-emerald-100 text-emerald-700 rounded-lg font-bold">Bayar</button>` : ''}
+                    </div>`;
                     return `<tr>
                         <td class="p-3 font-bold">${e.name}</td>
                         <td class="p-3">${e.type}</td>
@@ -4217,6 +4483,87 @@
             empBody.innerHTML = employees.length
                 ? employees.map(e => `<tr><td class="p-3 font-bold">${e.name}</td><td class="p-3">${e.type}</td><td class="p-3 font-bold">${formatRp(e.rate)}</td><td class="p-3">${e.active !== false ? 'Aktif' : 'Nonaktif'}</td><td class="p-3 text-center"><button onclick="editEmployeeRate('${e.id}')" class="text-brand-600 font-bold">Ubah Tarif</button></td></tr>`).join('')
                 : `<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada karyawan.</td></tr>`;
+        }
+
+        function payrollSafeText(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        }
+
+        function closePayrollBreakdown() {
+            const modal = document.getElementById('modalPayrollBreakdown');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function openPayrollBreakdown(employeeId) {
+            const period = getActivePayrollPeriod();
+            const employee = appData.employees.find(e => String(e.id) === String(employeeId));
+            if (!period || !employee) return showToast('Data periode atau karyawan tidak ditemukan.', 'error');
+
+            const modal = document.getElementById('modalPayrollBreakdown');
+            const content = document.getElementById('payroll-breakdown-content');
+            document.getElementById('payroll-breakdown-subtitle').innerText = employee.name + ' • ' + period.period_name;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            content.innerHTML = '<div class="text-center text-slate-400 py-8"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Memuat rincian...</div>';
+
+            const item = getPayrollEmployeeItem(period.period_id, employee.id);
+            const paid = getPayrollPaidFor(period.period_id, employee.id);
+            const notes = String(item?.notes || '');
+            const regularNote = notes.split('|').find(x => x.trim().startsWith('Reguler:')) || '';
+            let projectRows = [];
+            let projectError = '';
+
+            if (String(employee.type || '').toLowerCase() === 'jahit') {
+                const { data, error } = await supabaseClient
+                    .from('v_project_order_payroll_detail')
+                    .select('payroll_source_id,completion_id,qty,rate_per_piece,amount,completed_at,order_id,product_name,component_name,component_type')
+                    .eq('period_id', period.period_id)
+                    .eq('employee_id', employee.id)
+                    .eq('division', 'Jahit')
+                    .order('completed_at', { ascending: true });
+                if (error) {
+                    if (error.code === '42P01' || error.code === 'PGRST205') {
+                        projectError = 'View rincian Project Order belum tersedia. SQL tambahan belum diterapkan pada database utama.';
+                    } else {
+                        projectError = 'Gagal memuat rincian Project Order: ' + error.message;
+                    }
+                } else {
+                    projectRows = data || [];
+                }
+            }
+
+            const regularGross = (() => {
+                const match = regularNote.match(/Rp[\d.,]+/);
+                if (!match) return 0;
+                return Number(match[0].replace(/[^\d]/g, '')) || 0;
+            })();
+            const projectGross = projectRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+            const projectQty = projectRows.reduce((sum, row) => sum + Number(row.qty || 0), 0);
+            const total = Number(item?.gross_amount || 0);
+            const projectHtml = projectRows.length ? `
+                <div class="border rounded-xl overflow-hidden">
+                    <div class="px-3 py-2 bg-blue-50 font-black text-blue-800">Project Order · ${projectQty} pcs · ${formatRp(projectGross)}</div>
+                    <div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-slate-50"><tr><th class="p-2">Order / Produk</th><th class="p-2">Komponen</th><th class="p-2">Selesai</th><th class="p-2">Qty</th><th class="p-2">Tarif</th><th class="p-2">Upah</th></tr></thead><tbody>
+                    ${projectRows.map(row => `<tr class="border-t"><td class="p-2"><div class="font-bold">${payrollSafeText(row.order_id)}</div><div>${payrollSafeText(row.product_name)}</div></td><td class="p-2"><div class="font-bold">${payrollSafeText(row.component_name)}</div><div class="text-slate-400">${payrollSafeText(row.component_type)}</div></td><td class="p-2 whitespace-nowrap">${row.completed_at ? new Date(row.completed_at).toLocaleDateString('id-ID') : '-'}</td><td class="p-2 whitespace-nowrap">${Number(row.qty || 0)} pcs</td><td class="p-2 whitespace-nowrap">${formatRp(row.rate_per_piece)}</td><td class="p-2 font-bold whitespace-nowrap">${formatRp(row.amount)}</td></tr>`).join('')}
+                    </tbody></table></div>
+                </div>` : (projectError ? `<div class="p-3 rounded-lg bg-amber-50 text-amber-800">${payrollSafeText(projectError)}</div>` : `<div class="p-3 rounded-lg bg-slate-50 text-slate-500">Belum ada sumber borongan Project Order pada periode ini.</div>`);
+
+            content.innerHTML = `
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
+                    <div class="bg-slate-50 rounded-lg p-3"><div class="text-slate-500">Total qty</div><b class="text-lg">${Number(item?.qty || 0)} pcs</b></div>
+                    <div class="bg-slate-50 rounded-lg p-3"><div class="text-slate-500">Total upah</div><b class="text-lg">${formatRp(total)}</b></div>
+                    <div class="bg-emerald-50 rounded-lg p-3"><div class="text-emerald-700">Sudah dibayar</div><b class="text-lg text-emerald-700">${formatRp(paid)}</b></div>
+                    <div class="bg-amber-50 rounded-lg p-3"><div class="text-amber-700">Sisa</div><b class="text-lg text-amber-700">${formatRp(Math.max(0,total-paid))}</b></div>
+                </div>
+                <div class="border rounded-xl p-3 space-y-2">
+                    <div class="font-black">Order Reguler</div>
+                    <div class="flex justify-between"><span class="text-slate-500">${payrollSafeText(regularNote || 'Tidak ada rincian reguler pada catatan payroll.')}</span><b>${formatRp(regularGross)}</b></div>
+                </div>
+                ${projectHtml}
+                <div class="text-[10px] text-slate-400">Rincian Project Order menggunakan nama produk dan komponen serta tarif snapshot dari batch penyelesaian jahit.</div>
+            `;
         }
 
         function selectPayrollPeriod(id) {
@@ -4343,44 +4690,74 @@
             let emp = jahit[0];
             if (jahit.length > 1) {
                 const list = jahit.map((e, i) => `${i + 1}. ${e.name}`).join('\n');
-                const answer = prompt('Pilih karyawan Jahit yang menerima borongan untuk periode ini:\n\n' + list, '1');
+                const answer = prompt('Pilih karyawan Jahit yang menerima borongan pada periode ini:\n\n' + list, '1');
                 if (answer === null) return;
                 const idx = Number(answer) - 1;
                 if (!jahit[idx]) return showToast('Pilihan karyawan tidak valid.', 'error');
                 emp = jahit[idx];
             }
 
-            // Pada workflow ONPOINT, selesai Jahit berarti order sudah melewati tahap "Proses Jahit".
-            // Tahap berikutnya adalah QC & Packing, dan order Selesai/Lunas juga dianggap sudah selesai Jahit.
+            // REGULER: tetap menggunakan aturan status existing ONPOINT.
             const eligibleStatuses = new Set(['QC & Packing', 'Selesai / Lunas']);
             const start = new Date(`${p.start_date}T00:00:00`);
             const end = new Date(`${p.end_date}T23:59:59`);
             const orders = appData.orders.filter(o => {
                 if (!eligibleStatuses.has(String(o.status || '').trim())) return false;
-                // Database order belum memiliki kolom khusus "tanggal selesai jahit".
-                // Untuk snapshot payroll, updatedAt dipakai sebagai tanggal perubahan status;
-                // jika tidak tersedia, gunakan createdAt sebagai fallback.
+                if (String(o.orderType || o.order_type || 'REGULAR').toUpperCase() === 'PROJECT') return false;
                 const rawDate = o.updatedAt || o.createdAt || o.created_at || '';
                 const d = new Date(rawDate);
                 return !Number.isNaN(d.getTime()) && d >= start && d <= end;
             });
-            if (!orders.length) return showToast(`Belum ada order selesai Jahit pada periode ${p.period_name}. Status yang dibaca: QC & Packing / Selesai-Lunas.`, 'info');
 
-            const qty = orders.reduce((sum, o) => {
+            // Unified source: regular orders with explicit completion records plus
+            // Project Order sewing batches. An order with any regular completion
+            // ledger row is excluded from the legacy status-based fallback entirely.
+            // This prevents the same physical pieces from being paid twice.
+            let completedRegularOrderIds = new Set();
+            let pieceworkQty = 0;
+            let pieceworkGross = 0;
+            try {
+                const [completionResult, sourceResult] = await Promise.all([
+                    supabaseClient.from('production_piecework_completions')
+                        .select('order_id')
+                        .eq('period_id', p.period_id)
+                        .eq('division', 'Jahit'),
+                    supabaseClient.from('v_onpoint_piecework_payroll_sources')
+                        .select('qty,amount')
+                        .eq('period_id', p.period_id)
+                        .eq('employee_id', emp.id)
+                        .eq('division', 'Jahit')
+                ]);
+                if (completionResult.error) throw sbError(completionResult.error, 'Gagal membaca ledger borongan reguler.');
+                if (sourceResult.error) throw sbError(sourceResult.error, 'Gagal membaca sumber payroll gabungan.');
+                completedRegularOrderIds = new Set((completionResult.data || []).map(row => String(row.order_id)));
+                pieceworkQty = (sourceResult.data || []).reduce((sum, row) => sum + Number(row.qty || 0), 0);
+                pieceworkGross = (sourceResult.data || []).reduce((sum, row) => sum + Number(row.amount || 0), 0);
+            } catch (err) {
+                console.error('syncJahitPayroll unified sources:', err);
+                return showToast('Sinkronisasi dibatalkan karena ledger borongan belum dapat dibaca. ' + err.message, 'error');
+            }
+
+            const legacyOrders = orders.filter(o => !completedRegularOrderIds.has(String(o.id || o.orderId || o.order_id)));
+            const regularQty = legacyOrders.reduce((sum, o) => {
                 const fallback = (Array.isArray(o.sizes) ? o.sizes : []).reduce((n, item) => n + Number(item.qty || 0), 0);
                 return sum + Number(o.totalQty || fallback || 0);
             }, 0);
-            const bonusQty = orders.reduce((sum, o) => {
+            const bonusQty = legacyOrders.reduce((sum, o) => {
                 const fromField = Number(o.bonusQty || 0);
                 const fallback = (Array.isArray(o.sizes) ? o.sizes : []).reduce((n, item) => n + ((item.bonus === true || item.bonus === 'true') ? Number(item.qty || 0) : 0), 0);
                 return sum + (fromField || fallback);
             }, 0);
-            if (qty <= 0) return showToast('Order yang ditemukan belum memiliki jumlah pcs.', 'error');
+            const regularRate = Number(emp.rate || 4000);
+            const regularGross = regularQty * regularRate;
 
-            const rate = Number(emp.rate || 4000);
+            const qty = regularQty + pieceworkQty;
+            const gross = regularGross + pieceworkGross;
+            if (qty <= 0 || gross < 0) return showToast(`Belum ada borongan Jahit untuk ${emp.name} pada periode ${p.period_name}.`, 'info');
+
             const existing = getPayrollEmployeeItem(p.period_id, emp.id);
             const paid = existing ? getPayrollPaidFor(p.period_id, emp.id) : 0;
-            const gross = qty * rate;
+            const weightedRate = qty > 0 ? gross / qty : 0;
             const remaining = Math.max(0, gross - paid);
             const row = {
                 payroll_item_id: existing?.payroll_item_id || ('PITEM-' + Date.now()),
@@ -4389,12 +4766,17 @@
                 employee_name: emp.name,
                 division: 'Jahit',
                 qty,
-                rate,
+                rate: Number(weightedRate.toFixed(2)),
                 gross_amount: gross,
                 paid_amount: paid,
                 remaining_amount: remaining,
                 status: payrollStatus(gross, paid),
-                notes: `Sinkron otomatis ${orders.length} order selesai Jahit: ${orders.map(o => o.id).join(', ')} • Total ${qty} pcs termasuk ${bonusQty} pcs Free Bonus Pembelian.`,
+                notes: [
+                    `Sinkron gabungan borongan Jahit periode ${p.period_name}`,
+                    `Reguler legacy: ${legacyOrders.length} order • ${regularQty} pcs • ${formatRp(regularGross)} (termasuk ${bonusQty} bonus)`,
+                    `Borongan tercatat: ${pieceworkQty} pcs • ${formatRp(pieceworkGross)} dari sumber gabungan`,
+                    `Total: ${qty} pcs • ${formatRp(gross)}`
+                ].join(' | '),
                 created_at: existing?.created_at || new Date().toISOString(),
                 updated_at: new Date().toISOString()
             };
@@ -4403,7 +4785,7 @@
                 const { error } = await supabaseClient.from('payroll_items').upsert(row, { onConflict: 'period_id,employee_id' });
                 if (error) throw sbError(error, 'Gagal menyimpan snapshot Jahit.');
                 await loadPayrollData();
-                showToast(`${orders.length} order selesai Jahit tersinkron • ${qty} pcs • ${formatRp(gross)}.`, 'success');
+                showToast(`Payroll ${emp.name}: reguler ${regularQty} pcs + borongan ${pieceworkQty} pcs = ${qty} pcs • ${formatRp(gross)}.`, 'success');
             } catch (err) {
                 console.error('syncJahitPayroll:', err);
                 showToast('Gagal sinkronisasi Jahit: ' + err.message, 'error');
@@ -4463,6 +4845,142 @@
             showToast('Borongan Sablon berhasil ditambahkan.', 'success');
         }
 
+        let projectSewingRates=[], projectSewingComponents=[], projectSewingAssignments=[], projectSewingCompletions=[];
+        const projectSewingMissing=e=>e&&(e.code==='42P01'||e.code==='PGRST205');
+        const projectSewingId=(prefix)=>prefix+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+        const projectSewingProductIndex=()=>{
+          const map=new Map();
+          (appData.orders||[]).filter(o=>String(o.orderType||o.order_type||'').toUpperCase()==='PROJECT').forEach(o=>{
+            (o.projectProducts||[]).forEach(p=>map.set(String(p.id),{...p,orderId:o.id||o.order_id,customer:o.customer||''}));
+          });
+          return map;
+        };
+        async function loadProjectSewingData(){
+          const names=['sewing_rate_catalog','project_order_sewing_components','project_order_sewing_assignments','project_order_sewing_completions'];
+          const results=await Promise.all(names.map(name=>supabaseClient.from(name).select('*')));
+          const employeeResult=await supabaseClient.from('v_project_sewing_active_employees').select('employee_id,name,division,active').order('name');
+          if(employeeResult.error&&!projectSewingMissing(employeeResult.error))throw sbError(employeeResult.error,'Gagal memuat daftar penjahit aktif.');
+          if(!employeeResult.error)appData.employees=(employeeResult.data||[]).map(x=>({id:x.employee_id,name:x.name||'',type:x.division||'Jahit',rate:0,active:x.active!==false}));
+          for(let i=0;i<results.length;i++) if(results[i].error&&!projectSewingMissing(results[i].error)) throw sbError(results[i].error,'Gagal memuat '+names[i]+'.');
+          projectSewingRates=results[0].error?[]:(results[0].data||[]);
+          projectSewingComponents=results[1].error?[]:(results[1].data||[]);
+          projectSewingAssignments=results[2].error?[]:(results[2].data||[]);
+          projectSewingCompletions=results[3].error?[]:(results[3].data||[]);
+          renderProjectSewingData();
+          const role=String(appData.role||'').toLowerCase(),actions=document.getElementById('project-sewing-role-actions');
+          if(actions){actions.querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('hidden',(i===0&&role!=='owner')||((i===1||i===2)&&!['owner','cs'].includes(role))||(i===3&&!['owner','produksi'].includes(role)));});}
+          const componentBody=document.getElementById('project-sewing-component-body');
+          const workBody=document.getElementById('project-sewing-worklist-body');
+          if(workBody)workBody.innerHTML=componentBody?.innerHTML||'<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada komponen.</td></tr>';
+        }
+        function renderProjectSewingData(){
+          const body=document.getElementById('project-sewing-component-body');if(!body)return;
+          if(!projectSewingComponents.length){const empty='<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada komponen jahit Project Order. Mulai dari Master Tarif lalu Atur Komponen.</td></tr>';body.innerHTML=empty;const work=document.getElementById('project-sewing-worklist-body');if(work)work.innerHTML=empty;return;}
+          const products=projectSewingProductIndex();
+          body.innerHTML=projectSewingComponents.map(c=>{
+            const product=products.get(String(c.product_id));
+            const assigned=projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0);
+            const completed=projectSewingCompletions.filter(x=>projectSewingAssignments.some(a=>String(a.assignment_id)===String(x.assignment_id)&&String(a.component_id)===String(c.component_id))).reduce((s,x)=>s+Number(x.completed_qty||0),0);
+            const status=completed>=Number(c.sewing_target_qty||0)?'Selesai':completed>0?'Proses':'Menunggu';
+            return '<tr class="border-t"><td class="p-3"><b>'+pwEsc(product?.orderId||'-')+'</b><div class="text-slate-500">'+pwEsc(product?.name||'Produk tidak ditemukan')+'</div></td><td class="p-3"><b>'+pwEsc(c.component_name)+'</b><div class="text-slate-400">'+pwEsc(c.component_type)+'</div></td><td class="p-3">'+Number(c.sewing_target_qty||0)+' pcs <span class="text-[10px] text-slate-400">('+Number(c.paid_qty||0)+' + '+Number(c.bonus_qty||0)+' bonus)</span></td><td class="p-3">'+assigned+' pcs</td><td class="p-3">'+completed+' pcs</td><td class="p-3">'+formatRp(c.rate_snapshot)+'</td><td class="p-3"><span class="rounded-full px-2 py-1 '+(status==='Selesai'?'bg-emerald-100 text-emerald-700':status==='Proses'?'bg-amber-100 text-amber-700':'bg-slate-100 text-slate-600')+'">'+status+'</span></td></tr>';
+          }).join('');
+        }
+        function getActiveProjectSewingRates(){
+          const today=new Date().toISOString().slice(0,10);
+          return projectSewingRates.filter(r=>r.is_active!==false&&(!r.effective_from||String(r.effective_from).slice(0,10)<=today)&&(!r.effective_until||String(r.effective_until).slice(0,10)>=today));
+        }
+        function openProjectSewingRateModal(){
+          if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat mengelola master tarif jahit.','error');
+          document.getElementById('psr-category').value='Jersey';document.getElementById('psr-type').value='Atasan';document.getElementById('psr-name').value='Atasan Jersey';document.getElementById('psr-rate').value='';
+          document.getElementById('project-sewing-rates-list').innerHTML=projectSewingRates.map(r=>'<div class="flex justify-between border-b pb-2"><span><b>'+pwEsc(r.component_name)+'</b><span class="text-slate-400"> · '+pwEsc(r.product_category)+' / '+pwEsc(r.component_type)+'</span></span><b>'+formatRp(r.rate_per_piece)+'</b></div>').join('')||'<p class="text-slate-400">Belum ada tarif komponen.</p>';
+          openModal('modalProjectSewingRate');
+        }
+        async function handleSaveProjectSewingRate(ev){
+          ev.preventDefault();if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Akses ditolak.','error');
+          const category=document.getElementById('psr-category').value.trim(),type=document.getElementById('psr-type').value.trim(),name=document.getElementById('psr-name').value.trim(),rate=Number(document.getElementById('psr-rate').value);
+          if(!category||!type||!name||!Number.isFinite(rate)||rate<0)return showToast('Lengkapi data tarif dengan benar.','error');
+          const id='SR-'+[category,type,name].join('-').toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'');
+          const {error}=await supabaseClient.from('sewing_rate_catalog').upsert({rate_id:id,product_category:category,component_type:type,component_name:name,rate_per_piece:rate,effective_from:new Date().toISOString().slice(0,10),is_active:true,updated_at:new Date().toISOString()},{onConflict:'rate_id'});
+          if(error){
+            if(projectSewingMissing(error))return showToast('Tabel Master Tarif belum tersedia di database. Skema Project Order perlu dimigrasikan terlebih dahulu. Tidak ada tarif yang tersimpan.','error');
+            return showToast('Gagal menyimpan tarif: '+error.message,'error');
+          }
+          await loadProjectSewingData();openProjectSewingRateModal();showToast('Master tarif komponen tersimpan.','success');
+        }
+        function openProjectSewingComponentModal(){
+          if(!['owner','cs'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Owner/CS yang dapat mengatur komponen.','error');
+          const products=projectSewingProductIndex(),opts=[...products.entries()];
+          if(!opts.length)return showToast('Belum ada produk Project Order. Simpan Project Order terlebih dahulu.','error');
+          if(!getActiveProjectSewingRates().length)return showToast('Buat Master Tarif Jahit terlebih dahulu.','error');
+          document.getElementById('psc-product').innerHTML=opts.map(([id,p])=>'<option value="'+pwEsc(id)+'">'+pwEsc(p.orderId)+' · '+pwEsc(p.name)+' ('+Number(p.qtyTotal||0)+' pcs)</option>').join('');
+          document.getElementById('psc-rate').innerHTML=getActiveProjectSewingRates().map(r=>'<option value="'+pwEsc(r.rate_id)+'">'+pwEsc(r.product_category)+' · '+pwEsc(r.component_name)+' — '+formatRp(r.rate_per_piece)+'/pcs</option>').join('');
+          document.getElementById('psc-paid').value='0';document.getElementById('psc-bonus').value='0';previewProjectSewingRate();openModal('modalProjectSewingComponent');
+        }
+        function previewProjectSewingRate(){const r=projectSewingRates.find(x=>String(x.rate_id)===String(document.getElementById('psc-rate')?.value));const el=document.getElementById('psc-rate-preview');if(el)el.textContent=r?formatRp(r.rate_per_piece):'Rp0';}
+        async function handleSaveProjectSewingComponent(ev){
+          ev.preventDefault();const productId=document.getElementById('psc-product').value,rate=projectSewingRates.find(x=>String(x.rate_id)===String(document.getElementById('psc-rate').value)),paid=Number(document.getElementById('psc-paid').value),bonus=Number(document.getElementById('psc-bonus').value),product=projectSewingProductIndex().get(String(productId));
+          if(!product||!rate||!Number.isInteger(paid)||!Number.isInteger(bonus)||paid<0||bonus<0||paid+bonus<1)return showToast('Periksa produk dan jumlah komponen.','error');
+          if(projectSewingComponents.some(x=>String(x.product_id)===String(productId)&&String(x.rate_id)===String(rate.rate_id)))return showToast('Komponen dengan tarif ini sudah dibuat untuk produk tersebut.','error');
+          if(paid+bonus>Number(product.qtyTotal||0))return showToast('Qty komponen tidak boleh melebihi qty produk.','error');
+          const row={component_id:projectSewingId('PSC'),product_id:productId,component_name:rate.component_name,component_type:rate.component_type,paid_qty:paid,bonus_qty:bonus,rate_id:rate.rate_id,rate_snapshot:Number(rate.rate_per_piece),rate_snapshot_at:new Date().toISOString(),rate_source:'DEFAULT'};
+          const {error}=await supabaseClient.from('project_order_sewing_components').insert(row);
+          if(error)return showToast('Gagal menyimpan komponen: '+error.message,'error');
+          closeModal('modalProjectSewingComponent');await loadProjectSewingData();showToast('Komponen jahit tersimpan dengan tarif snapshot.','success');
+        }
+        function openProjectSewingAssignmentModal(){
+          if(!['owner','cs'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Owner/CS yang dapat membagi pekerjaan.','error');
+          const available=projectSewingComponents.filter(c=>{const used=projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0);return used<Number(c.sewing_target_qty||0);});
+          const workers=appData.employees.filter(e=>e.active!==false&&String(e.type).toLowerCase()==='jahit');
+          if(!available.length)return showToast('Belum ada komponen dengan qty yang dapat dibagikan.','error');
+          if(!workers.length)return showToast('Belum ada karyawan divisi Jahit.','error');
+          document.getElementById('psa-component').innerHTML=available.map(c=>'<option value="'+pwEsc(c.component_id)+'">'+pwEsc(c.component_name)+' · sisa '+(Number(c.sewing_target_qty)-projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0))+' pcs</option>').join('');
+          document.getElementById('psa-employee').innerHTML=workers.map(e=>'<option value="'+pwEsc(e.id)+'">'+pwEsc(e.name)+'</option>').join('');
+          document.getElementById('psa-qty').value='';document.getElementById('psa-note').value='';openModal('modalProjectSewingAssignment');
+        }
+        async function handleSaveProjectSewingAssignment(ev){
+          ev.preventDefault();const componentId=document.getElementById('psa-component').value,employeeId=document.getElementById('psa-employee').value,qty=Number(document.getElementById('psa-qty').value);
+          if(!componentId||!employeeId||!Number.isInteger(qty)||qty<1)return showToast('Isi penjahit dan qty pembagian dengan benar.','error');
+          const {error}=await supabaseClient.from('project_order_sewing_assignments').insert({assignment_id:projectSewingId('PSA'),component_id:componentId,employee_id:employeeId,assigned_qty:qty,note:document.getElementById('psa-note').value.trim()||null,is_active:true});
+          if(error)return showToast('Gagal membagi pekerjaan: '+error.message,'error');
+          closeModal('modalProjectSewingAssignment');await loadProjectSewingData();showToast('Pembagian penjahit berhasil disimpan.','success');
+        }
+        function openProjectSewingCompletionModal(){
+          if(!['owner','produksi'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Produksi/Owner yang dapat mencatat hasil jahit.','error');
+          const p=getActivePayrollPeriod();if(!p||String(p.status).toUpperCase()!=='OPEN')return showToast('Pilih periode payroll yang masih terbuka.','error');
+          const rows=projectSewingAssignments.filter(a=>a.is_active!==false).map(a=>{const done=projectSewingCompletions.filter(x=>String(x.assignment_id)===String(a.assignment_id)).reduce((s,x)=>s+Number(x.completed_qty||0),0);return{...a,remaining:Number(a.assigned_qty)-done};}).filter(a=>a.remaining>0);
+          if(!rows.length)return showToast('Belum ada penugasan dengan sisa pekerjaan.','error');
+          document.getElementById('psd-assignment').innerHTML=rows.map(a=>{const c=projectSewingComponents.find(x=>String(x.component_id)===String(a.component_id));const e=appData.employees.find(x=>String(x.id)===String(a.employee_id));return '<option value="'+pwEsc(a.assignment_id)+'">'+pwEsc(c?.component_name||'Komponen')+' · '+pwEsc(e?.name||a.employee_id)+' · sisa '+a.remaining+' pcs</option>';}).join('');
+          document.getElementById('psd-qty').value='';document.getElementById('psd-date').value=new Date().toISOString().slice(0,10);document.getElementById('psd-note').value='';openModal('modalProjectSewingCompletion');
+        }
+        async function handleSaveProjectSewingCompletion(ev){
+          ev.preventDefault();const period=getActivePayrollPeriod(),assignmentId=document.getElementById('psd-assignment').value,qty=Number(document.getElementById('psd-qty').value),date=document.getElementById('psd-date').value,a=projectSewingAssignments.find(x=>String(x.assignment_id)===String(assignmentId));
+          if(!period||String(period.status).toUpperCase()!=='OPEN'||date<String(period.start_date).slice(0,10)||date>String(period.end_date).slice(0,10))return showToast('Tanggal penyelesaian harus berada dalam periode payroll yang terbuka.','error');
+          if(!a||!Number.isInteger(qty)||qty<1||!date)return showToast('Periksa penugasan, qty, dan tanggal.','error');
+          const done=projectSewingCompletions.filter(x=>String(x.assignment_id)===String(assignmentId)).reduce((s,x)=>s+Number(x.completed_qty||0),0);
+          if(done+qty>Number(a.assigned_qty))return showToast('Qty selesai melebihi sisa penugasan.','error');
+          const {error}=await supabaseClient.from('project_order_sewing_completions').insert({completion_id:projectSewingId('PSD'),assignment_id:assignmentId,completed_qty:qty,completed_at:new Date(date+'T12:00:00').toISOString(),note:document.getElementById('psd-note').value.trim()||null});
+          if(error)return showToast('Gagal menyimpan hasil jahit: '+error.message,'error');
+          closeModal('modalProjectSewingCompletion');await loadProjectSewingData();await loadPayrollData();showToast('Hasil jahit tersimpan dan sumber payroll dibuat otomatis sesuai tarif snapshot.','success');
+        }
+        const PIECEWORK_MAP=[['Sablon DTF','Jahit'],['Jersey','Jahit'],['Sablon Plastisol','Jahit'],['Sablon Plastisol','Sablon'],['Bordir','Jahit']];
+        let pieceworkRates=[],pieceworkCompletions=[];
+        const pwMissing=e=>e&&(e.code==='42P01'||e.code==='PGRST205');
+        const pwEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        async function loadPieceworkData(){
+          const a=await supabaseClient.from('production_piecework_rates').select('*');
+          if(a.error&&!pwMissing(a.error))throw sbError(a.error,'Gagal membaca tarif.');
+          pieceworkRates=a.error?[]:(a.data||[]);
+          const p=getActivePayrollPeriod();
+          if(p){const b=await supabaseClient.from('production_piecework_completions').select('*').eq('period_id',p.period_id).order('completed_at',{ascending:false});if(b.error&&!pwMissing(b.error))throw sbError(b.error,'Gagal membaca hasil kerja.');pieceworkCompletions=b.error?[]:(b.data||[]);}else pieceworkCompletions=[];
+          renderPieceworkCompletions();
+          await loadProjectSewingData();
+        }
+        function renderPieceworkCompletions(){const el=document.getElementById('piecework-completion-body');if(!el)return;if(!pieceworkCompletions.length){el.innerHTML='<tr><td colspan="8" class="p-4 text-center text-slate-400">Belum ada catatan atau tabel belum diaktifkan.</td></tr>';return;}el.innerHTML=pieceworkCompletions.map(r=>{const e=appData.employees.find(x=>String(x.id)===String(r.employee_id));return '<tr><td class="p-3">'+new Date(r.completed_at).toLocaleDateString('id-ID')+'</td><td class="p-3">'+pwEsc(r.order_id)+'</td><td class="p-3">'+pwEsc(r.application_type)+'</td><td class="p-3">'+pwEsc(e?.name||r.employee_id)+'</td><td class="p-3">'+pwEsc(r.division)+'</td><td class="p-3">'+r.qty_completed+'</td><td class="p-3">'+formatRp(r.rate_per_piece)+'</td><td class="p-3">'+formatRp(r.amount)+'</td></tr>';}).join('');}
+        function openPieceworkRateModal(){if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat mengubah tarif.','error');document.getElementById('piecework-rates-body').innerHTML=PIECEWORK_MAP.map((v,i)=>{const r=pieceworkRates.find(x=>x.application_type===v[0]&&x.division===v[1]);return '<tr><td class="p-2">'+v[0]+'</td><td class="p-2">'+v[1]+'</td><td class="p-2"><input id="pw-rate-'+i+'" type="number" min="0" required value="'+(r?.rate_per_piece??'')+'" class="border rounded p-2 w-full"></td><td><input id="pw-active-'+i+'" type="checkbox" '+(!r||r.active!==false?'checked':'')+'></td></tr>';}).join('');openModal('modalPieceworkRates');}
+        async function handleSavePieceworkRates(ev){ev.preventDefault();if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Akses ditolak.','error');const rows=PIECEWORK_MAP.map((v,i)=>({rate_id:'RATE-'+v[0].replace(/[^A-Za-z0-9]/g,'').toUpperCase()+'-'+v[1].toUpperCase(),application_type:v[0],division:v[1],rate_per_piece:Number(document.getElementById('pw-rate-'+i).value),active:document.getElementById('pw-active-'+i).checked,updated_at:new Date().toISOString()}));const {error}=await supabaseClient.from('production_piecework_rates').upsert(rows,{onConflict:'application_type,division'});if(error)return showToast(pwMissing(error)?'Tabel tarif belum diaktifkan.':'Gagal menyimpan tarif: '+error.message,'error');await loadPieceworkData();closeModal('modalPieceworkRates');showToast('Tarif baru tersimpan.','success');}
+        function refreshPieceworkForm(){const app=document.getElementById('pw-app').value,ds=document.getElementById('pw-division');if(app!=='Sablon Plastisol')ds.value='Jahit';const d=ds.value;const es=appData.employees.filter(e=>e.active!==false&&String(e.type).toLowerCase()===d.toLowerCase());document.getElementById('pw-employee').innerHTML=es.map(e=>'<option value="'+pwEsc(e.id)+'">'+pwEsc(e.name)+'</option>').join('')||'<option value="">Tidak ada karyawan '+d+'</option>';const r=pieceworkRates.find(x=>x.application_type===app&&x.division===d&&x.active!==false);document.getElementById('pw-preview').innerText=r?formatRp(r.rate_per_piece):'Tarif belum diatur';}
+        function openPieceworkCompletionModal(){const p=getActivePayrollPeriod();if(!p||String(p.status).toUpperCase()!=='OPEN')return showToast('Pilih periode gaji terbuka.','error');document.getElementById('pw-order').innerHTML=(appData.orders||[]).filter(o=>String(o.orderType||o.order_type||'REGULAR').toUpperCase()!=='PROJECT').map(o=>{const id=o.id||o.orderId||o.order_id;return '<option value="'+pwEsc(id)+'">'+pwEsc(id)+'</option>';}).join('');document.getElementById('pw-app').value='Sablon DTF';document.getElementById('pw-division').value='Jahit';document.getElementById('pw-product').value='';document.getElementById('pw-qty').value='';document.getElementById('pw-date').value=new Date().toISOString().slice(0,10);document.getElementById('pw-period').value=p.period_name;document.getElementById('pw-note').value='';refreshPieceworkForm();openModal('modalPieceworkCompletion');}
+        async function handleSavePieceworkCompletion(ev){ev.preventDefault();const p=getActivePayrollPeriod();if(!p||String(p.status).toUpperCase()!=='OPEN')return showToast('Periode sudah ditutup.','error');const app=document.getElementById('pw-app').value,d=document.getElementById('pw-division').value,eid=document.getElementById('pw-employee').value,qty=Number(document.getElementById('pw-qty').value),date=document.getElementById('pw-date').value,rate=pieceworkRates.find(x=>x.application_type===app&&x.division===d&&x.active!==false),emp=appData.employees.find(x=>String(x.id)===String(eid));if(!rate)return showToast('Tarif aktif belum diatur.','error');if(!emp||String(emp.type).toLowerCase()!==d.toLowerCase()||!Number.isInteger(qty)||qty<1||!date)return showToast('Periksa kembali data hasil kerja.','error');const row={completion_id:'PC-'+Date.now(),order_id:document.getElementById('pw-order').value,product_ref:document.getElementById('pw-product').value.trim()||null,application_type:app,division:d,employee_id:eid,period_id:p.period_id,qty_completed:qty,rate_per_piece:Number(rate.rate_per_piece),completed_at:new Date(date+'T12:00:00').toISOString(),note:document.getElementById('pw-note').value.trim()||null};const {error}=await supabaseClient.from('production_piecework_completions').insert(row);if(error)return showToast(pwMissing(error)?'Tabel ledger belum diaktifkan.':'Gagal menyimpan: '+error.message,'error');await loadPieceworkData();closeModal('modalPieceworkCompletion');showToast('Hasil kerja tersimpan dengan tarif snapshot.','success');}
         function openPayrollPaymentModal(employeeId) {
             const p = getActivePayrollPeriod();
             const e = appData.employees.find(x => String(x.id) === String(employeeId));
@@ -5581,6 +6099,9 @@
 @media (max-width:520px) { #view-dashboard .dashboard-profit-loss-card > div:first-child { align-items:flex-start; flex-direction:column; } #view-dashboard .dashboard-profit-loss-card > div:first-child > span { align-self:flex-start; } #view-dashboard .dashboard-profit-loss-grid { padding:14px; gap:12px; } #view-dashboard .dashboard-profit-loss-column { padding:15px; } #view-dashboard .dashboard-profit-loss-column > div { gap:10px; } }
 </style>
 
+
+
+
 </body>
 </html>`);
             printWindow.document.close();
@@ -5770,7 +6291,7 @@
                 paidSizes.forEach(s => {
                     sizeRows += `
                         <tr class="border-b border-slate-200 text-sm">
-                            <td class="py-2 px-2">Kaos Sablon Custom (${s.category || "Dewasa"} - ${s.sleeve || "Pendek"} - ${s.size})</td>
+                            <td class="py-2 px-2">${o.orderType === "PROJECT" ? (s.productName || "Produk Project") : "Kaos Sablon Custom"} (${s.category || "Dewasa"} - ${s.sleeve || "Pendek"} - ${s.size})</td>
                             <td class="py-2 px-2 text-center">${s.qty}</td>
                             <td class="py-2 px-2 text-right">${formatRp(s.price)}</td>
                             <td class="py-2 px-2 text-right font-bold">${formatRp(s.qty * s.price)}</td>
@@ -5778,11 +6299,27 @@
                 });
                 let bonusRows = '';
                 bonusSizes.forEach(s => {
-                    bonusRows += `<tr class="border-b border-amber-200 bg-amber-50 text-sm"><td class="py-3 px-2 font-bold text-amber-900"><span class="inline-flex items-center gap-1 bg-amber-200 text-amber-900 px-2 py-1 rounded-full text-[10px] uppercase mr-2"><i class="fa-solid fa-gift"></i> Free Bonus Pembelian</span>${s.category || 'Dewasa'} - ${s.sleeve || 'Pendek'} - ${s.size}</td><td class="py-3 px-2 text-center font-black text-amber-900">${s.qty}</td><td class="py-3 px-2 text-right font-bold text-amber-700">Rp 0</td><td class="py-3 px-2 text-right font-black text-amber-900">GRATIS</td></tr>`;
+                    bonusRows += `<tr class="border-b border-amber-200 bg-amber-50 text-sm"><td class="py-3 px-2 font-bold text-amber-900"><span class="inline-flex items-center gap-1 bg-amber-200 text-amber-900 px-2 py-1 rounded-full text-[10px] uppercase mr-2"><i class="fa-solid fa-gift"></i> Free Bonus Pembelian</span>${o.orderType === "PROJECT" ? (s.productName || "Produk Project") + " • " : ""}${s.category || 'Dewasa'} - ${s.sleeve || 'Pendek'} - ${s.size}</td><td class="py-3 px-2 text-center font-black text-amber-900">${s.qty}</td><td class="py-3 px-2 text-right font-bold text-amber-700">Rp 0</td><td class="py-3 px-2 text-right font-black text-amber-900">GRATIS</td></tr>`;
                 });
                 const bonusQty = Number(o.bonusQty ?? bonusSizes.reduce((sum, s) => sum + Number(s.qty || 0), 0));
                 const productionQty = Number(o.totalQty || 0);
                 const paidQty = Number(o.paidQty ?? Math.max(0, productionQty - bonusQty));
+                const projectProducts = Array.isArray(o.projectProducts) ? o.projectProducts : [];
+                const projectEscape = value => String(value ?? '-').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+                const projectSpecRows = projectProducts.map((p, i) => {
+                    const productSizes = Array.isArray(p.sizes) ? p.sizes : [];
+                    const productQty = productSizes.reduce((n, z) => n + Number(z.qty || 0), 0);
+                    const paid = productSizes.filter(z => !isBonusItem(z));
+                    const free = productSizes.filter(z => isBonusItem(z));
+                    const spec = [
+                        ['Bahan', p.fabric], ['Metode aplikasi', p.printMethod], ['Warna', p.color],
+                        ['Spesifikasi', p.specifications], ['Status produksi', p.productionStatus]
+                    ].filter(x => String(x[1] || '').trim()).map(x => '<div class="flex gap-2 text-xs"><span class="text-slate-500 min-w-28">'+projectEscape(x[0])+'</span><b class="text-slate-800">'+projectEscape(x[1])+'</b></div>').join('');
+                    const sizeSummary = arr => arr.map(z => projectEscape(z.category || 'Dewasa')+' / '+projectEscape(z.sleeve || 'Pendek')+' / '+projectEscape(z.size)+': '+Number(z.qty || 0)+' pcs').join(' · ') || '-';
+                    return '<section class="mb-3 rounded-xl border border-violet-200 overflow-hidden"><div class="bg-violet-50 px-3 py-2 flex justify-between gap-3"><b class="text-sm text-violet-900">'+(i+1)+'. '+projectEscape(p.name)+'</b><b class="text-xs text-violet-800">'+productQty+' pcs</b></div><div class="p-3 space-y-1">'+spec+'<div class="text-xs mt-2"><span class="font-bold text-emerald-700">Berbayar:</span> '+sizeSummary(paid)+'</div><div class="text-xs"><span class="font-bold text-amber-700">Bonus:</span> '+sizeSummary(free)+'</div></div></section>';
+                }).join('');
+                const projectInvoiceDetails = o.orderType === 'PROJECT' && projectProducts.length ? '<div class="mb-4"><h3 class="font-black text-slate-800 uppercase text-xs tracking-wider mb-2">Spesifikasi per Produk</h3>'+projectSpecRows+'</div>' : '';
+
 
                 area.innerHTML = `
                     <div data-invoice-id="${o.id}" class="relative bg-white font-sans max-w-4xl mx-auto border border-slate-100 shadow-sm p-6 rounded-xl print:shadow-none print:border-none print:p-0">
@@ -5823,6 +6360,7 @@
                             </div>
                         </div>
 
+                        ${projectInvoiceDetails}
                         <!-- Tabel Item -->
                         <table class="w-full text-left mb-4 border-collapse">
                             <thead>
@@ -5903,7 +6441,7 @@
                     return `
                         <div class="rounded-xl p-3 text-center ${isBonus ? 'border-2 border-amber-400 bg-amber-50' : 'border border-slate-200 bg-white shadow-sm'}">
                             <div class="text-[9px] font-black tracking-widest uppercase ${isBonus ? 'text-amber-800' : 'text-slate-400'} mb-1">${isBonus ? 'FREE BONUS' : 'BERBAYAR'}</div>
-                            <div class="font-black text-sm text-slate-800">${category}</div>
+                            ${s.productName ? `<div class="font-black text-sm text-brand-700 mb-1">${s.productName}</div>` : ""}<div class="font-black text-sm text-slate-800">${category}</div>
                             <div class="text-[10px] font-bold ${isBonus ? 'text-amber-700' : 'text-brand-700'}">${sleeveLabel}</div>
                             <div class="font-black text-2xl text-slate-900 leading-tight">${s.size}</div>
                             <div class="text-sm font-black ${isBonus ? 'text-amber-900' : 'text-slate-600'}">${Number(s.qty || 0)} PCS</div>
@@ -5913,6 +6451,15 @@
 
                 const paidBoxes = paidSizes.map(s => makeSizeBox(s, false)).join('') || '<div class="text-sm text-slate-400 italic">Tidak ada item berbayar.</div>';
                 const bonusBoxes = bonusSizes.map(s => makeSizeBox(s, true)).join('') || '<div class="text-sm text-slate-400 italic">Tidak ada Free Bonus Pembelian.</div>';
+                const spkEscape = value => String(value ?? '-').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+                const projectSpkDetails = o.orderType === 'PROJECT' && Array.isArray(o.projectProducts) && o.projectProducts.length
+                    ? '<div class="mb-6"><h3 class="font-black text-slate-900 uppercase tracking-wide mb-3">Spesifikasi Setiap Produk</h3>'+o.projectProducts.map((p,i) => {
+                        const detail = [['Bahan',p.fabric],['Metode aplikasi',p.printMethod],['Warna',p.color],['Spesifikasi',p.specifications],['Status',p.productionStatus]].filter(x => String(x[1] || '').trim());
+                        const rows = detail.map(x => '<div class="text-xs"><span class="text-slate-400">'+spkEscape(x[0])+':</span> <b>'+spkEscape(x[1])+'</b></div>').join('');
+                        const qty = (p.sizes || []).reduce((n,z) => n + Number(z.qty || 0),0);
+                        return '<section class="rounded-xl border border-violet-200 overflow-hidden mb-3"><div class="bg-violet-50 px-4 py-2 flex justify-between"><b class="text-sm text-violet-900">'+(i+1)+'. '+spkEscape(p.name)+'</b><b class="text-xs text-violet-800">'+qty+' PCS</b></div><div class="p-3 grid grid-cols-2 gap-2">'+(rows || '<span class="text-xs text-slate-400">Belum ada spesifikasi tambahan.</span>')+'</div></section>';
+                    }).join('')+'</div>' : '';
+
 
                 area.innerHTML = `
                     <div class="bg-white font-sans max-w-4xl mx-auto p-8 print:p-0 text-slate-800">
@@ -5949,6 +6496,7 @@
                             </div>
                         </div>
 
+                        ${projectSpkDetails}
                         <div class="mb-6">
                             <div class="flex items-center justify-between mb-3">
                                 <h3 class="font-black text-slate-900 uppercase tracking-wide">Rincian Ukuran — Berbayar</h3>
@@ -6231,6 +6779,43 @@
         if (form) form.addEventListener('reset', function() { pendingMockupFile = null; });
     });
 })();
+
+        // Community Order Phase 1: browser-only UI prototype. No Supabase calls.
+        let communityProjects = [
+            {id:'COM-2026-001',name:'Komunitas Motor X',customer:'Budi Santoso',phone:'081234567890',deadline:'2026-12-20',status:'Aktif',billing:'project',deposits:[
+                {id:'SET-001',date:'2026-11-27',product:'Kaos Cotton Combed 24S',fabric:'Cotton Combed 24S',size:'M',qty:40,price:65000,batch:false},
+                {id:'SET-002',date:'2026-11-28',product:'Jersey Komunitas',fabric:'Dry Fit',size:'L',qty:35,price:85000,batch:true},
+                {id:'SET-003',date:'2026-11-30',product:'Kaos Cotton Combed 24S',fabric:'Cotton Combed 24S',size:'L',qty:60,price:65000,batch:false},
+                {id:'SET-004',date:'2026-12-01',product:'Hoodie Fleece',fabric:'Fleece',size:'XL',qty:25,price:120000,batch:false}
+            ]},
+            {id:'COM-2026-002',name:'Komunitas Sepeda A',customer:'Andi Pratama',phone:'081298765432',deadline:'2026-12-25',status:'Menunggu batch',billing:'deposit',deposits:[
+                {id:'SET-001',date:'2026-11-29',product:'Kaos Komunitas',fabric:'Cotton Combed 30S',size:'M',qty:50,price:60000,batch:false},
+                {id:'SET-002',date:'2026-12-01',product:'Kaos Komunitas',fabric:'Cotton Combed 30S',size:'L',qty:45,price:60000,batch:false}
+            ]},
+            {id:'COM-2026-003',name:'Paguyuban Warga Blok B',customer:'Rudi Haryanto',phone:'081377700111',deadline:'2026-12-28',status:'Aktif',billing:'project',deposits:[
+                {id:'SET-001',date:'2026-11-30',product:'Polo Pique',fabric:'Pique Cotton',size:'XL',qty:30,price:90000,batch:false}
+            ]}
+        ];
+        let communitySelectedId = null;
+        function communityMoney(n){return 'Rp'+Number(n||0).toLocaleString('id-ID');}
+        function communityEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+        function communityAllocated(d){return Math.min(Number(d.qty||0),Number(d.batchedQty??(d.batch?d.qty:0))||0);}function communityTotals(p){const d=p.deposits||[];return {qty:d.reduce((a,x)=>a+Number(x.qty||0),0),value:d.reduce((a,x)=>a+Number(x.qty||0)*Number(x.price||0),0),pending:d.reduce((a,x)=>a+Math.max(0,Number(x.qty||0)-communityAllocated(x)),0)};}
+        function communityRender(){communityRenderProjects();communityUpdateKpis();if(communitySelectedId)communityOpenProject(communitySelectedId);}
+        function communityUpdateKpis(){const active=communityProjects.filter(p=>p.status!=='Selesai');const deposits=communityProjects.flatMap(p=>p.deposits||[]);const qty=deposits.reduce((a,d)=>a+Number(d.qty||0),0);const pending=deposits.filter(d=>!d.batch).length;const value=communityProjects.reduce((a,p)=>a+communityTotals(p).value,0);const batches=communityProjects.reduce((a,p)=>a+(p.batches||[]).length,0);const balance=communityProjects.reduce((a,p)=>{const t=communityTotals(p);const billed=p.billing==='project'?t.value:p.deposits.filter(d=>d.invoiced).reduce((x,d)=>x+d.qty*d.price,0);return a+Math.max(0,t.value-billed);},0);document.getElementById('community-kpi-projects').textContent=active.length;document.getElementById('community-kpi-deposits').textContent=deposits.length;document.getElementById('community-kpi-qty').textContent=qty.toLocaleString('id-ID')+' pcs';document.getElementById('community-kpi-pending').textContent=pending+' setoran';document.getElementById('community-kpi-value').textContent=communityMoney(value);document.getElementById('community-kpi-batches').textContent=batches+' batch';document.getElementById('community-kpi-balance').textContent=communityMoney(balance);}
+        function communityRenderProjects(){const body=document.getElementById('community-project-rows');if(!body)return;const q=(document.getElementById('community-search')?.value||'').toLowerCase();const f=document.getElementById('community-status-filter')?.value||'all';const list=communityProjects.filter(p=>(p.name+' '+p.customer).toLowerCase().includes(q)&&(f==='all'||p.status===f));body.innerHTML=list.length?list.map(p=>{const t=communityTotals(p);return '<tr><td class="p-4"><b class="text-slate-800">'+communityEsc(p.name)+'</b><p class="text-[10px] text-slate-500 mt-1">'+communityEsc(p.id)+' · '+communityEsc(p.customer)+'</p></td><td class="p-4">'+p.deposits.length+' setoran</td><td class="p-4 font-bold">'+t.qty+' pcs</td><td class="p-4 font-bold">'+communityMoney(t.value)+'</td><td class="p-4"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold '+(p.status==='Aktif'?'bg-emerald-100 text-emerald-700':p.status==='Selesai'?'bg-slate-100 text-slate-600':'bg-amber-100 text-amber-700')+'">'+communityEsc(p.status)+'</span></td><td class="p-4">'+communityEsc(p.deadline||'-')+'</td><td class="p-4"><button onclick="communityOpenProject(\''+p.id+'\')" class="text-brand-600 font-bold">Buka <i class="fa-solid fa-arrow-right ml-1"></i></button></td></tr>';}).join(''):'<tr><td colspan="7" class="p-8 text-center text-slate-400">Tidak ada proyek yang cocok.</td></tr>';}
+        function communityOpenProject(id){const p=communityProjects.find(x=>x.id===id);if(!p)return;communitySelectedId=id;document.getElementById('community-project-list-panel').classList.add('hidden');document.getElementById('community-create-project-panel').classList.add('hidden');document.getElementById('community-project-detail').classList.remove('hidden');const t=communityTotals(p);document.getElementById('community-detail-code').textContent=p.id;document.getElementById('community-detail-name').textContent=p.name;document.getElementById('community-detail-customer').textContent=p.customer+' · '+(p.phone||'');document.getElementById('community-detail-status').textContent=p.status;document.getElementById('community-detail-deadline').textContent='Deadline: '+(p.deadline||'-');document.getElementById('community-detail-qty').textContent=t.qty+' pcs';document.getElementById('community-detail-value').textContent=communityMoney(t.value);document.getElementById('community-detail-deposits').textContent=p.deposits.length;document.getElementById('community-detail-unbatched').textContent=t.pending+' pcs';document.getElementById('community-owner-close').classList.toggle('hidden',appData.role!=='owner');document.getElementById('community-deposit-list').innerHTML=p.deposits.map(d=>'<div class="p-4 flex flex-wrap items-center justify-between gap-3"><div class="flex items-start gap-3"><input type="checkbox" class="community-batch-check mt-1 accent-emerald-600" data-deposit="'+communityEsc(d.id)+'" '+(communityAllocated(d)>=Number(d.qty||0)?'disabled checked':'')+'><div><b class="text-xs">'+communityEsc(d.id)+' · '+communityEsc(d.product)+'</b><p class="text-[10px] text-slate-500 mt-1">'+communityEsc(d.date)+' · '+communityEsc(d.fabric)+' · Ukuran '+communityEsc(d.size)+'</p><p class="text-[10px] text-slate-500 mt-1">'+d.qty+' pcs × '+communityMoney(d.price)+'</p></div></div><div class="text-right"><b class="text-xs">'+communityMoney(d.qty*d.price)+'</b><p class="text-[10px] mt-1 '+(communityAllocated(d)>=Number(d.qty||0)?'text-emerald-600':'text-amber-600')+'">'+communityAllocated(d)+'/'+d.qty+' pcs masuk batch · '+Math.max(0,d.qty-communityAllocated(d))+' pcs tersedia</p><div class="flex items-center justify-end gap-1 mt-1"><input type="number" min="1" max="'+Math.max(0,d.qty-communityAllocated(d))+'" value="'+Math.max(0,d.qty-communityAllocated(d))+'" class="community-batch-qty w-20 border rounded px-2 py-1 text-[10px]" data-deposit="'+communityEsc(d.id)+'" '+(communityAllocated(d)>=Number(d.qty||0)?'disabled':'')+'><span class="text-[9px] text-slate-400">qty batch</span></div><button onclick="communityReviseDeposit(\''+d.id+'\')" class="text-[10px] text-brand-600 font-bold mt-1">Revisi</button></div></div>').join('');const by={};p.deposits.forEach(d=>{const k=d.product+'|'+d.fabric+'|'+d.size;by[k]=(by[k]||0)+d.qty;});document.getElementById('community-size-summary').innerHTML='<table class="w-full min-w-[500px] text-xs"><thead><tr class="text-left text-slate-500"><th class="p-2">Produk</th><th class="p-2">Bahan</th><th class="p-2">Ukuran</th><th class="p-2 text-right">Total Qty</th></tr></thead><tbody>'+Object.entries(by).map(([k,v])=>{const a=k.split('|');return '<tr class="border-t"><td class="p-2 font-semibold">'+communityEsc(a[0])+'</td><td class="p-2">'+communityEsc(a[1])+'</td><td class="p-2">'+communityEsc(a[2])+'</td><td class="p-2 text-right font-bold">'+v+'</td></tr>';}).join('')+'</tbody></table>';const billed=p.billing==='project'?t.value:p.deposits.filter(d=>d.invoiced).reduce((a,d)=>a+d.qty*d.price,0);document.getElementById('community-billing-project').className='border-2 rounded-xl p-3 text-[10px] font-bold '+(p.billing==='project'?'border-brand-500 bg-brand-50 text-brand-700':'border text-slate-600');document.getElementById('community-billing-deposit').className='border-2 rounded-xl p-3 text-[10px] font-bold '+(p.billing==='deposit'?'border-brand-500 bg-brand-50 text-brand-700':'border text-slate-600');document.getElementById('community-billing-note').textContent=p.billing==='project'?'Tagihan akumulasi seluruh setoran dalam proyek.':'Tagihan dibuat terpisah untuk setiap setoran.';document.getElementById('community-bill-total').textContent=communityMoney(t.value);document.getElementById('community-bill-invoiced').textContent=communityMoney(billed);document.getElementById('community-bill-open').textContent=communityMoney(Math.max(0,t.value-billed));}
+        function communityBackToProjects(){communitySelectedId=null;document.getElementById('community-project-detail').classList.add('hidden');document.getElementById('community-project-list-panel').classList.remove('hidden');communityRenderProjects();}
+        function communityShowCreateProject(){document.getElementById('community-create-project-panel').classList.remove('hidden');document.getElementById('community-project-detail').classList.add('hidden');document.getElementById('community-project-list-panel').classList.add('hidden');}
+        function communityHideCreateProject(){document.getElementById('community-create-project-panel').classList.add('hidden');document.getElementById('community-project-list-panel').classList.remove('hidden');}
+        function communityCreateProjectDemo(){const name=document.getElementById('community-project-name').value.trim();const customer=document.getElementById('community-project-customer').value.trim();if(!name||!customer){showToast('Nama proyek dan customer wajib diisi.','error');return;}const id='COM-DEMO-'+String(Date.now()).slice(-6);communityProjects.unshift({id,name,customer,phone:document.getElementById('community-project-phone').value,deadline:document.getElementById('community-project-deadline').value,status:'Aktif',billing:'project',deposits:[]});document.getElementById('community-project-name').value='';document.getElementById('community-project-customer').value='';communityHideCreateProject();communityUpdateKpis();communityRenderProjects();showToast('Proyek contoh ditambahkan sementara di browser.','success');}
+        function communityOpenDepositForm(){document.getElementById('community-deposit-form').classList.remove('hidden');document.getElementById('community-new-date').valueAsDate=new Date();}
+        function communityCloseDepositForm(){document.getElementById('community-deposit-form').classList.add('hidden');}
+        function communitySaveDepositDemo(){const p=communityProjects.find(x=>x.id===communitySelectedId);const product=document.getElementById('community-new-product').value.trim();const size=document.getElementById('community-new-size').value.trim();const qty=Number(document.getElementById('community-new-qty').value);const price=Number(document.getElementById('community-new-price').value);if(!p||!product||!size||qty<1||price<0||!Number.isFinite(qty)||!Number.isFinite(price)){showToast('Lengkapi produk, ukuran, qty, dan harga dengan benar.','error');return;}const next=p.deposits.length+1;p.deposits.push({id:'SET-'+String(next).padStart(3,'0'),date:document.getElementById('community-new-date').value||new Date().toISOString().slice(0,10),product,fabric:document.getElementById('community-new-fabric').value,size,qty,price,batch:false});['community-new-product','community-new-fabric','community-new-size','community-new-qty','community-new-price'].forEach(id=>document.getElementById(id).value='');communityCloseDepositForm();communityUpdateKpis();communityOpenProject(p.id);showToast('Setoran contoh ditambahkan sementara. Belum tersimpan ke database.','success');}
+        function communityCreateBatch(){const p=communityProjects.find(x=>x.id===communitySelectedId);if(!p)return;const checks=[...document.querySelectorAll('.community-batch-check:checked:not(:disabled)')];if(!checks.length){showToast('Pilih minimal satu setoran yang belum masuk batch.','warning');return;}let allocated=0,lines=0;for(const c of checks){const d=p.deposits.find(x=>x.id===c.dataset.deposit);const input=[...document.querySelectorAll('.community-batch-qty')].find(x=>x.dataset.deposit===c.dataset.deposit);if(!d||!input)continue;const remaining=Math.max(0,Number(d.qty||0)-communityAllocated(d));const qty=Number(input.value);if(!Number.isInteger(qty)||qty<1||qty>remaining){showToast('Qty batch harus 1 sampai '+remaining+' untuk '+d.id+'.','error');return;}d.batchedQty=communityAllocated(d)+qty;d.batch=d.batchedQty>=Number(d.qty||0);allocated+=qty;lines++;}communityOpenProject(p.id);communityUpdateKpis();showToast('Batch pratinjau: '+allocated+' pcs dari '+lines+' setoran. Belum dikirim ke produksi.','success');}
+        function communitySetBilling(mode){const p=communityProjects.find(x=>x.id===communitySelectedId);if(!p)return;p.billing=mode;communityOpenProject(p.id);}
+        function communityPreviewInvoice(){const p=communityProjects.find(x=>x.id===communitySelectedId);if(!p)return;showToast('Metode invoice pratinjau: '+(p.billing==='project'?'akumulasi seluruh proyek':'per setoran')+'. Integrasi invoice utama pada tahap berikutnya.','info');}
+        function communityReviseDeposit(id){const p=communityProjects.find(x=>x.id===communitySelectedId);const d=p?.deposits.find(x=>x.id===id);if(!d)return;const next=prompt('Revisi jumlah untuk '+d.id+'. Qty saat ini: '+d.qty+'. Masukkan qty baru: ',String(d.qty));if(next===null)return;const qty=Number(next);if(!Number.isInteger(qty)||qty<communityAllocated(d)){showToast('Qty revisi tidak boleh lebih kecil dari qty yang sudah dialokasikan ke batch ('+communityAllocated(d)+' pcs).','error');return;}d.revision=(d.revision||0)+1;d.qty=qty;communityOpenProject(p.id);communityUpdateKpis();showToast('Revisi pratinjau dicatat. Pada implementasi data, perubahan akan masuk audit trail.','success');}
+        function communityCloseProject(){if(appData.role!=='owner'){showToast('Hanya Owner yang dapat menutup proyek.','error');return;}const p=communityProjects.find(x=>x.id===communitySelectedId);if(!p)return;if(!confirm('Tutup proyek '+p.name+' pada pratinjau?'))return;p.status='Selesai';communityOpenProject(p.id);communityRenderProjects();communityUpdateKpis();showToast('Status proyek contoh diubah menjadi Selesai.','success');}
 </script>
 
 <style>
@@ -6438,6 +7023,25 @@
   #view-dashboard .dashboard-donut-wrap { height:175px; }
 }
 </style>
+<script>
+(function(){
+  const KEY='onpoint_app_theme_v1';
+  window.applyAppTheme=function(mode){
+    const dark=mode==='dark';
+    document.body.classList.toggle('dark-mode',dark);
+    const icon=document.getElementById('theme-toggle-icon');
+    const btn=document.getElementById('theme-toggle-btn');
+    if(icon) icon.className=dark?'fa-solid fa-sun':'fa-solid fa-moon';
+    if(btn){btn.title=dark?'Gunakan Mode Terang':'Gunakan Mode Gelap';btn.setAttribute('aria-label',btn.title);}
+    try{localStorage.setItem(KEY,dark?'dark':'light');}catch(e){}
+  };
+  window.toggleAppTheme=function(){
+    window.applyAppTheme(document.body.classList.contains('dark-mode')?'light':'dark');
+  };
+  try{window.applyAppTheme(localStorage.getItem(KEY)==='dark'?'dark':'light');}
+  catch(e){window.applyAppTheme('light');}
+})();
+</script>
 </body>
 </html>
 
