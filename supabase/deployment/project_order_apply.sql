@@ -421,6 +421,74 @@ grant select, insert, update, delete on
 to authenticated;
 grant select, insert, update, delete on public.project_order_payroll_sources to authenticated;
 
+
+-- Enforce trusted rate snapshots. CS may use the catalog rate but cannot
+-- submit an arbitrary snapshot or mark a component as an Owner override.
+create or replace function public.validate_project_order_sewing_component_rate()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public, pg_temp
+as $
+declare
+  v_catalog_rate numeric(14,2);
+begin
+  if tg_op = 'UPDATE'
+     and new.rate_id is not distinct from old.rate_id
+     and new.rate_snapshot is not distinct from old.rate_snapshot
+     and new.rate_source is not distinct from old.rate_source then
+    return new;
+  end if;
+
+  if new.rate_source = 'OWNER_OVERRIDE' then
+    if public.onpoint_project_current_role() is distinct from 'owner' then
+      raise insufficient_privilege
+        using message = 'Hanya Owner yang boleh menetapkan override tarif jahit';
+    end if;
+
+    select rate_per_piece into v_catalog_rate
+    from public.sewing_rate_catalog
+    where rate_id = new.rate_id
+      and component_type = new.component_type
+      and is_active = true
+      and effective_from <= current_date
+      and (effective_until is null or effective_until >= current_date);
+
+    if not found then
+      raise exception 'Tarif dasar aktif tidak ditemukan atau tipe komponen tidak sesuai';
+    end if;
+
+    new.rate_snapshot_at := now();
+    return new;
+  end if;
+
+  select rate_per_piece into v_catalog_rate
+  from public.sewing_rate_catalog
+  where rate_id = new.rate_id
+    and component_type = new.component_type
+    and is_active = true
+    and effective_from <= current_date
+    and (effective_until is null or effective_until >= current_date);
+
+  if not found then
+    raise exception 'Tarif aktif untuk tipe komponen ini tidak ditemukan';
+  end if;
+
+  new.rate_snapshot := v_catalog_rate;
+  new.rate_snapshot_at := now();
+  return new;
+end;
+$;
+
+revoke all on function public.validate_project_order_sewing_component_rate() from public;
+grant execute on function public.validate_project_order_sewing_component_rate() to authenticated;
+
+drop trigger if exists trg_validate_project_order_sewing_component_rate
+  on public.project_order_sewing_components;
+create trigger trg_validate_project_order_sewing_component_rate
+before insert or update on public.project_order_sewing_components
+for each row execute function public.validate_project_order_sewing_component_rate();
+
 -- Prevent assignments exceeding the component target. The parent row lock
 -- serializes concurrent allocations for the same component.
 create or replace function public.guard_project_sewing_assignment_qty()
