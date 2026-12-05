@@ -26,8 +26,8 @@ sign_in() {
     -H "Content-Type: application/json" \
     "$BASE_URL/auth/v1/token?grant_type=password" \
     -d "{\"email\":\"$email\",\"password\":\"$PASSWORD\"}")"
-  http_code="\${response##*$'\n'}"
-  body="\${response%$'\n'*}"
+  http_code="${response##*$'\n'}"
+  body="${response%$'\n'*}"
   if [[ "$http_code" != "200" ]]; then
     echo "Auth sign-in failed for $email (HTTP $http_code): $body" >&2
     exit 1
