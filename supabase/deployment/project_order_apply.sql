@@ -429,7 +429,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = public, pg_temp
-as $
+as $guard$
 declare
   v_catalog_rate numeric(14,2);
 begin
@@ -478,7 +478,7 @@ begin
   new.rate_snapshot_at := now();
   return new;
 end;
-$;
+$guard$;
 
 revoke all on function public.validate_project_order_sewing_component_rate() from public;
 grant execute on function public.validate_project_order_sewing_component_rate() to authenticated;
