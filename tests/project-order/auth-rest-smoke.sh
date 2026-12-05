@@ -56,9 +56,15 @@ CS_TOKEN="$(sign_in cs.project-order@example.test)"
 PROD_TOKEN="$(sign_in produksi.project-order@example.test)"
 
 # CS can read the limited employee selector.
-CS_READ="$(curl --fail --silent --show-error \
+CS_READ_RESPONSE="$(curl --silent --show-error --write-out '\n%{http_code}' \
   -H "apikey: $ANON_KEY" -H "Authorization: Bearer $CS_TOKEN" \
   "$BASE_URL/rest/v1/v_project_sewing_active_employees?select=employee_id,name")"
+CS_READ_CODE="\${CS_READ_RESPONSE##*$'\n'}"
+CS_READ="\${CS_READ_RESPONSE%$'\n'*}"
+if [[ "$CS_READ_CODE" != "200" ]]; then
+  echo "CS employee selector read failed (HTTP $CS_READ_CODE): $CS_READ" >&2
+  exit 1
+fi
 [[ "$(jq 'length' <<<"$CS_READ")" -eq 2 ]]
 
 # CS must not be able to write the Owner-only sewing rate catalog.
