@@ -81,7 +81,7 @@ CS_WRITE_CODE="$(curl --silent --output /dev/null --write-out '%{http_code}' \
 # Produksi submits two partial completion batches; each creates one payroll source.
 COMPLETED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 for completion in API-DONE-1 API-DONE-2; do
-  COMPLETION_PAYLOAD="$(jq -n --arg completion_id "$completion" --arg assignment_id "ASG-2" --arg completed_at "$COMPLETED_AT" '{completion_id:$completion_id,assignment_id:$assignment_id,completed_qty:1,completed_at:$completed_at}')"
+  COMPLETION_PAYLOAD="$(jq -n --arg completion_id "$completion" --arg assignment_id "ASG-API" --arg completed_at "$COMPLETED_AT" '{completion_id:$completion_id,assignment_id:$assignment_id,completed_qty:1,completed_at:$completed_at}')"
   COMPLETION_RESPONSE="$(curl --silent --show-error --write-out '\n%{http_code}' \
     -X POST -H "apikey: $ANON_KEY" -H "Authorization: Bearer $PROD_TOKEN" \
     -H "Content-Type: application/json" -H "Prefer: return=minimal" \
@@ -100,7 +100,7 @@ DUPLICATE_CODE="$(curl --silent --output /dev/null --write-out '%{http_code}' \
   -X POST -H "apikey: $ANON_KEY" -H "Authorization: Bearer $PROD_TOKEN" \
   -H "Content-Type: application/json" -H "Prefer: return=minimal" \
   "$BASE_URL/rest/v1/project_order_sewing_completions" \
-  -d "{\"completion_id\":\"API-DONE-1\",\"assignment_id\":\"ASG-2\",\"completed_qty\":1,\"completed_at\":\"$COMPLETED_AT\"}")"
+  -d "{\"completion_id\":\"API-DONE-1\",\"assignment_id\":\"ASG-API\",\"completed_qty\":1,\"completed_at\":\"$COMPLETED_AT\"}")"
 [[ "$DUPLICATE_CODE" == "409" || "$DUPLICATE_CODE" == "400" ]] || {
   echo "Duplicate completion should be rejected, got HTTP $DUPLICATE_CODE"; exit 1;
 }
