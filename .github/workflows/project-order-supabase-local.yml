@@ -1,0 +1,70 @@
+name: Project Order Local Supabase CI
+on:
+  push:
+    branches: [feature/project-order]
+  pull_request:
+    branches: [feature/project-order]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-supabase-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start isolated local Supabase stack without auto-applying ONPOINT migration
+        shell: bash
+        run: |
+          migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_project_order_complete.sql' -print -quit)"
+          if [[ -z "$migration_file" ]]; then echo 'Official Project Order migration not found'; exit 1; fi
+          mkdir -p /tmp/onpoint-migration-hold
+          mv "$migration_file" /tmp/onpoint-migration-hold/
+          restore_migration() { mv /tmp/onpoint-migration-hold/"$(basename "$migration_file")" "$migration_file"; }
+          trap restore_migration EXIT
+          supabase start -x studio,inbucket,storage-api,realtime,edge-runtime,logflare,vector,imgproxy
+          restore_migration
+          trap - EXIT
+      - name: Verify local Supabase services
+        run: |
+          supabase status
+          supabase status -o env
+      - name: Smoke-test local Auth and PostgREST endpoints
+        shell: bash
+        run: |
+          source <(supabase status -o env)
+          curl --fail --silent --show-error "$API_URL/auth/v1/health"
+          curl --fail --silent --show-error -H "apikey: $ANON_KEY" "$API_URL/rest/v1/" -o /dev/null
+      - name: Check inline JavaScript syntax
+        run: python3 tests/project-order/check_html_js.py
+      - name: Apply official Project Order migration and run integration tests on Supabase Postgres
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f tests/project-order/sql/run.sql
+      - name: Seed isolated REST smoke-test sewing assignment
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 <<'SQL'
+          insert into public.project_order_sewing_components(
+            component_id,product_id,component_name,component_type,paid_qty,bonus_qty,rate_id,rate_snapshot
+          ) values ('COMP-API','PROD-1','REST smoke test','Atasan',2,0,'RATE-TOP',4000);
+          insert into public.project_order_sewing_assignments(
+            assignment_id,component_id,employee_id,assigned_qty
+          ) values ('ASG-API','COMP-API','TAILOR-2',2);
+          SQL
+      - name: Test Auth users and role-based PostgREST access
+        env:
+          PGPASSWORD: postgres
+        run: |
+          source <(supabase status -o env)
+          export API_URL ANON_KEY SERVICE_ROLE_KEY
+          bash tests/project-order/auth-rest-smoke.sh
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
