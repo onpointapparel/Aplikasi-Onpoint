@@ -134,7 +134,7 @@ OWNER_SOURCE="$(curl --fail --silent --show-error \
 OWNER_SOURCE_COUNT="$(jq 'length' <<<"$OWNER_SOURCE")"
 OWNER_SOURCE_QTY="$(jq '[.[].qty] | add' <<<"$OWNER_SOURCE")"
 OWNER_SOURCE_AMOUNT="$(jq '[.[].amount] | add' <<<"$OWNER_SOURCE")"
-if [[ "$OWNER_SOURCE_COUNT" -ne 2 || "$OWNER_SOURCE_QTY" != "2" || "$OWNER_SOURCE_AMOUNT" != "8000" ]]; then
+if [[ "$OWNER_SOURCE_COUNT" -ne 2 || "$OWNER_SOURCE_QTY" != "2" || "$OWNER_SOURCE_AMOUNT" != "10000" ]]; then
   echo "Owner payroll source mismatch: rows=$OWNER_SOURCE_COUNT qty=$OWNER_SOURCE_QTY amount=$OWNER_SOURCE_AMOUNT body=$OWNER_SOURCE" >&2; exit 1;
 fi
 echo "PASS: Owner sees two completion batches totaling 2 pcs and Rp10,000"
