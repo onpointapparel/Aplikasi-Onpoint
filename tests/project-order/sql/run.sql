@@ -53,12 +53,12 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 update public.project_order_sewing_components
 set rate_snapshot=1
 where component_id='COMP-1';
-do $ declare v numeric;
+do $rate_test$ declare v numeric;
 begin
   select rate_snapshot into v from public.project_order_sewing_components where component_id='COMP-1';
   if v <> 4000 then raise exception 'TEST FAILED: CS changed the trusted catalog rate snapshot'; end if;
-end $;
-do $ begin
+end $rate_test$;
+do $rate_test$ begin
   begin
     update public.project_order_sewing_components
     set rate_source='OWNER_OVERRIDE', rate_snapshot=1
@@ -66,7 +66,7 @@ do $ begin
     raise exception 'TEST FAILED: CS was allowed to set an Owner rate override';
   exception when insufficient_privilege then null;
   end;
-end $;
+end $rate_test$;
 reset role;
 
 -- Owner may explicitly override a component rate; the override is snapshotted.
@@ -77,7 +77,7 @@ insert into public.project_order_sewing_components(
   rate_id,rate_snapshot,rate_source
 ) values ('COMP-OWNER-OVERRIDE','PROD-1','Owner override check','Atasan',1,0,'RATE-TOP',4500,'OWNER_OVERRIDE');
 reset role;
-do $ declare v numeric; src text;
+do $rate_test$ declare v numeric; src text;
 begin
   select rate_snapshot,rate_source into v,src
   from public.project_order_sewing_components
@@ -85,7 +85,7 @@ begin
   if v <> 4500 or src <> 'OWNER_OVERRIDE' then
     raise exception 'TEST FAILED: Owner override was not stored as an audited snapshot';
   end if;
-end $;
+end $rate_test$;
 
 -- Updating the catalog must not rewrite the component's stored rate snapshot.
 update public.sewing_rate_catalog set rate_per_piece=5000 where rate_id='RATE-TOP';
