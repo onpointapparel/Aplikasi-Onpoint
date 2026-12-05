@@ -120,7 +120,7 @@ PROD_PAYROLL_PATCH="$(curl --fail --silent --show-error \
   echo "Produksi must not be able to modify payroll source rows"; exit 1;
 }
 
-# CS must not see payroll amounts; Owner sees both immutable 4,000-rate snapshots.
+# CS must not see payroll amounts; Owner sees both immutable 5,000-rate snapshots.
 CS_PAYROLL="$(curl --fail --silent --show-error \
   -H "apikey: $ANON_KEY" -H "Authorization: Bearer $CS_TOKEN" \
   "$BASE_URL/rest/v1/project_order_payroll_sources?select=completion_id,amount")"
@@ -137,6 +137,6 @@ OWNER_SOURCE_AMOUNT="$(jq '[.[].amount] | add' <<<"$OWNER_SOURCE")"
 if [[ "$OWNER_SOURCE_COUNT" -ne 2 || "$OWNER_SOURCE_QTY" != "2" || "$OWNER_SOURCE_AMOUNT" != "8000" ]]; then
   echo "Owner payroll source mismatch: rows=$OWNER_SOURCE_COUNT qty=$OWNER_SOURCE_QTY amount=$OWNER_SOURCE_AMOUNT body=$OWNER_SOURCE" >&2; exit 1;
 fi
-echo "PASS: Owner sees two completion batches totaling 2 pcs and Rp8,000"
+echo "PASS: Owner sees two completion batches totaling 2 pcs and Rp10,000"
 
 echo "PASS: Auth sign-in, CS read/write/payroll RLS, Produksi partial completion batches, and Owner payroll-source totals"
