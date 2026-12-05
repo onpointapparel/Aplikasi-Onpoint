@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: project-order-supabase-local-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   local-supabase-checks:
     runs-on: ubuntu-latest
