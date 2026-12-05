@@ -21,13 +21,19 @@ create_user() {
 sign_in() {
   local email="$1"
   local response http_code body
-  response="$(curl --silent --show-error --write-out '\n%{http_code}' \
-    -H "apikey: $ANON_KEY" \
-    -H "Content-Type: application/json" \
-    "$BASE_URL/auth/v1/token?grant_type=password" \
-    -d "{\"email\":\"$email\",\"password\":\"$PASSWORD\"}")"
-  http_code="${response##*
-
+  response="$(curl --silent --show-error --write-out '\\n%{http_code}' \\
+    -H "apikey: $ANON_KEY" \\
+    -H "Content-Type: application/json" \\
+    "$BASE_URL/auth/v1/token?grant_type=password" \\
+    -d "{\\"email\\":\\"$email\\",\\"password\\":\\"$PASSWORD\\"}")"
+  http_code="${response##*$'\\n'}"
+  body="${response%$'\\n'*}"
+  if [[ "$http_code" != "200" ]]; then
+    echo "Auth sign-in failed for $email (HTTP $http_code): $body" >&2
+    exit 1
+  fi
+  jq -er '.access_token' <<<"$body"
+}
 OWNER_JSON="$(create_user owner.project-order@example.test)"
 CS_JSON="$(create_user cs.project-order@example.test)"
 PROD_JSON="$(create_user produksi.project-order@example.test)"
