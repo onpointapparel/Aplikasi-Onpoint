@@ -1,14 +1,12 @@
 name: Project Order Local Supabase CI
 on:
   push:
-    branches: [feature/project-order]
+    branches: [integration/project-order-clean]
   pull_request:
-    branches: [feature/project-order]
+    branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   local-supabase-checks:
     runs-on: ubuntu-latest
