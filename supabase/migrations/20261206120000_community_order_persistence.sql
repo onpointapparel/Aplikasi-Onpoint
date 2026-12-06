@@ -303,11 +303,7 @@ create table if not exists public.community_invoices (
   check ((billing_scope='PROJECT' and deposit_id is null) or (billing_scope='DEPOSIT' and deposit_id is not null))
 );
 drop index if exists public.uq_community_invoice_project_scope;
--- A source deposit item can be invoiced only once, while later deposits may receive later invoices.
-create unique index if not exists uq_community_invoice_item_source
-  on public.community_invoice_items(deposit_item_id);
-create unique index if not exists uq_community_invoice_deposit_scope
-  on public.community_invoices(deposit_id) where billing_scope='DEPOSIT';
+drop index if exists public.uq_community_invoice_deposit_scope;
 create index if not exists idx_community_invoices_project on public.community_invoices(project_id,issued_at desc);
 
 create table if not exists public.community_invoice_items (
@@ -322,6 +318,9 @@ create table if not exists public.community_invoice_items (
   line_total numeric(14,2) not null check (line_total >= 0),
   created_at timestamptz not null default now()
 );
+-- A source deposit item can be invoiced only once, while later deposits may receive later invoices.
+create unique index if not exists uq_community_invoice_item_source
+  on public.community_invoice_items(deposit_item_id);
 create index if not exists idx_community_invoice_items_invoice on public.community_invoice_items(invoice_id);
 
 create or replace function public.community_guard_billing_mode_change()
