@@ -324,6 +324,20 @@ create table if not exists public.community_invoice_items (
 );
 create index if not exists idx_community_invoice_items_invoice on public.community_invoice_items(invoice_id);
 
+create or replace function public.community_guard_billing_mode_change()
+returns trigger language plpgsql set search_path=public as $billing$
+begin
+  if new.billing_mode is distinct from old.billing_mode
+     and exists(select 1 from public.community_invoices where project_id=old.project_id) then
+    raise exception 'Metode tagihan tidak dapat diubah setelah invoice pertama diterbitkan.';
+  end if;
+  return new;
+end $billing$;
+drop trigger if exists trg_community_guard_billing_mode on public.community_projects;
+create trigger trg_community_guard_billing_mode
+before update of billing_mode on public.community_projects
+for each row execute function public.community_guard_billing_mode_change();
+
 create table if not exists public.community_invoice_payments (
   payment_id uuid primary key default gen_random_uuid(),
   invoice_id uuid not null references public.community_invoices(invoice_id) on delete restrict,
