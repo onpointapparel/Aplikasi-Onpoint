@@ -208,7 +208,7 @@ create or replace function public.community_add_deposit(
   p_project_id uuid, p_deposit_date date, p_product_name text, p_fabric_name text,
   p_size_label text, p_quantity integer, p_unit_price numeric
 ) returns uuid
-language plpgsql security invoker set search_path = public as $
+language plpgsql security invoker set search_path = public as $community$
 declare v_deposit_id uuid; v_item_id uuid; v_code text;
 begin
   if public.community_current_role() not in ('owner','cs') then raise exception 'Akses ditolak.'; end if;
@@ -221,13 +221,13 @@ begin
   values(v_deposit_id,trim(p_product_name),coalesce(trim(p_fabric_name),''),trim(p_size_label),p_quantity,p_unit_price)
   returning deposit_item_id into v_item_id;
   return v_item_id;
-end $;
+end $community$;
 
 -- Atomic quantity revision with immutable audit entry and protection of already allocated pieces.
 create or replace function public.community_revise_deposit_item(
   p_deposit_item_id uuid, p_new_quantity integer, p_reason text
 ) returns void
-language plpgsql security invoker set search_path = public as $
+language plpgsql security invoker set search_path = public as $community$
 declare v_old integer; v_allocated integer;
 begin
   if public.community_current_role() not in ('owner','cs') then raise exception 'Akses ditolak.'; end if;
@@ -240,13 +240,13 @@ begin
   insert into public.community_deposit_revisions(deposit_item_id,old_quantity,new_quantity,reason)
   values(p_deposit_item_id,v_old,p_new_quantity,trim(p_reason));
   update public.community_deposit_items set quantity=p_new_quantity where deposit_item_id=p_deposit_item_id;
-end $;
+end $community$;
 
 -- Atomic batch header and partial allocations; trigger validates total availability under item lock.
 create or replace function public.community_create_batch(
   p_project_id uuid, p_batch_date date, p_allocations jsonb
 ) returns uuid
-language plpgsql security invoker set search_path = public as $
+language plpgsql security invoker set search_path = public as $community$
 declare v_batch_id uuid; v_code text; v_line jsonb;
 begin
   if public.community_current_role() not in ('owner','cs') then raise exception 'Akses ditolak.'; end if;
@@ -260,17 +260,17 @@ begin
     values(v_batch_id,(v_line->>'deposit_item_id')::uuid,(v_line->>'quantity')::integer);
   end loop;
   return v_batch_id;
-end $;
+end $community$;
 
 create or replace function public.community_close_project(p_project_id uuid)
-returns void language plpgsql security invoker set search_path = public as $
+returns void language plpgsql security invoker set search_path = public as $community$
 begin
   if public.community_current_role() <> 'owner' then raise exception 'Hanya Owner yang dapat menutup proyek.'; end if;
   update public.community_projects
   set status='CLOSED', closed_at=now(), closed_by=auth.uid(), updated_by=auth.uid()
   where project_id=p_project_id and status <> 'CLOSED';
   if not found then raise exception 'Proyek tidak ditemukan atau sudah ditutup.'; end if;
-end $;
+end $community$;
 
 
 
