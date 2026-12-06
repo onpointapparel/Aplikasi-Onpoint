@@ -234,6 +234,9 @@ begin
   if p_new_quantity is null or p_new_quantity < 0 or length(trim(coalesce(p_reason,''))) = 0 then raise exception 'Qty dan alasan revisi wajib valid.'; end if;
   select quantity into v_old from public.community_deposit_items where deposit_item_id=p_deposit_item_id for update;
   if v_old is null then raise exception 'Item setoran tidak ditemukan.'; end if;
+  if exists(select 1 from public.community_invoice_items where deposit_item_id=p_deposit_item_id) then
+    raise exception 'Item yang sudah ditagihkan tidak dapat direvisi.';
+  end if;
   select coalesce(sum(quantity),0)::integer into v_allocated from public.community_batch_allocations where deposit_item_id=p_deposit_item_id;
   if p_new_quantity < v_allocated then raise exception 'Qty revisi tidak boleh di bawah qty yang sudah masuk batch.'; end if;
   if p_new_quantity = v_old then raise exception 'Qty baru sama dengan qty saat ini.'; end if;
@@ -299,8 +302,10 @@ create table if not exists public.community_invoices (
   created_at timestamptz not null default now(),
   check ((billing_scope='PROJECT' and deposit_id is null) or (billing_scope='DEPOSIT' and deposit_id is not null))
 );
-create unique index if not exists uq_community_invoice_project_scope
-  on public.community_invoices(project_id) where billing_scope='PROJECT';
+drop index if exists public.uq_community_invoice_project_scope;
+-- A source deposit item can be invoiced only once, while later deposits may receive later invoices.
+create unique index if not exists uq_community_invoice_item_source
+  on public.community_invoice_items(deposit_item_id);
 create unique index if not exists uq_community_invoice_deposit_scope
   on public.community_invoices(deposit_id) where billing_scope='DEPOSIT';
 create index if not exists idx_community_invoices_project on public.community_invoices(project_id,issued_at desc);
@@ -361,7 +366,8 @@ begin
     v_scope := 'PROJECT';
     select coalesce(sum(i.quantity*i.unit_price),0) into v_total
     from public.community_deposit_items i join public.community_deposits d on d.deposit_id=i.deposit_id
-    where d.project_id=p_project_id;
+    where d.project_id=p_project_id
+      and not exists(select 1 from public.community_invoice_items ii where ii.deposit_item_id=i.deposit_item_id);
   else
     if p_deposit_id is null then raise exception 'Pilih setoran untuk membuat invoice.'; end if;
     if not exists(select 1 from public.community_deposits where deposit_id=p_deposit_id and project_id=p_project_id) then
@@ -369,7 +375,8 @@ begin
     end if;
     v_scope := 'DEPOSIT';
     select coalesce(sum(i.quantity*i.unit_price),0) into v_total
-    from public.community_deposit_items i where i.deposit_id=p_deposit_id;
+    from public.community_deposit_items i where i.deposit_id=p_deposit_id
+      and not exists(select 1 from public.community_invoice_items ii where ii.deposit_item_id=i.deposit_item_id);
   end if;
   if v_total <= 0 then raise exception 'Nilai invoice harus lebih dari nol.'; end if;
   insert into public.community_invoices(project_id,billing_scope,deposit_id,total_amount)
@@ -378,7 +385,8 @@ begin
   select v_invoice_id,i.deposit_item_id,i.product_name,i.fabric_name,i.size_label,i.quantity,i.unit_price,(i.quantity*i.unit_price)
   from public.community_deposit_items i
   join public.community_deposits d on d.deposit_id=i.deposit_id
-  where d.project_id=p_project_id and (v_scope='PROJECT' or d.deposit_id=p_deposit_id);
+  where d.project_id=p_project_id and (v_scope='PROJECT' or d.deposit_id=p_deposit_id)
+    and not exists(select 1 from public.community_invoice_items prior where prior.deposit_item_id=i.deposit_item_id);
   return v_invoice_id;
 end $invoice$;
 
