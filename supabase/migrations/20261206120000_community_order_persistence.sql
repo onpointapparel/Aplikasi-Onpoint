@@ -283,4 +283,19 @@ grant execute on function public.community_revise_deposit_item(uuid,integer,text
 grant execute on function public.community_create_batch(uuid,date,jsonb) to authenticated;
 grant execute on function public.community_close_project(uuid) to authenticated;
 
+
+-- Explicit Data API privileges; RLS remains the row-level authority.
+revoke all on public.community_projects, public.community_deposits,
+  public.community_deposit_items, public.community_deposit_revisions,
+  public.community_production_batches, public.community_batch_allocations
+from anon, public;
+grant select on public.community_projects, public.community_deposits,
+  public.community_deposit_items, public.community_deposit_revisions,
+  public.community_production_batches, public.community_batch_allocations
+to authenticated;
+grant insert, update, delete on public.community_projects, public.community_deposits,
+  public.community_deposit_items, public.community_production_batches,
+  public.community_batch_allocations to authenticated;
+grant insert on public.community_deposit_revisions to authenticated;
+
 commit;
