@@ -17,14 +17,16 @@ insert into public.community_projects(project_name,customer_name,customer_phone)
 values ('Uji Komunitas','Komunitas CI','08123456789')
 returning project_id \gset
 select public.community_add_deposit(
- :'project_id'::uuid,current_date,'Jersey','Dryfit','M',10,75000
+ current_setting('test.community_project_id')::uuid,current_date,'Jersey','Dryfit','M',10,75000
 ) as item_id \gset
 reset role;
+select set_config('test.community_project_id', :'project_id', false);
+select set_config('test.community_item_id', :'item_id', false);
 
 -- CS revision is audited, and already allocated quantity is protected.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-select public.community_revise_deposit_item(:'item_id'::uuid,12,'Tambahan pesanan') ;
+select public.community_revise_deposit_item(current_setting('test.community_item_id')::uuid,12,'Tambahan pesanan') ;
 do $$ declare n integer; old_q integer; new_q integer;
 begin
  select count(*),min(old_quantity),min(new_quantity) into n,old_q,new_q
@@ -37,7 +39,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 select public.community_create_batch(:'project_id'::uuid,current_date,
- jsonb_build_array(jsonb_build_object('deposit_item_id',:'item_id'::text,'quantity',4)));
+ jsonb_build_array(jsonb_build_object('deposit_item_id',current_setting('test.community_item_id'),'quantity',4)));
 do $$ begin
   begin
     perform public.community_create_batch(:'project_id'::uuid,current_date,
