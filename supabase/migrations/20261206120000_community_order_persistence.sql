@@ -187,7 +187,12 @@ begin
     execute format('drop policy if exists %I on public.%I', t || '_select_team', t);
     execute format('create policy %I on public.%I for select to authenticated using (public.community_current_role() in (''owner'',''cs'',''produksi''))', t || '_select_team', t);
     execute format('drop policy if exists %I on public.%I', t || '_manage_owner_cs', t);
-    execute format('create policy %I on public.%I for all to authenticated using (public.community_current_role() in (''owner'',''cs'')) with check (public.community_current_role() in (''owner'',''cs''))', t || '_manage_owner_cs', t);
+    execute format('drop policy if exists %I on public.%I', t || '_insert_owner_cs', t);
+    if t = 'community_deposit_revisions' then
+      execute format('create policy %I on public.%I for insert to authenticated with check (public.community_current_role() in (''owner'',''cs''))', t || '_insert_owner_cs', t);
+    else
+      execute format('create policy %I on public.%I for all to authenticated using (public.community_current_role() in (''owner'',''cs'')) with check (public.community_current_role() in (''owner'',''cs''))', t || '_manage_owner_cs', t);
+    end if;
   end loop;
 end
 $policies$;
@@ -267,5 +272,15 @@ begin
   if not found then raise exception 'Proyek tidak ditemukan atau sudah ditutup.'; end if;
 end $;
 
+
+
+revoke all on function public.community_add_deposit(uuid,date,text,text,text,integer,numeric) from public;
+revoke all on function public.community_revise_deposit_item(uuid,integer,text) from public;
+revoke all on function public.community_create_batch(uuid,date,jsonb) from public;
+revoke all on function public.community_close_project(uuid) from public;
+grant execute on function public.community_add_deposit(uuid,date,text,text,text,integer,numeric) to authenticated;
+grant execute on function public.community_revise_deposit_item(uuid,integer,text) to authenticated;
+grant execute on function public.community_create_batch(uuid,date,jsonb) to authenticated;
+grant execute on function public.community_close_project(uuid) to authenticated;
 
 commit;
