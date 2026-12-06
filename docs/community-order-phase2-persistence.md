@@ -16,6 +16,13 @@ This additive migration introduces a separate persistence model for Community Or
 ## Authorization
 RLS is enabled on all six tables. The role helper resolves the active authenticated user's role from `public.users`. Owner and CS can manage Community Order records; Owner, CS, and Produksi can read them. This is deliberately scoped to these new tables and does not attempt to fix existing application-wide RLS policies.
 
+## Transactional operations
+- `community_add_deposit(...)`: creates a deposit header and first item atomically.
+- `community_revise_deposit_item(...)`: locks the item, validates existing batch allocations, appends the required before/after/reason audit row, and updates quantity atomically.
+- `community_create_batch(...)`: creates a batch and all partial allocations in one transaction.
+- `community_close_project(...)`: Owner-only project close operation.
+- RPC execution is revoked from PUBLIC and granted to authenticated users; each operation checks the active role.
+
 ## Integrity
 - Foreign keys prevent deleting projects/deposits/items that have downstream records.
 - Quantity and price checks reject invalid values.
