@@ -43,3 +43,14 @@ create table public.payroll_items (
 
 -- Existing payroll payments table required by deployment preflight; fixture only.
 create table public.payroll_payments (payment_id text primary key);
+
+-- Existing customer master required by Community Order fixture.
+create table if not exists public.customers (
+  customer_id text primary key,
+  name text not null,
+  phone text,
+  address text,
+  notes text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
