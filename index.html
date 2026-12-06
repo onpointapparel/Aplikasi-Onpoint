@@ -523,7 +523,7 @@
                             <div class="p-4 border-b flex justify-between items-center"><div><h4 class="font-extrabold text-sm">Riwayat Setoran Item</h4><p class="text-[10px] text-slate-500 mt-1">Setoran baru menunggu dikumpulkan ke batch produksi.</p></div><span class="text-[10px] text-slate-400">Pilih untuk batch</span></div>
                             <div id="community-deposit-list" class="divide-y divide-slate-100"></div>
                         </div>
-                        <div id="community-billing-panel" class="bg-white rounded-xl border p-4 space-y-3 shadow-sm"><h4 class="font-extrabold text-sm">Invoice & Pembayaran</h4><div class="grid grid-cols-2 gap-2"><button type="button" onclick="communitySetBilling('project')" id="community-billing-project" class="border-2 border-brand-500 bg-brand-50 text-brand-700 rounded-xl p-3 text-[10px] font-bold">Invoice seluruh proyek</button><button type="button" onclick="communitySetBilling('deposit')" id="community-billing-deposit" class="border rounded-xl p-3 text-[10px] font-bold text-slate-600">Invoice per setoran</button></div><p id="community-billing-note" class="text-[11px] text-slate-500">Tagihan akumulasi seluruh setoran dalam proyek.</p><div class="border-t pt-3"><div class="flex justify-between text-xs"><span class="text-slate-500">Total nilai</span><b id="community-bill-total">Rp0</b></div><div class="flex justify-between text-xs mt-2"><span class="text-slate-500">Sudah ditagihkan</span><b id="community-bill-invoiced">Rp0</b></div><div class="flex justify-between text-xs mt-2"><span class="text-slate-500">Sisa belum ditagihkan</span><b id="community-bill-open" class="text-amber-600">Rp0</b></div></div><button type="button" onclick="communityPreviewInvoice()" class="w-full bg-slate-900 text-white rounded-xl py-3 text-xs font-bold"><i class="fa-solid fa-file-invoice mr-1"></i>Pratinjau metode invoice</button><div id="community-owner-close" class="hidden border-t pt-3"><button onclick="communityCloseProject()" class="w-full border border-rose-200 text-rose-600 rounded-xl py-2.5 text-xs font-bold">Tutup Proyek (Owner)</button></div></div>
+                        <div id="community-billing-panel" class="bg-white rounded-xl border p-4 space-y-3 shadow-sm"><h4 class="font-extrabold text-sm">Invoice & Pembayaran</h4><div class="grid grid-cols-2 gap-2"><button type="button" onclick="communitySetBilling('project')" id="community-billing-project" class="border-2 border-brand-500 bg-brand-50 text-brand-700 rounded-xl p-3 text-[10px] font-bold">Invoice seluruh proyek</button><button type="button" onclick="communitySetBilling('deposit')" id="community-billing-deposit" class="border rounded-xl p-3 text-[10px] font-bold text-slate-600">Invoice per setoran</button></div><p id="community-billing-note" class="text-[11px] text-slate-500">Tagihan akumulasi seluruh setoran dalam proyek.</p><div class="border-t pt-3"><div class="flex justify-between text-xs"><span class="text-slate-500">Total nilai</span><b id="community-bill-total">Rp0</b></div><div class="flex justify-between text-xs mt-2"><span class="text-slate-500">Sudah ditagihkan</span><b id="community-bill-invoiced">Rp0</b></div><div class="flex justify-between text-xs mt-2"><span class="text-slate-500">Sisa belum ditagihkan</span><b id="community-bill-open" class="text-amber-600">Rp0</b></div></div><button type="button" onclick="communityPreviewInvoice()" class="w-full bg-slate-900 text-white rounded-xl py-3 text-xs font-bold"><i class="fa-solid fa-file-invoice mr-1"></i>Buat Invoice</button><div id="community-invoice-list" class="border-t pt-2"><p class="text-[10px] text-slate-400">Belum ada invoice untuk proyek ini.</p></div><div id="community-owner-close" class="hidden border-t pt-3"><button onclick="communityCloseProject()" class="w-full border border-rose-200 text-rose-600 rounded-xl py-2.5 text-xs font-bold">Tutup Proyek (Owner)</button></div></div>
                     </div>
                     <div id="community-size-panel" class="bg-white rounded-xl border overflow-hidden shadow-sm"><div class="p-3 border-b"><h4 class="font-extrabold text-sm">Rekap Ukuran & Produk</h4><p class="text-[10px] text-slate-500 mt-1">Akumulasi dari semua setoran, dipisahkan per produk dan varian.</p></div><div id="community-size-summary" class="p-4 overflow-x-auto"></div></div>
                     <div id="community-batch-panel" class="bg-white rounded-xl border p-3 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="font-extrabold text-sm">Alokasi Batch Produksi</h4><p class="text-[10px] text-slate-500">Pilih setoran dan tentukan qty yang akan masuk ke batch berikutnya.</p></div><button onclick="communityCreateBatch()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-[11px] font-bold">Buat Batch dari Pilihan</button></div><p class="text-[10px] text-slate-500 mt-2">Kontrol alokasi qty tersedia pada setiap kartu setoran di atas. Qty yang belum dialokasikan tetap berada di antrean.</p></div><div id="community-history-panel" class="bg-white rounded-xl border p-3 shadow-sm"><h4 class="font-extrabold text-sm">Aktivitas Proyek</h4><p class="text-[10px] text-slate-500 mt-1">Riwayat setoran dan perubahan jumlah tercantum pada kartu masing-masing setoran selama tahap pratinjau.</p></div><div id="community-deposit-form" class="hidden bg-white rounded-xl border p-4 space-y-3"><div class="flex justify-between items-center"><h4 class="font-extrabold">Input Setoran Baru</h4><button onclick="communityCloseDepositForm()" class="text-slate-400"><i class="fa-solid fa-xmark"></i></button></div><div class="grid sm:grid-cols-2 gap-3"><label class="text-xs font-bold">Nama produk<input id="community-new-product" class="mt-1 w-full border rounded-lg p-2.5" placeholder="Contoh: Kaos komunitas"></label><label class="text-xs font-bold">Bahan / spesifikasi<input id="community-new-fabric" class="mt-1 w-full border rounded-lg p-2.5" placeholder="Cotton Combed 24S"></label><label class="text-xs font-bold">Ukuran<input id="community-new-size" class="mt-1 w-full border rounded-lg p-2.5" placeholder="M"></label><label class="text-xs font-bold">Jumlah (pcs)<input id="community-new-qty" type="number" min="1" class="mt-1 w-full border rounded-lg p-2.5" placeholder="25"></label><label class="text-xs font-bold">Harga per pcs (Rp)<input id="community-new-price" type="number" min="0" class="mt-1 w-full border rounded-lg p-2.5" placeholder="65000"></label><label class="text-xs font-bold">Tanggal setoran<input id="community-new-date" type="date" class="mt-1 w-full border rounded-lg p-2.5"></label></div><p class="text-[10px] text-amber-700 bg-amber-50 p-3 rounded-lg">Harga disimpan sebagai snapshot transaksi. Integrasi katalog produk utama dikerjakan pada tahap berikutnya.</p><div class="flex justify-end gap-2"><button onclick="communityCloseDepositForm()" class="px-4 py-2 border rounded-lg text-xs font-bold">Batal</button><button onclick="communitySaveDepositDemo()" class="px-4 py-2 bg-brand-600 text-white rounded-lg text-xs font-bold">Simpan setoran</button></div></div>
@@ -6794,7 +6794,7 @@
             communityLoading=true;
             try{
                 const {data,error}=await supabaseClient.from('community_projects')
-                    .select('*, community_deposits(*, community_deposit_items(*)), community_production_batches(*, community_batch_allocations(*))')
+                    .select('*, community_deposits(*, community_deposit_items(*)), community_production_batches(*, community_batch_allocations(*)), community_invoices(*, community_invoice_items(*), community_invoice_payments(*))')
                     .order('created_at',{ascending:false});
                 if(error)throw sbError(error,'Gagal memuat Order Komunitas.');
                 communityProjects=(data||[]).map(p=>{
@@ -6810,6 +6810,7 @@
                     return {id:p.project_id,code:p.project_code,name:p.project_name,customer:p.customer_name,phone:p.customer_phone||'',
                         deadline:p.deadline||'',status:communityStatusLabel(p.status),statusCode:p.status,
                         billing:p.billing_mode==='DEPOSIT'?'deposit':'project',deposits,
+                        invoices:(p.community_invoices||[]).map(inv=>({id:inv.invoice_id,number:inv.invoice_number,scope:inv.billing_scope,depositId:inv.deposit_id,status:inv.status,total:Number(inv.total_amount||0),items:inv.community_invoice_items||[],payments:(inv.community_invoice_payments||[]).map(pay=>({date:pay.payment_date,payer:pay.payer_name,amount:Number(pay.amount||0),method:pay.method}))})),
                         batches:(p.community_production_batches||[]).map(b=>({id:b.batch_id,code:b.batch_code,status:b.status}))};
                 });
                 communityRenderProjects();communityUpdateKpis();
@@ -6826,7 +6827,7 @@
             const pending=deposits.filter(d=>communityAllocated(d)<Number(d.qty||0)).length;
             const value=communityProjects.reduce((a,p)=>a+communityTotals(p).value,0);
             const batches=communityProjects.reduce((a,p)=>a+(p.batches||[]).length,0);
-            const balance=communityProjects.reduce((a,p)=>{const t=communityTotals(p);const billed=p.billing==='project'?t.value:p.deposits.filter(d=>d.invoiced).reduce((x,d)=>x+d.qty*d.price,0);return a+Math.max(0,t.value-billed);},0);
+            const balance=communityProjects.reduce((a,p)=>{const t=communityTotals(p);const billed=(p.invoices||[]).reduce((x,inv)=>x+Number(inv.total||0),0);return a+Math.max(0,t.value-billed);},0);
             document.getElementById('community-kpi-projects').textContent=active.length;
             document.getElementById('community-kpi-deposits').textContent=deposits.length;
             document.getElementById('community-kpi-qty').textContent=qty.toLocaleString('id-ID')+' pcs';
@@ -6861,13 +6862,14 @@
             document.getElementById('community-deposit-list').innerHTML=p.deposits.map(d=>'<div class="p-4 flex flex-wrap items-center justify-between gap-3"><div class="flex items-start gap-3"><input type="checkbox" class="community-batch-check mt-1 accent-emerald-600" data-deposit="'+communityEsc(d.id)+'" '+(communityAllocated(d)>=Number(d.qty||0)?'disabled checked':'')+'><div><b class="text-xs">'+communityEsc(d.depositCode)+' · '+communityEsc(d.product)+'</b><p class="text-[10px] text-slate-500 mt-1">'+communityEsc(d.date)+' · '+communityEsc(d.fabric)+' · Ukuran '+communityEsc(d.size)+'</p><p class="text-[10px] text-slate-500 mt-1">'+d.qty+' pcs × '+communityMoney(d.price)+'</p></div></div><div class="text-right"><b class="text-xs">'+communityMoney(d.qty*d.price)+'</b><p class="text-[10px] mt-1 '+(communityAllocated(d)>=Number(d.qty||0)?'text-emerald-600':'text-amber-600')+'">'+communityAllocated(d)+'/'+d.qty+' pcs masuk batch · '+Math.max(0,d.qty-communityAllocated(d))+' pcs tersedia</p><div class="flex items-center justify-end gap-1 mt-1"><input type="number" min="1" max="'+Math.max(0,d.qty-communityAllocated(d))+'" value="'+Math.max(0,d.qty-communityAllocated(d))+'" class="community-batch-qty w-20 border rounded px-2 py-1 text-[10px]" data-deposit="'+communityEsc(d.id)+'" '+(communityAllocated(d)>=Number(d.qty||0)?'disabled':'')+'><span class="text-[9px] text-slate-400">qty batch</span></div><button onclick="communityReviseDeposit(\''+d.id+'\')" class="text-[10px] text-brand-600 font-bold mt-1">Revisi</button></div></div>').join('');
             const by={};p.deposits.forEach(d=>{const k=d.product+'|'+d.fabric+'|'+d.size;by[k]=(by[k]||0)+d.qty;});
             document.getElementById('community-size-summary').innerHTML='<table class="w-full min-w-[500px] text-xs"><thead><tr class="text-left text-slate-500"><th class="p-2">Produk</th><th class="p-2">Bahan</th><th class="p-2">Ukuran</th><th class="p-2 text-right">Total Qty</th></tr></thead><tbody>'+Object.entries(by).map(([k,v])=>{const a=k.split('|');return '<tr class="border-t"><td class="p-2 font-semibold">'+communityEsc(a[0])+'</td><td class="p-2">'+communityEsc(a[1])+'</td><td class="p-2">'+communityEsc(a[2])+'</td><td class="p-2 text-right font-bold">'+v+'</td></tr>';}).join('')+'</tbody></table>';
-            const billed=p.billing==='project'?t.value:p.deposits.filter(d=>d.invoiced).reduce((a,d)=>a+d.qty*d.price,0);
+            const billed=(p.invoices||[]).reduce((a,inv)=>a+Number(inv.total||0),0);
             document.getElementById('community-billing-project').className='border-2 rounded-xl p-3 text-[10px] font-bold '+(p.billing==='project'?'border-brand-500 bg-brand-50 text-brand-700':'border text-slate-600');
             document.getElementById('community-billing-deposit').className='border-2 rounded-xl p-3 text-[10px] font-bold '+(p.billing==='deposit'?'border-brand-500 bg-brand-50 text-brand-700':'border text-slate-600');
             document.getElementById('community-billing-note').textContent=p.billing==='project'?'Tagihan akumulasi seluruh setoran dalam proyek.':'Tagihan dibuat terpisah untuk setiap setoran.';
             document.getElementById('community-bill-total').textContent=communityMoney(t.value);
             document.getElementById('community-bill-invoiced').textContent=communityMoney(billed);
             document.getElementById('community-bill-open').textContent=communityMoney(Math.max(0,t.value-billed));
+            communityRenderInvoices(p);
         }
         function communityBackToProjects(){communitySelectedId=null;document.getElementById('community-project-detail').classList.add('hidden');document.getElementById('community-project-list-panel').classList.remove('hidden');communityRenderProjects();}
         function communityShowCreateProject(){document.getElementById('community-create-project-panel').classList.remove('hidden');document.getElementById('community-project-detail').classList.add('hidden');document.getElementById('community-project-list-panel').classList.add('hidden');}
@@ -6931,7 +6933,47 @@
                 await communityLoadProjects();communityOpenProject(p.id);
             }catch(err){showToast('Metode tagihan gagal disimpan: '+err.message,'error');}
         }
-        function communityPreviewInvoice(){const p=communityProjects.find(x=>x.id===communitySelectedId);if(!p)return;showToast('Pengaturan metode tagihan tersimpan. Pembuatan invoice dan pembayaran akan diintegrasikan pada tahap berikutnya.','info');}
+        function communityRenderInvoices(p){
+            const el=document.getElementById('community-invoice-list');if(!el)return;
+            const invoices=p.invoices||[];
+            el.innerHTML=invoices.length?invoices.map(inv=>{
+                const paid=inv.payments.reduce((a,x)=>a+x.amount,0),due=Math.max(0,inv.total-paid);
+                const label=inv.status==='PAID'?'Lunas':inv.status==='PARTIAL'?'Dibayar sebagian':inv.status==='VOID'?'Dibatalkan':'Belum dibayar';
+                return '<div class="border rounded-lg p-3 mt-2"><div class="flex items-start justify-between gap-2"><div><b class="text-[11px]">'+communityEsc(inv.number)+'</b><p class="text-[10px] text-slate-500 mt-1">'+(inv.scope==='PROJECT'?'Seluruh proyek':'Per setoran')+' · '+inv.payments.length+' pembayaran</p></div><span class="text-[9px] font-bold px-2 py-1 rounded-full '+(inv.status==='PAID'?'bg-emerald-100 text-emerald-700':inv.status==='PARTIAL'?'bg-amber-100 text-amber-700':'bg-slate-100 text-slate-600')+'">'+label+'</span></div><div class="grid grid-cols-3 gap-2 mt-3 text-[10px]"><div><span class="text-slate-400">Nilai</span><b class="block">'+communityMoney(inv.total)+'</b></div><div><span class="text-slate-400">Dibayar</span><b class="block">'+communityMoney(paid)+'</b></div><div><span class="text-slate-400">Sisa</span><b class="block">'+communityMoney(due)+'</b></div></div>'+(inv.status!=='PAID'&&inv.status!=='VOID'?'<button onclick="communityRecordInvoicePayment(\\''+inv.id+'\\')" class="mt-3 w-full rounded-lg bg-emerald-600 text-white py-2 text-[10px] font-bold">Catat Pembayaran</button>':'')+'</div>';
+            }).join(''):'<p class="text-[10px] text-slate-400 mt-2">Belum ada invoice untuk proyek ini.</p>';
+        }
+        async function communityPreviewInvoice(){
+            const p=communityProjects.find(x=>x.id===communitySelectedId);if(!p)return;
+            let depositId=null;
+            if(p.billing==='deposit'){
+                const code=prompt('Masukkan kode setoran yang akan ditagihkan:\\n'+p.deposits.map(d=>d.depositCode).join(', '));
+                if(code===null)return;
+                const d=p.deposits.find(x=>x.depositCode.toLowerCase()===code.trim().toLowerCase());
+                if(!d){showToast('Kode setoran tidak ditemukan.','error');return;}
+                depositId=d.depositId;
+            }
+            try{
+                const {data,error}=await supabaseClient.rpc('community_create_invoice',{p_project_id:p.id,p_deposit_id:depositId});
+                if(error)throw sbError(error,'Gagal membuat invoice.');
+                await communityLoadProjects();communityOpenProject(p.id);
+                showToast('Invoice berhasil dibuat dan tersimpan.','success');
+            }catch(err){showToast('Invoice gagal dibuat: '+err.message,'error');}
+        }
+        async function communityRecordInvoicePayment(invoiceId){
+            const p=communityProjects.find(x=>x.id===communitySelectedId),inv=p?.invoices.find(x=>x.id===invoiceId);if(!inv)return;
+            const paid=inv.payments.reduce((a,x)=>a+x.amount,0),due=Math.max(0,inv.total-paid);
+            const raw=prompt('Nominal pembayaran (sisa '+communityMoney(due)+'):',String(due));if(raw===null)return;
+            const amount=Number(raw);if(!Number.isFinite(amount)||amount<=0||amount>due){showToast('Nominal pembayaran tidak valid atau melebihi sisa tagihan.','error');return;}
+            const payer=prompt('Nama pembayar:');if(payer===null)return;
+            if(!payer.trim()){showToast('Nama pembayar wajib diisi.','error');return;}
+            const method=prompt('Metode pembayaran (TRANSFER/TUNAI):','TRANSFER');if(method===null)return;
+            try{
+                const {error}=await supabaseClient.rpc('community_record_invoice_payment',{p_invoice_id:invoiceId,p_payment_date:new Date().toISOString().slice(0,10),p_payer_name:payer.trim(),p_amount:amount,p_method:method.trim()||'TRANSFER',p_note:null});
+                if(error)throw sbError(error,'Gagal mencatat pembayaran.');
+                await communityLoadProjects();communityOpenProject(p.id);
+                showToast('Pembayaran berhasil dicatat.','success');
+            }catch(err){showToast('Pembayaran gagal dicatat: '+err.message,'error');}
+        }
         async function communityReviseDeposit(id){
             const p=communityProjects.find(x=>x.id===communitySelectedId),d=p?.deposits.find(x=>x.id===id);if(!d)return;
             const next=prompt('Qty baru untuk '+d.depositCode+'. Qty saat ini: '+d.qty,String(d.qty));if(next===null)return;
