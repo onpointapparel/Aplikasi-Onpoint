@@ -55,17 +55,24 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 select public.community_create_invoice(current_setting('test.community_project_id')::uuid,null) as invoice_id \gset
 select set_config('test.community_invoice_id', :'invoice_id', false);
 select public.community_record_invoice_payment(current_setting('test.community_invoice_id')::uuid,current_date,'Pembayar CI',200000,'TRANSFER','DP pertama');
-do $ begin
+do $test$ begin
   begin
     perform public.community_record_invoice_payment(current_setting('test.community_invoice_id')::uuid,current_date,'Pembayar CI',800000,'TRANSFER','Pembayaran berlebih');
     raise exception 'Community overpayment was accepted';
   exception when others then
     if sqlerrm='Community overpayment was accepted' then raise; end if;
   end;
-end $;
+end $test$;
 select public.community_record_invoice_payment(current_setting('test.community_invoice_id')::uuid,current_date,'Pembayar CI',700000,'TRANSFER','Pelunasan');
-do $ declare v text; n integer;
+do $test$ declare v text; n integer;
 begin
+ begin
+   update public.community_projects set billing_mode='DEPOSIT'
+   where project_id=current_setting('test.community_project_id')::uuid;
+   raise exception 'Billing mode changed after invoice issuance';
+ exception when others then
+   if sqlerrm='Billing mode changed after invoice issuance' then raise; end if;
+ end;
  select status into v from public.community_invoices where invoice_id=current_setting('test.community_invoice_id')::uuid;
  select count(*) into n from public.community_invoice_payments where invoice_id=current_setting('test.community_invoice_id')::uuid;
  if v<>'PAID' or n<>2 then raise exception 'Community invoice partial payment settlement failed'; end if;
@@ -75,7 +82,7 @@ begin
  exception when others then
    if sqlerrm='Duplicate Community project invoice was accepted' then raise; end if;
  end;
-end $;
+end $test$;
 reset role;
 
 -- Production can read but cannot create projects.
