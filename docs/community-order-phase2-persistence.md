@@ -1,0 +1,31 @@
+# Community Order Phase 2 — Persistence foundation
+
+Status: **draft committed for review; not deployed to Supabase**.
+
+## Scope
+This additive migration introduces a separate persistence model for Community Order. It does not modify `orders`, `order_items`, `payments`, employee payroll tables, existing Project Order tables, or existing customer records.
+
+## Data model
+- `community_projects`: project/customer snapshot, deadline, status, and billing mode.
+- `community_deposits`: dated deposit events within a project.
+- `community_deposit_items`: product/fabric/size/quantity and immutable unit-price snapshot. One deposit can contain multiple item rows even though the current UI captures one item at a time.
+- `community_deposit_revisions`: append-only before/after quantity history with required reason and actor.
+- `community_production_batches`: production batch headers.
+- `community_batch_allocations`: partial quantity allocation from a deposit item to a batch.
+
+## Authorization
+RLS is enabled on all six tables. The role helper resolves the active authenticated user's role from `public.users`. Owner and CS can manage Community Order records; Owner, CS, and Produksi can read them. This is deliberately scoped to these new tables and does not attempt to fix existing application-wide RLS policies.
+
+## Integrity
+- Foreign keys prevent deleting projects/deposits/items that have downstream records.
+- Quantity and price checks reject invalid values.
+- Batch allocations must belong to the same project as their deposit item.
+- The allocation trigger locks the source item and rejects aggregate allocation above its deposited quantity, including concurrent allocation attempts.
+
+## Important implementation boundary
+The current Community Order UI is still a browser-only preview. This migration is only the persistence foundation. The UI must not be switched to live writes until the client mapping, transactional deposit/revision/batch operations, and isolated role tests are complete. Invoice/payment and payroll integration remain later phases; no duplicate invoice or payroll rows are created by this schema.
+
+## Deployment safety
+- Do not run this migration against production as part of this commit.
+- No Supabase SQL was executed by this work.
+- Production deployment requires a verified restorable backup, isolated test project validation, review of the exact SQL, and separate explicit approval.
