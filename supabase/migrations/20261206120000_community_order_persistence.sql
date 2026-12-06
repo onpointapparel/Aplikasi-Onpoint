@@ -284,14 +284,138 @@ grant execute on function public.community_create_batch(uuid,date,jsonb) to auth
 grant execute on function public.community_close_project(uuid) to authenticated;
 
 
+
+-- Community invoices and payments are isolated from the legacy regular-order payments ledger.
+create table if not exists public.community_invoices (
+  invoice_id uuid primary key default gen_random_uuid(),
+  invoice_number text not null unique default ('KOM-' || to_char(now(),'YYYYMMDD') || '-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,6))),
+  project_id uuid not null references public.community_projects(project_id) on delete restrict,
+  billing_scope text not null check (billing_scope in ('PROJECT','DEPOSIT')),
+  deposit_id uuid references public.community_deposits(deposit_id) on delete restrict,
+  status text not null default 'ISSUED' check (status in ('ISSUED','PARTIAL','PAID','VOID')),
+  total_amount numeric(14,2) not null check (total_amount > 0),
+  issued_at timestamptz not null default now(),
+  created_by uuid not null default auth.uid() references auth.users(id),
+  created_at timestamptz not null default now(),
+  check ((billing_scope='PROJECT' and deposit_id is null) or (billing_scope='DEPOSIT' and deposit_id is not null))
+);
+create unique index if not exists uq_community_invoice_project_scope
+  on public.community_invoices(project_id) where billing_scope='PROJECT';
+create unique index if not exists uq_community_invoice_deposit_scope
+  on public.community_invoices(deposit_id) where billing_scope='DEPOSIT';
+create index if not exists idx_community_invoices_project on public.community_invoices(project_id,issued_at desc);
+
+create table if not exists public.community_invoice_items (
+  invoice_item_id uuid primary key default gen_random_uuid(),
+  invoice_id uuid not null references public.community_invoices(invoice_id) on delete restrict,
+  deposit_item_id uuid not null references public.community_deposit_items(deposit_item_id) on delete restrict,
+  product_name text not null,
+  fabric_name text not null default '',
+  size_label text not null,
+  quantity integer not null check (quantity > 0),
+  unit_price numeric(14,2) not null check (unit_price >= 0),
+  line_total numeric(14,2) not null check (line_total >= 0),
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_community_invoice_items_invoice on public.community_invoice_items(invoice_id);
+
+create table if not exists public.community_invoice_payments (
+  payment_id uuid primary key default gen_random_uuid(),
+  invoice_id uuid not null references public.community_invoices(invoice_id) on delete restrict,
+  payment_date date not null default current_date,
+  payer_name text not null check (length(trim(payer_name)) > 0),
+  amount numeric(14,2) not null check (amount > 0),
+  method text not null default 'TRANSFER',
+  note text,
+  created_by uuid not null default auth.uid() references auth.users(id),
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_community_invoice_payments_invoice on public.community_invoice_payments(invoice_id,payment_date);
+
+alter table public.community_invoices enable row level security;
+alter table public.community_invoice_items enable row level security;
+alter table public.community_invoice_payments enable row level security;
+create policy community_invoices_select_team on public.community_invoices
+  for select to authenticated using (public.community_current_role() in ('owner','cs','produksi'));
+create policy community_invoice_items_select_team on public.community_invoice_items
+  for select to authenticated using (public.community_current_role() in ('owner','cs','produksi'));
+create policy community_invoice_payments_select_team on public.community_invoice_payments
+  for select to authenticated using (public.community_current_role() in ('owner','cs','produksi'));
+
+create or replace function public.community_create_invoice(p_project_id uuid,p_deposit_id uuid default null)
+returns uuid language plpgsql security definer set search_path=public as $invoice$
+declare
+  v_project public.community_projects%rowtype;
+  v_invoice_id uuid;
+  v_scope text;
+  v_total numeric(14,2);
+begin
+  if public.community_current_role() not in ('owner','cs') then raise exception 'Akses ditolak.'; end if;
+  select * into v_project from public.community_projects where project_id=p_project_id for update;
+  if not found or v_project.status='CLOSED' then raise exception 'Proyek tidak ditemukan atau sudah ditutup.'; end if;
+  if v_project.billing_mode='PROJECT' then
+    if p_deposit_id is not null then raise exception 'Mode invoice proyek tidak menerima ID setoran.'; end if;
+    v_scope := 'PROJECT';
+    select coalesce(sum(i.quantity*i.unit_price),0) into v_total
+    from public.community_deposit_items i join public.community_deposits d on d.deposit_id=i.deposit_id
+    where d.project_id=p_project_id;
+  else
+    if p_deposit_id is null then raise exception 'Pilih setoran untuk membuat invoice.'; end if;
+    if not exists(select 1 from public.community_deposits where deposit_id=p_deposit_id and project_id=p_project_id) then
+      raise exception 'Setoran tidak ditemukan pada proyek ini.';
+    end if;
+    v_scope := 'DEPOSIT';
+    select coalesce(sum(i.quantity*i.unit_price),0) into v_total
+    from public.community_deposit_items i where i.deposit_id=p_deposit_id;
+  end if;
+  if v_total <= 0 then raise exception 'Nilai invoice harus lebih dari nol.'; end if;
+  insert into public.community_invoices(project_id,billing_scope,deposit_id,total_amount)
+  values(p_project_id,v_scope,p_deposit_id,v_total) returning invoice_id into v_invoice_id;
+  insert into public.community_invoice_items(invoice_id,deposit_item_id,product_name,fabric_name,size_label,quantity,unit_price,line_total)
+  select v_invoice_id,i.deposit_item_id,i.product_name,i.fabric_name,i.size_label,i.quantity,i.unit_price,(i.quantity*i.unit_price)
+  from public.community_deposit_items i
+  join public.community_deposits d on d.deposit_id=i.deposit_id
+  where d.project_id=p_project_id and (v_scope='PROJECT' or d.deposit_id=p_deposit_id);
+  return v_invoice_id;
+end $invoice$;
+
+create or replace function public.community_record_invoice_payment(
+  p_invoice_id uuid,p_payment_date date,p_payer_name text,p_amount numeric,p_method text default 'TRANSFER',p_note text default null
+) returns uuid language plpgsql security definer set search_path=public as $payment$
+declare
+  v_invoice public.community_invoices%rowtype;
+  v_paid numeric(14,2);
+  v_payment_id uuid;
+begin
+  if public.community_current_role() not in ('owner','cs') then raise exception 'Akses ditolak.'; end if;
+  select * into v_invoice from public.community_invoices where invoice_id=p_invoice_id for update;
+  if not found or v_invoice.status='VOID' then raise exception 'Invoice tidak ditemukan atau sudah dibatalkan.'; end if;
+  if p_amount is null or p_amount<=0 or length(trim(coalesce(p_payer_name,'')))=0 then raise exception 'Nominal dan nama pembayar wajib valid.'; end if;
+  select coalesce(sum(amount),0) into v_paid from public.community_invoice_payments where invoice_id=p_invoice_id;
+  if v_paid+p_amount>v_invoice.total_amount then raise exception 'Pembayaran melebihi sisa tagihan.'; end if;
+  insert into public.community_invoice_payments(invoice_id,payment_date,payer_name,amount,method,note)
+  values(p_invoice_id,coalesce(p_payment_date,current_date),trim(p_payer_name),p_amount,coalesce(nullif(trim(p_method),''),'TRANSFER'),p_note)
+  returning payment_id into v_payment_id;
+  update public.community_invoices set status=case when v_paid+p_amount=v_invoice.total_amount then 'PAID' else 'PARTIAL' end
+  where invoice_id=p_invoice_id;
+  return v_payment_id;
+end $payment$;
+
+revoke all on function public.community_create_invoice(uuid,uuid) from public;
+revoke all on function public.community_record_invoice_payment(uuid,date,text,numeric,text,text) from public;
+grant execute on function public.community_create_invoice(uuid,uuid) to authenticated;
+grant execute on function public.community_record_invoice_payment(uuid,date,text,numeric,text,text) to authenticated;
+
 -- Explicit Data API privileges; RLS remains the row-level authority.
 revoke all on public.community_projects, public.community_deposits,
   public.community_deposit_items, public.community_deposit_revisions,
-  public.community_production_batches, public.community_batch_allocations
+  public.community_production_batches, public.community_batch_allocations,
+  public.community_invoices, public.community_invoice_items, public.community_invoice_payments
 from anon, public;
 grant select on public.community_projects, public.community_deposits,
   public.community_deposit_items, public.community_deposit_revisions,
-  public.community_production_batches, public.community_batch_allocations
+  public.community_production_batches, public.community_batch_allocations,
+  public.community_invoices, public.community_invoice_items, public.community_invoice_payments
 to authenticated;
 grant insert, update, delete on public.community_projects, public.community_deposits,
   public.community_deposit_items, public.community_production_batches,
