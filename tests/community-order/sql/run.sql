@@ -1,8 +1,5 @@
 \set ON_ERROR_STOP on
--- Runs only in the isolated Supabase local CI database after the ONPOINT core fixture
--- and Project Order migration. Never run against production.
-
--- The Community Order FK references Auth identities, not just public role mappings.
+-- Isolated local Supabase CI only. Never run against production.
 insert into auth.users(id,aud,role)
 values
  ('00000000-0000-0000-0000-000000000001','authenticated','authenticated'),
@@ -10,40 +7,41 @@ values
  ('00000000-0000-0000-0000-000000000003','authenticated','authenticated')
 on conflict (id) do nothing;
 
--- CS can create a project and its first deposit atomically.
+-- CS creates a project and its first deposit through the transactional RPC.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 insert into public.community_projects(project_name,customer_name,customer_phone)
 values ('Uji Komunitas','Komunitas CI','08123456789')
 returning project_id \gset
 select public.community_add_deposit(
- current_setting('test.community_project_id')::uuid,current_date,'Jersey','Dryfit','M',10,75000
+ :'project_id'::uuid,current_date,'Jersey','Dryfit','M',10,75000
 ) as item_id \gset
-reset role;
 select set_config('test.community_project_id', :'project_id', false);
 select set_config('test.community_item_id', :'item_id', false);
+reset role;
 
--- CS revision is audited, and already allocated quantity is protected.
+-- Revision is audited and must not reduce quantity below prior allocations.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-select public.community_revise_deposit_item(current_setting('test.community_item_id')::uuid,12,'Tambahan pesanan') ;
+select public.community_revise_deposit_item(current_setting('test.community_item_id')::uuid,12,'Tambahan pesanan');
 do $$ declare n integer; old_q integer; new_q integer;
 begin
  select count(*),min(old_quantity),min(new_quantity) into n,old_q,new_q
- from public.community_deposit_revisions where deposit_item_id=:'item_id'::uuid;
+ from public.community_deposit_revisions
+ where deposit_item_id=current_setting('test.community_item_id')::uuid;
  if n<>1 or old_q<>10 or new_q<>12 then raise exception 'Community revision audit failed'; end if;
 end $$;
 reset role;
 
--- A partial allocation is accepted; aggregate over-allocation is rejected.
+-- Partial allocation is accepted; over-allocation must be rejected.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-select public.community_create_batch(:'project_id'::uuid,current_date,
+select public.community_create_batch(current_setting('test.community_project_id')::uuid,current_date,
  jsonb_build_array(jsonb_build_object('deposit_item_id',current_setting('test.community_item_id'),'quantity',4)));
 do $$ begin
   begin
-    perform public.community_create_batch(:'project_id'::uuid,current_date,
-      jsonb_build_array(jsonb_build_object('deposit_item_id',:'item_id'::text,'quantity',9)));
+    perform public.community_create_batch(current_setting('test.community_project_id')::uuid,current_date,
+      jsonb_build_array(jsonb_build_object('deposit_item_id',current_setting('test.community_item_id'),'quantity',9)));
     raise exception 'Community over-allocation was accepted';
   exception when others then
     if sqlerrm='Community over-allocation was accepted' then raise; end if;
@@ -51,12 +49,13 @@ do $$ begin
 end $$;
 reset role;
 
--- Production can read the project but cannot write or revise its records.
+-- Production can read but cannot create projects.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
 do $$ declare n integer;
 begin
- select count(*) into n from public.community_projects where project_id=:'project_id'::uuid;
+ select count(*) into n from public.community_projects
+ where project_id=current_setting('test.community_project_id')::uuid;
  if n<>1 then raise exception 'Production role cannot read Community Order project'; end if;
  begin
    insert into public.community_projects(project_name,customer_name)
@@ -71,11 +70,12 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 update public.community_deposit_revisions set reason='tampered'
-where deposit_item_id=:'item_id'::uuid;
+where deposit_item_id=current_setting('test.community_item_id')::uuid;
 do $$ declare n integer;
 begin
  select count(*) into n from public.community_deposit_revisions
- where deposit_item_id=:'item_id'::uuid and reason='Tambahan pesanan';
+ where deposit_item_id=current_setting('test.community_item_id')::uuid
+   and reason='Tambahan pesanan';
  if n<>1 then raise exception 'Community revision history was mutable'; end if;
 end $$;
 reset role;
@@ -83,12 +83,12 @@ reset role;
 -- Owner alone can close a project.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
-select public.community_close_project(:'project_id'::uuid);
+select public.community_close_project(current_setting('test.community_project_id')::uuid);
 reset role;
 do $$ begin
- if (select status from public.community_projects where project_id=:'project_id'::uuid)<>'CLOSED' then
+ if (select status from public.community_projects
+     where project_id=current_setting('test.community_project_id')::uuid)<>'CLOSED' then
    raise exception 'Owner project close failed';
  end if;
 end $$;
-
 \echo 'Community Order persistence tests passed'
