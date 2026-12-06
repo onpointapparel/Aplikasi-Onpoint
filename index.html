@@ -6827,7 +6827,7 @@
             const pending=deposits.filter(d=>communityAllocated(d)<Number(d.qty||0)).length;
             const value=communityProjects.reduce((a,p)=>a+communityTotals(p).value,0);
             const batches=communityProjects.reduce((a,p)=>a+(p.batches||[]).length,0);
-            const balance=communityProjects.reduce((a,p)=>{const t=communityTotals(p);const billed=(p.invoices||[]).reduce((x,inv)=>x+Number(inv.total||0),0);return a+Math.max(0,t.value-billed);},0);
+            const balance=communityProjects.reduce((a,p)=>{const t=communityTotals(p);const paid=(p.invoices||[]).reduce((x,inv)=>x+inv.payments.reduce((y,pay)=>y+Number(pay.amount||0),0),0);return a+Math.max(0,t.value-paid);},0);
             document.getElementById('community-kpi-projects').textContent=active.length;
             document.getElementById('community-kpi-deposits').textContent=deposits.length;
             document.getElementById('community-kpi-qty').textContent=qty.toLocaleString('id-ID')+' pcs';
