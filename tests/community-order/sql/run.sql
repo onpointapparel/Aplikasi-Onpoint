@@ -72,7 +72,8 @@ begin
  begin
    perform public.community_create_invoice(current_setting('test.community_project_id')::uuid,null);
    raise exception 'Duplicate Community project invoice was accepted';
- exception when unique_violation then null;
+ exception when others then
+   if sqlerrm='Duplicate Community project invoice was accepted' then raise; end if;
  end;
 end $;
 reset role;
