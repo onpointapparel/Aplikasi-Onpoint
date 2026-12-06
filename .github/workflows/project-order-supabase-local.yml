@@ -24,7 +24,7 @@ jobs:
       - name: Start isolated local Supabase stack without auto-applying ONPOINT migration
         shell: bash
         run: |
-          mapfile -t migration_files < <(find supabase/migrations -maxdepth 1 -type f \\( -name '*_project_order_complete.sql' -o -name '*_community_order_persistence.sql' \\) -print)
+          mapfile -t migration_files < <(find supabase/migrations -maxdepth 1 -type f \( -name '*_project_order_complete.sql' -o -name '*_community_order_persistence.sql' \) -print)
           if [[ "${#migration_files[@]}" -ne 2 ]]; then echo 'Expected Project Order and Community Order migrations'; exit 1; fi
           mkdir -p /tmp/onpoint-migration-hold
           restore_migrations() { for file in "${migration_files[@]}"; do [[ -f "/tmp/onpoint-migration-hold/$(basename "$file")" ]] && mv "/tmp/onpoint-migration-hold/$(basename "$file")" "$file"; done; }
