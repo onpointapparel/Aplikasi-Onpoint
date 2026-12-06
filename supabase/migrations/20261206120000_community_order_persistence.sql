@@ -335,10 +335,13 @@ create index if not exists idx_community_invoice_payments_invoice on public.comm
 alter table public.community_invoices enable row level security;
 alter table public.community_invoice_items enable row level security;
 alter table public.community_invoice_payments enable row level security;
+drop policy if exists community_invoices_select_team on public.community_invoices;
 create policy community_invoices_select_team on public.community_invoices
   for select to authenticated using (public.community_current_role() in ('owner','cs','produksi'));
+drop policy if exists community_invoice_items_select_team on public.community_invoice_items;
 create policy community_invoice_items_select_team on public.community_invoice_items
   for select to authenticated using (public.community_current_role() in ('owner','cs','produksi'));
+drop policy if exists community_invoice_payments_select_team on public.community_invoice_payments;
 create policy community_invoice_payments_select_team on public.community_invoice_payments
   for select to authenticated using (public.community_current_role() in ('owner','cs','produksi'));
 
