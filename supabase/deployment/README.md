@@ -3,8 +3,10 @@
 **Status: SIAP DITINJAU, BELUM DITERAPKAN.** Semua berkas berada di branch `feature/project-order`. Tidak ada koneksi atau perubahan ke database Supabase produksi dari proses penyusunan ini.
 
 ## Isi paket
-- `project_order_preflight.sql`: pemeriksaan kompatibilitas read-only.
-- `project_order_apply.sql`: paket gabungan empat draft SQL dalam satu transaksi PostgreSQL, dapat dijalankan melalui SQL Editor atau psql.
+- `project_order_preflight.sql`: pemeriksaan kompatibilitas Project Order secara read-only.
+- `project_order_apply.sql`: paket Project Order dalam satu transaksi PostgreSQL.
+- `community_order_preflight.sql`: pemeriksaan read-only prasyarat Community Order setelah Project Order.
+- `community_order_apply.sql`: paket gabungan tiga migrasi Community Order (persistensi, payroll bridge, dan immutability) dalam satu transaksi PostgreSQL.
 - `project_order_rollback.sql`: rollback konservatif yang menolak menghapus data Project Order/riwayat payroll. Kolom `orders.order_type` sengaja dipertahankan.
 - `../drafts/`: sumber SQL per modul yang tetap dipertahankan untuk audit.
 
@@ -16,8 +18,10 @@ Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase
 2. Jadwalkan maintenance window. Hentikan sementara input order, payroll, dan pencatatan produksi.
 3. Buat backup penuh database melalui Supabase Dashboard (backup/PITR sesuai paket) dan ekspor tabel terkait: `orders`, `order_items`, `users`, `employees`, `payroll_periods`, `payroll_items`, `payroll_payments`. Simpan backup di luar project dan uji bahwa file dapat dibaca.
 4. Jalankan `project_order_preflight.sql` dengan koneksi database yang benar. Jika ada error, STOP. Jangan mengakali pemeriksaan.
-5. Jalankan seluruh isi `project_order_apply.sql` melalui Supabase SQL Editor atau psql sebagai role migrasi yang berwenang. File ini SQL biasa (bukan perintah shell) dan seluruh DDL berada dalam satu transaksi. Jangan jalankan potongan draft satu per satu.
-6. Jalankan checklist validasi di bawah. Baru setelah lulus, izinkan aplikasi menggunakan fitur ini.
+5. Jalankan seluruh isi `project_order_apply.sql` melalui Supabase SQL Editor atau psql sebagai role migrasi yang berwenang. File ini SQL biasa (bukan perintah shell) dan seluruh DDL Project Order berada dalam satu transaksi. Jangan jalankan potongan draft satu per satu.
+6. Jalankan `community_order_preflight.sql` secara read-only. Pastikan prasyarat Project Order dan pemetaan Owner/CS/Produksi lengkap.
+7. Jalankan seluruh isi `community_order_apply.sql` melalui SQL Editor atau psql. Semua tiga migrasi Community Order berada dalam satu transaksi. Jangan jalankan file sumber satu per satu.
+8. Jalankan checklist validasi Project Order dan Community Order di bawah. Baru setelah lulus, izinkan aplikasi menggunakan fitur ini.
 
 ## Dampak dan perlindungan order reguler
 - Baris lama `orders` tetap diperlakukan sebagai `REGULAR` melalui default `order_type`; tidak ada update massal ke `orders`, `order_items`, pembayaran, atau payroll historis.
@@ -30,7 +34,11 @@ Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase
 - Migrasi menyentuh fungsi validasi generic piecework untuk memisahkan REGULAR vs PROJECT. Karena itu, wajib uji regresi order reguler sebelum membuka fitur.
 
 ## Validasi pasca-migrasi
-1. `public.sewing_rate_catalog` ada dan Owner dapat insert/update tarif.
+1. Tabel `community_projects`, `community_deposits`, `community_production_batches`, dan tabel invoice/produksi terkait tersedia; role Owner, CS, Produksi sesuai matriks akses.
+2. `v_community_batch_work_detail` dapat dibaca Owner/CS/Produksi tanpa membuka tarif atau nominal upah.
+3. `v_community_piecework_payroll_detail` hanya menampilkan rincian nominal kepada Owner.
+4. Sinkronisasi Sablon Community Order idempotent dan mempertahankan upah manual serta pembayaran yang sudah tercatat.
+5. `public.sewing_rate_catalog` ada dan Owner dapat insert/update tarif.
 2. CS dan Produksi dapat membaca tarif tetapi tidak dapat mengubahnya.
 3. Order lama tanpa `order_type` tetap terbaca sebagai REGULAR.
 4. Buat Project Order dummy hanya di lingkungan uji; pastikan produk dan ukuran tersimpan.
