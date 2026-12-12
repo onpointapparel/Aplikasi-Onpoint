@@ -23,7 +23,7 @@ insert into public.community_projects(project_name,customer_name,customer_phone)
 values ('Uji Komunitas','Komunitas CI','08123456789')
 returning project_id \gset
 select public.community_add_deposit(
-  :'project_id'::uuid,current_date,'Jersey','Dryfit','M',12,75000,'Sablon Plastisol'
+  :'project_id'::uuid,current_date,'Jersey','Dryfit','M',10,75000,'Sablon Plastisol'
 ) as item_id \gset
 select set_config('test.community_project_id', :'project_id', false);
 select set_config('test.community_item_id', :'item_id', false);
