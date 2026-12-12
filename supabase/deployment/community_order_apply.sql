@@ -15,7 +15,6 @@ begin
   if to_regclass('public.payroll_items') is null then missing:=array_append(missing,'public.payroll_items'); end if;
   if to_regclass('public.payroll_payments') is null then missing:=array_append(missing,'public.payroll_payments'); end if;
   if to_regclass('public.v_onpoint_piecework_payroll_sources') is null then missing:=array_append(missing,'public.v_onpoint_piecework_payroll_sources (Project Order prerequisite)'); end if;
-  if to_regprocedure('public.community_current_role()') is null then missing:=array_append(missing,'public.community_current_role() (Community base prerequisite)'); end if;
   if cardinality(missing)>0 then
     raise exception 'COMMUNITY PREFLIGHT FAILED: missing prerequisites: %',array_to_string(missing,', ');
   end if;
