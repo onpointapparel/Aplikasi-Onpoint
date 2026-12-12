@@ -1,6 +1,13 @@
 -- Isolated CI fixture only. Never pointed at Supabase or production.
 create schema if not exists auth;
-create table if not exists auth.users (id uuid primary key, aud text, role text);
+do $auth_users_fixture$ begin
+  if not exists (
+    select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='auth' and c.relname='users' and c.relkind='r'
+  ) then
+    execute 'create table auth.users (id uuid primary key, aud text, role text)';
+  end if;
+end $auth_users_fixture$;
 -- The plain-Postgres CI creates a minimal auth.uid(); local Supabase already
 -- provides the real function. Never replace Supabase's implementation.
 do $fixture$ begin
