@@ -411,4 +411,44 @@ end $$;
 revoke all on function public.community_sync_sablon_payroll(text) from public;
 grant execute on function public.community_sync_sablon_payroll(text) to authenticated;
 
+
+-- Owner-only detail for Community Order piecework in the existing payroll breakdown.
+-- SECURITY INVOKER preserves the Owner-only RLS on assignments/completions.
+create or replace view public.v_community_piecework_payroll_detail
+with (security_invoker=true) as
+select
+  pc.completion_id,
+  pc.request_key,
+  pc.period_id,
+  pc.employee_id,
+  e.name as employee_name,
+  pc.division,
+  pc.application_type,
+  pc.qty_completed as qty,
+  pc.rate_per_piece,
+  pc.amount,
+  pc.completed_at,
+  pc.note,
+  p.project_id,
+  p.project_code,
+  p.project_name,
+  b.batch_id,
+  b.batch_code,
+  d.deposit_id,
+  d.deposit_code,
+  i.deposit_item_id,
+  i.product_name,
+  i.fabric_name,
+  i.size_label
+from public.community_piecework_completions pc
+join public.community_batch_worker_assignments wa on wa.assignment_id=pc.assignment_id
+join public.community_batch_allocations a on a.allocation_id=wa.allocation_id
+join public.community_production_batches b on b.batch_id=a.batch_id
+join public.community_projects p on p.project_id=b.project_id
+join public.community_deposit_items i on i.deposit_item_id=a.deposit_item_id
+join public.community_deposits d on d.deposit_id=i.deposit_id
+join public.employees e on e.employee_id=pc.employee_id
+where public.community_current_role()='owner';
+grant select on public.v_community_piecework_payroll_detail to authenticated;
+
 commit;
