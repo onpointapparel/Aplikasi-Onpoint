@@ -64,6 +64,7 @@ create table public.payroll_payments (
   payroll_item_id text not null references public.payroll_items(payroll_item_id),
   amount numeric(14,2) not null default 0
 );
+grant select,insert,update,delete on public.payroll_items,public.payroll_payments to authenticated;
 
 -- Existing customer master required by Community Order fixture.
 create table if not exists public.customers (
