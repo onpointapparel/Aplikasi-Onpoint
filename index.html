@@ -4534,6 +4534,30 @@
                 }
             }
 
+            let communityRows = [];
+            let communityError = '';
+            try {
+                const division = String(employee.type || '').toLowerCase() === 'sablon' ? 'Sablon' : 'Jahit';
+                const { data, error } = await supabaseClient
+                    .from('v_community_piecework_payroll_detail')
+                    .select('completion_id,period_id,employee_id,employee_name,division,application_type,qty,rate_per_piece,amount,completed_at,project_code,project_name,batch_code,deposit_code,product_name,size_label,note')
+                    .eq('period_id', period.period_id)
+                    .eq('employee_id', employee.id)
+                    .eq('division', division)
+                    .order('completed_at', { ascending: true });
+                if (error) {
+                    if (error.code === '42P01' || error.code === 'PGRST205') {
+                        communityError = 'View rincian upah Order Komunitas belum tersedia pada database ini.';
+                    } else {
+                        communityError = 'Gagal memuat rincian Order Komunitas: ' + error.message;
+                    }
+                } else {
+                    communityRows = data || [];
+                }
+            } catch (err) {
+                communityError = 'Gagal memuat rincian Order Komunitas: ' + err.message;
+            }
+
             const regularGross = (() => {
                 const match = regularNote.match(/Rp[\d.,]+/);
                 if (!match) return 0;
@@ -4542,6 +4566,15 @@
             const projectGross = projectRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
             const projectQty = projectRows.reduce((sum, row) => sum + Number(row.qty || 0), 0);
             const total = Number(item?.gross_amount || 0);
+            const communityGross = communityRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+            const communityQty = communityRows.reduce((sum, row) => sum + Number(row.qty || 0), 0);
+            const communityHtml = communityRows.length ? `
+                <div class="border rounded-xl overflow-hidden">
+                    <div class="px-3 py-2 bg-violet-50 font-black text-violet-800">Order Komunitas · ${communityQty} pcs · ${formatRp(communityGross)}</div>
+                    <div class="overflow-x-auto"><table class="w-full text-left"><thead class="bg-slate-50"><tr><th class="p-2">Proyek / Batch</th><th class="p-2">Produk / Ukuran</th><th class="p-2">Aplikasi</th><th class="p-2">Selesai</th><th class="p-2">Qty</th><th class="p-2">Tarif</th><th class="p-2">Upah</th></tr></thead><tbody>
+                    ${communityRows.map(row => `<tr class="border-t"><td class="p-2"><div class="font-bold">${payrollSafeText(row.project_code)} · ${payrollSafeText(row.batch_code)}</div><div>${payrollSafeText(row.project_name)}</div><div class="text-slate-400">${payrollSafeText(row.deposit_code)}</div></td><td class="p-2"><div class="font-bold">${payrollSafeText(row.product_name)}</div><div class="text-slate-400">${payrollSafeText(row.size_label)}</div></td><td class="p-2">${payrollSafeText(row.application_type)} · ${payrollSafeText(row.division)}</td><td class="p-2 whitespace-nowrap">${row.completed_at ? new Date(row.completed_at).toLocaleDateString('id-ID') : '-'}</td><td class="p-2 whitespace-nowrap">${Number(row.qty || 0)} pcs</td><td class="p-2 whitespace-nowrap">${formatRp(row.rate_per_piece)}</td><td class="p-2 font-bold whitespace-nowrap">${formatRp(row.amount)}</td></tr>`).join('')}
+                    </tbody></table></div>
+                </div>` : (communityError ? `<div class="p-3 rounded-lg bg-amber-50 text-amber-800">${payrollSafeText(communityError)}</div>` : `<div class="p-3 rounded-lg bg-slate-50 text-slate-500">Belum ada sumber upah Order Komunitas pada periode ini.</div>`);
             const projectHtml = projectRows.length ? `
                 <div class="border rounded-xl overflow-hidden">
                     <div class="px-3 py-2 bg-blue-50 font-black text-blue-800">Project Order · ${projectQty} pcs · ${formatRp(projectGross)}</div>
@@ -4562,7 +4595,8 @@
                     <div class="flex justify-between"><span class="text-slate-500">${payrollSafeText(regularNote || 'Tidak ada rincian reguler pada catatan payroll.')}</span><b>${formatRp(regularGross)}</b></div>
                 </div>
                 ${projectHtml}
-                <div class="text-[10px] text-slate-400">Rincian Project Order menggunakan nama produk dan komponen serta tarif snapshot dari batch penyelesaian jahit.</div>
+                ${communityHtml}
+                <div class="text-[10px] text-slate-400">Rincian Project Order dan Order Komunitas menggunakan tarif snapshot dari catatan penyelesaian produksi. Data tarif dan nominal hanya tersedia untuk Owner.</div>
             `;
         }
 
