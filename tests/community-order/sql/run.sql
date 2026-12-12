@@ -107,7 +107,7 @@ do $$ begin
   exception when others then
     if sqlerrm='Community completion over-assignment was accepted' then raise; end if;
   end;
-end $;
+end $$;
 reset role;
 
 -- Cancelled batches reject new production completions, even for an assigned worker.
