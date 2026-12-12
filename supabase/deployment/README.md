@@ -4,7 +4,7 @@
 
 ## Isi paket
 - `project_order_preflight.sql`: pemeriksaan kompatibilitas Project Order secara read-only.
-- `project_order_apply.sql`: paket Project Order dalam satu transaksi PostgreSQL.
+- `project_order_apply.sql`: paket Project Order dalam satu transaksi PostgreSQL, termasuk RPC `save_project_order_atomic` untuk menyimpan order induk, produk, ukuran, DP awal, dan pelanggan dalam satu transaksi. Fungsi menggunakan SECURITY INVOKER agar grant dan RLS tabel tetap berlaku.
 - `community_order_preflight.sql`: pemeriksaan read-only prasyarat Community Order setelah Project Order.
 - `community_order_apply.sql`: paket gabungan tiga migrasi Community Order (persistensi, payroll bridge, dan immutability) dalam satu transaksi PostgreSQL.
 - `project_order_rollback.sql`: rollback konservatif yang menolak menghapus data Project Order/riwayat payroll. Kolom `orders.order_type` sengaja dipertahankan.
@@ -43,7 +43,7 @@ Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase
 5. `public.sewing_rate_catalog` ada dan Owner dapat insert/update tarif.
 6. CS dan Produksi dapat membaca tarif tetapi tidak dapat mengubahnya.
 7. Order lama tanpa `order_type` tetap terbaca sebagai REGULAR.
-8. Buat Project Order dummy hanya di lingkungan uji; pastikan produk dan ukuran tersimpan.
+8. Buat Project Order dummy hanya di lingkungan uji; pastikan produk dan ukuran tersimpan melalui RPC atomik `save_project_order_atomic` bersama transaksi DP dan pelanggan.
 9. Pastikan satu order REGULAR dapat dicatat melalui `production_piecework_completions` dan tampil tepat sekali pada `v_onpoint_piecework_payroll_sources`.
 10. Pastikan insert Project Order ke generic ledger ditolak.
 11. Pastikan penyelesaian jahit Project Order menghasilkan tepat satu `project_order_payroll_sources` row.
@@ -51,6 +51,8 @@ Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase
 13. Pastikan pembayaran payroll historis dan `payroll_payments` tidak berubah.
 14. Pastikan hasil payroll Jahit dan Sablon Community Order cocok dengan rincian completion dan tarif snapshot.
 15. Cek Data API exposure/grants dan RLS per role. Jangan membuka akses anon.
+16. Uji CS dapat membuat Project Order, Produksi ditolak membuatnya, dan kegagalan pada produk/ukuran/DP/pelanggan membatalkan seluruh transaksi tanpa menyisakan data parsial.
+17. Ulangi permintaan dengan ID order, produk, ukuran, dan pembayaran yang sama; pastikan upsert tidak menggandakan catatan.
 
 ## Rollback
 - Rollback bukan tindakan pertama untuk error aplikasi. Jika hanya UI bermasalah, hentikan fitur/rollback aplikasi terlebih dahulu.
@@ -60,7 +62,7 @@ Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase
 - Karena migrasi mengubah fungsi validasi generic piecework, uji fungsi regular di staging terlebih dahulu. Jangan menganggap rollback aplikasi saja mengembalikan definisi fungsi DB.
 
 ## Batasan yang diketahui
-- Paket telah diuji pada PostgreSQL 16 CI dan Supabase local stack terisolasi. Paket belum dijalankan pada project Supabase remote/produksi; pengujian lokal tidak membuktikan kompatibilitas penuh dengan database produksi yang saat ini dilarang diakses.
+- Paket telah diuji pada PostgreSQL 17 CI dan Supabase local stack terisolasi. Paket belum dijalankan pada project Supabase remote/produksi; pengujian lokal tidak membuktikan kompatibilitas penuh dengan database produksi yang saat ini dilarang diakses.
 - Backup, preflight, penerapan, dan verifikasi di project tujuan harus dilakukan dan disetujui terpisah.
 
 
