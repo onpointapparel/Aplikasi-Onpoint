@@ -113,7 +113,7 @@ reset role;
 -- Owner can read both production-stage rows and sync Sablon without duplication.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
-do $ declare n integer; j numeric; s numeric;
+do $$ declare n integer; j numeric; s numeric;
 begin
  select count(*),sum(amount) filter(where division='Jahit'),sum(amount) filter(where division='Sablon')
  into n,j,s from public.v_onpoint_piecework_payroll_sources
@@ -131,7 +131,7 @@ insert into public.payroll_payments(payment_id,payroll_item_id,amount)
 values ('PAY-MANUAL','MANUAL-SABLON',500);
 select public.community_sync_sablon_payroll('PERIOD-1');
 select public.community_sync_sablon_payroll('PERIOD-1');
-do $ declare q integer; g numeric; p numeric; r numeric;
+do $$ declare q integer; g numeric; p numeric; r numeric;
 begin
  select qty,gross_amount,paid_amount,remaining_amount into q,g,p,r
  from public.payroll_items where period_id='PERIOD-1' and employee_id='PRINTER-1';
