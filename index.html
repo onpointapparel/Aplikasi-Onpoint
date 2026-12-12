@@ -3670,7 +3670,17 @@
             const customer=document.getElementById('proj-customer').value.trim().toUpperCase(),phone=document.getElementById('proj-phone').value.trim(),id='PRJ-'+Date.now();
             const sizes=products.flatMap(p=>p.sizes.map(z=>({...z,productName:p.name}))),paidQty=sizes.filter(z=>!z.bonus).reduce((a,z)=>a+z.qty,0),bonusQty=sizes.filter(z=>z.bonus).reduce((a,z)=>a+z.qty,0);
             const order={id,orderType:'PROJECT',customer,phone,sablon:'Project Multi Produk',kain:'Multi Bahan',deadline:document.getElementById('proj-deadline').value,dp:Number(document.getElementById('proj-dp').value||0),notes:document.getElementById('proj-notes').value,status:'Desain Pending',designStatus:'Belum desain',sizes,projectProducts:products,totalQty:qty,paidQty,bonusQty,totalPrice:sum,totalHpp:0,createdAt:new Date().toISOString().slice(0,10)};
-            appData.orders.unshift(order);saveLocalState();queueCloudSync('saveProjectOrder',{order,products});saveCustomerToCloud({id:'CUS-'+String(phone||customer).replace(/\D/g,'').slice(-12),name:customer,phone,notes:''});
+            // Catat DP awal sebagai transaksi pembayaran tersendiri, sama seperti Order Reguler.
+            // ID deterministik membuat retry sinkronisasi tetap idempotent.
+            if(order.dp>0){
+                const dpPayment={id:order.id+'-DP-AWAL',orderId:order.id,date:order.createdAt,amount:order.dp,method:'Transfer BCA',note:'DP awal dari Form Project Order',payerName:order.customer,paymentType:'DP Awal',createdBy:appData.currentUserName||''};
+                order.payments=[dpPayment];
+            }
+            appData.orders.unshift(order);saveLocalState();
+            // Antrean diproses berurutan: order + produk/ukuran, DP, lalu pelanggan.
+            queueCloudSync('saveProjectOrder',{order,products});
+            if(order.dp>0) savePaymentToCloud(order.payments[0]);
+            saveCustomerToCloud({id:'CUS-'+String(phone||customer).replace(/\D/g,'').slice(-12),name:customer,phone,notes:''});
             showToast('Project Order '+id+' masuk antrean sinkronisasi. Pastikan status cloud berhasil sebelum menagih customer.','success');setOrderEntryMode('regular');document.getElementById('form-project-order').reset();document.getElementById('project-products-list').innerHTML='';setTimeout(()=>switchTab('daftar-pesanan'),500);
         }
 
