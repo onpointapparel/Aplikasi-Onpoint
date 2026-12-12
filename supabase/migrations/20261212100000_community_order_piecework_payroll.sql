@@ -187,9 +187,24 @@ begin
   set status='COMPLETED'
   where b.batch_id=(select a.batch_id from public.community_batch_allocations a where a.allocation_id=v_assignment.allocation_id)
     and not exists(
-      select 1 from public.community_batch_worker_assignments wa
-      where wa.allocation_id=v_assignment.allocation_id
-        and (select coalesce(sum(pc.qty_completed),0) from public.community_piecework_completions pc where pc.assignment_id=wa.assignment_id)<wa.assigned_qty
+      select 1
+      from public.community_batch_allocations a2
+      join public.community_deposit_items i2 on i2.deposit_item_id=a2.deposit_item_id
+      cross join lateral unnest(
+        case when i2.application_type='Sablon Plastisol' then array['Jahit','Sablon']::text[]
+             else array['Jahit']::text[] end
+      ) required_division(division)
+      where a2.batch_id=b.batch_id
+        and (
+          coalesce((select sum(wa2.assigned_qty) from public.community_batch_worker_assignments wa2
+                    where wa2.allocation_id=a2.allocation_id and wa2.division=required_division.division),0)<>a2.quantity
+          or exists(
+            select 1 from public.community_batch_worker_assignments wa2
+            where wa2.allocation_id=a2.allocation_id and wa2.division=required_division.division
+              and (select coalesce(sum(pc.qty_completed),0) from public.community_piecework_completions pc
+                   where pc.assignment_id=wa2.assignment_id)<wa2.assigned_qty
+          )
+        )
     );
   return v_completion_id;
 end $$;
@@ -329,7 +344,7 @@ begin
     left join (
       select employee_id,sum(qty)::bigint as qty,sum(amount)::numeric(14,2) as gross_amount
       from public.v_onpoint_piecework_payroll_sources
-      where period_id=p_period_id and division='Sablon'
+      where period_id=p_period_id and division='Sablon' and source_type='COMMUNITY_ORDER'
       group by employee_id
     ) s on s.employee_id=e.employee_id
     where e.division='Sablon'
