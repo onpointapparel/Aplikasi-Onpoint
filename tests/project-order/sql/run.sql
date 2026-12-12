@@ -14,6 +14,48 @@ begin
   end if;
 end $legacy_check$;
 
+-- Atomic Project Order persistence: parent/product/size/DP/customer commit together.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+select public.save_project_order_atomic(
+  '{"order_id":"PRJ-ATOMIC-OK","order_type":"PROJECT","customer":"UJI ATOMIC","phone":"080000000001","sablon":"Project Multi Produk","kain":"Multi Bahan","deadline":"2026-12-31","dp":50000,"status":"Desain Pending","design_status":"Belum desain","total_qty":100,"total_price":500000,"created_at":"2026-12-13T00:00:00Z","updated_at":"2026-12-13T00:00:00Z"}'::jsonb,
+  '[{"id":"PRJ-ATOMIC-PROD","name":"Jersey Uji","fabric":"Polyester","printMethod":"Sublim","color":"Hitam","specifications":"Uji transaksi","qtyTotal":100,"unitPrice":5000,"subtotal":500000,"sizes":[{"id":"PRJ-ATOMIC-SIZE","category":"Dewasa","size":"L","sleeve":"Pendek","qty":100,"price":5000,"bonus":false}]}]'::jsonb,
+  '{"payment_id":"PRJ-ATOMIC-OK-DP-AWAL","order_id":"PRJ-ATOMIC-OK","date":"2026-12-13","amount":50000,"method":"Transfer BCA","note":"DP awal uji atomik","payer_name":"UJI ATOMIC","payment_type":"DP Awal","created_by":"CI"}'::jsonb,
+  '{"customer_id":"CUS-ATOMIC-OK","name":"UJI ATOMIC","phone":"080000000001","notes":""}'::jsonb
+);
+do $atomic_success$
+begin
+  if not exists(select 1 from public.orders where order_id='PRJ-ATOMIC-OK' and order_type='PROJECT')
+     or not exists(select 1 from public.project_order_products where product_id='PRJ-ATOMIC-PROD')
+     or not exists(select 1 from public.project_order_product_sizes where product_size_id='PRJ-ATOMIC-SIZE')
+     or not exists(select 1 from public.payments where payment_id='PRJ-ATOMIC-OK-DP-AWAL' and amount=50000)
+     or not exists(select 1 from public.customers where customer_id='CUS-ATOMIC-OK') then
+    raise exception 'TEST FAILED: atomic Project Order did not persist all related records.';
+  end if;
+end
+$atomic_success$;
+
+-- Force a product constraint failure after the parent insert; the parent must roll back.
+do $atomic_rollback$
+begin
+  begin
+    perform public.save_project_order_atomic(
+      '{"order_id":"PRJ-ATOMIC-FAIL","order_type":"PROJECT","customer":"ROLLBACK","total_qty":100,"total_price":100}'::jsonb,
+      '[{"id":"PRJ-ATOMIC-FAIL-PROD","name":null,"qtyTotal":100,"unitPrice":1,"subtotal":100,"sizes":[{"id":"PRJ-ATOMIC-FAIL-SIZE","size":"L","qty":100,"price":1,"bonus":false}]}]'::jsonb,
+      null,
+      '{"customer_id":"CUS-ATOMIC-FAIL","name":"ROLLBACK"}'::jsonb
+    );
+    raise exception 'TEST FAILED: invalid product unexpectedly succeeded.';
+  exception when not_null_violation then
+    null;
+  end;
+  if exists(select 1 from public.orders where order_id='PRJ-ATOMIC-FAIL')
+     or exists(select 1 from public.project_order_products where product_id='PRJ-ATOMIC-FAIL-PROD')
+     or exists(select 1 from public.customers where customer_id='CUS-ATOMIC-FAIL') then
+    raise exception 'TEST FAILED: failed Project Order left partial records behind.';
+  end if;
+end
+$atomic_rollback$;
+
 -- Seed minimum trusted masters.
 insert into public.employees(employee_id,name,division) values
  ('TAILOR-1','Penjahit Satu','Jahit'), ('TAILOR-2','Penjahit Dua','Jahit');
