@@ -86,13 +86,15 @@ create index if not exists idx_community_piecework_assignment
 alter table public.community_batch_worker_assignments enable row level security;
 alter table public.community_piecework_completions enable row level security;
 drop policy if exists community_worker_assignments_owner_cs_read on public.community_batch_worker_assignments;
-create policy community_worker_assignments_owner_cs_read
-  on public.community_batch_worker_assignments for select to authenticated
-  using (public.community_current_role() in ('owner','cs'));
 drop policy if exists community_piecework_owner_cs_read on public.community_piecework_completions;
-create policy community_piecework_owner_cs_read
+drop policy if exists community_worker_assignments_owner_read on public.community_batch_worker_assignments;
+create policy community_worker_assignments_owner_read
+  on public.community_batch_worker_assignments for select to authenticated
+  using (public.community_current_role()='owner');
+drop policy if exists community_piecework_owner_read on public.community_piecework_completions;
+create policy community_piecework_owner_read
   on public.community_piecework_completions for select to authenticated
-  using (public.community_current_role() in ('owner','cs'));
+  using (public.community_current_role()='owner');
 grant select on public.community_batch_worker_assignments,public.community_piecework_completions to authenticated;
 revoke insert,update,delete on public.community_batch_worker_assignments,public.community_piecework_completions from authenticated;
 
