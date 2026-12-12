@@ -107,7 +107,27 @@ do $$ begin
   exception when others then
     if sqlerrm='Community completion over-assignment was accepted' then raise; end if;
   end;
-end $$;
+end $;
+reset role;
+
+-- Cancelled batches reject new production completions, even for an assigned worker.
+update public.community_production_batches
+set status='CANCELLED'
+where batch_id=current_setting('test.community_batch_id')::uuid;
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $cancel_guard$ begin
+  begin
+    perform public.community_report_completion(
+      current_setting('test.community_jahit_assignment')::uuid,1,current_date,
+      '10000000-0000-0000-0000-000000000004'::uuid,'Tidak boleh setelah batal'
+    );
+    raise exception 'Community completion was accepted for a cancelled batch';
+  exception when others then
+    if sqlerrm='Community completion was accepted for a cancelled batch' then raise; end if;
+    if position('Batch sudah dibatalkan' in sqlerrm)=0 then raise; end if;
+  end;
+end $cancel_guard$;
 reset role;
 
 -- Owner can read both production-stage rows and sync Sablon without duplication.
