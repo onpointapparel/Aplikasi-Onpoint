@@ -3,7 +3,7 @@ do $preflight$
 declare missing text[] := array[]::text[];
 begin
   if to_regclass('public.v_onpoint_piecework_payroll_sources') is null then missing:=array_append(missing,'v_onpoint_piecework_payroll_sources'); end if;
-  if to_regclass('public.community_current_role()') is null then missing:=array_append(missing,'community_current_role()'); end if;
+  if to_regprocedure('public.community_current_role()') is null then missing:=array_append(missing,'community_current_role()'); end if;
   if to_regclass('public.orders') is null then missing:=array_append(missing,'orders'); end if;
   if to_regclass('public.customers') is null then missing:=array_append(missing,'customers'); end if;
   if to_regclass('public.users') is null then missing:=array_append(missing,'users'); end if;
