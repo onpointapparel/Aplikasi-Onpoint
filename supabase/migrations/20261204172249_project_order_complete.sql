@@ -1201,4 +1201,164 @@ grant select on public.v_onpoint_piecework_payroll_summary to authenticated;
 -- 8. Re-running sync reads totals; it does not increment source rows or payroll payments.
 -- 9. Paid amount remains derived from payroll_payments and is not reset by sync.
 
+
+-- Atomic Project Order persistence. SECURITY INVOKER keeps table grants and RLS in force.
+create or replace function public.onpoint_project_upsert_jsonb_row(
+  p_table text, p_conflict_column text, p_row jsonb
+) returns void
+language plpgsql security invoker
+set search_path = public, pg_temp
+as $upsert$
+declare v_columns text; v_values text; v_updates text;
+begin
+  if public.onpoint_project_current_role() not in ('owner','cs') then
+    raise exception 'Akses ditolak: hanya Owner/CS yang dapat menyimpan Project Order.';
+  end if;
+  if p_table not in ('orders','payments','customers') then
+    raise exception 'Tabel tidak diizinkan untuk upsert Project Order.';
+  end if;
+  if p_row is null or jsonb_typeof(p_row) <> 'object'
+     or not (p_row ? p_conflict_column)
+     or nullif(p_row->>p_conflict_column,'') is null then
+    raise exception 'Payload/kunci konflik tidak valid untuk tabel %.',p_table;
+  end if;
+  if (p_table,p_conflict_column) not in (('orders','order_id'),('payments','payment_id'),('customers','customer_id')) then
+    raise exception 'Kunci konflik tidak diizinkan.';
+  end if;
+  select
+    string_agg(format('%I',c.column_name),', ' order by c.ordinal_position),
+    string_agg(format('(jsonb_populate_record(NULL::public.%I,$1)).%I',p_table,c.column_name),', ' order by c.ordinal_position),
+    string_agg(format('%I = EXCLUDED.%I',c.column_name,c.column_name),', ' order by c.ordinal_position)
+      filter (where c.column_name <> p_conflict_column)
+  into v_columns,v_values,v_updates
+  from information_schema.columns c
+  where c.table_schema='public' and c.table_name=p_table
+    and c.is_generated='NEVER' and c.is_identity='NO'
+    and p_row ? c.column_name;
+  if v_columns is null then raise exception 'Tidak ada kolom yang cocok untuk tabel %.',p_table; end if;
+  if v_updates is null then
+    execute format('insert into public.%I (%s) select %s on conflict (%I) do nothing',p_table,v_columns,v_values,p_conflict_column) using p_row;
+  else
+    execute format('insert into public.%I (%s) select %s on conflict (%I) do update set %s',p_table,v_columns,v_values,p_conflict_column,v_updates) using p_row;
+  end if;
+end
+$upsert$;
+revoke all on function public.onpoint_project_upsert_jsonb_row(text,text,jsonb) from public;
+grant execute on function public.onpoint_project_upsert_jsonb_row(text,text,jsonb) to authenticated;
+
+create or replace function public.save_project_order_atomic(
+  p_order jsonb, p_products jsonb, p_initial_payment jsonb default null, p_customer jsonb default null
+) returns jsonb
+language plpgsql security invoker
+set search_path = public, pg_temp
+as $save$
+declare
+  v_order_id text; v_product jsonb; v_size jsonb;
+  v_product_qty integer; v_total_qty integer := 0;
+  v_product_count integer := 0; v_size_count integer := 0;
+  v_dp numeric(14,2) := 0;
+begin
+  if public.onpoint_project_current_role() not in ('owner','cs') then
+    raise exception 'Akses ditolak: hanya Owner/CS yang dapat membuat Project Order.';
+  end if;
+  if p_order is null or jsonb_typeof(p_order) <> 'object'
+     or p_products is null or jsonb_typeof(p_products) <> 'array'
+     or jsonb_array_length(p_products)=0 then
+    raise exception 'Data Project Order tidak lengkap.';
+  end if;
+  v_order_id := nullif(trim(p_order->>'order_id'),'');
+  if v_order_id is null then raise exception 'Order ID wajib diisi.'; end if;
+  if upper(coalesce(p_order->>'order_type','')) <> 'PROJECT' then
+    raise exception 'Jenis order harus PROJECT.';
+  end if;
+
+  for v_product in select value from jsonb_array_elements(p_products)
+  loop
+    if nullif(trim(v_product->>'id'),'') is null
+       or nullif(trim(v_product->>'name'),'') is null
+       or jsonb_typeof(coalesce(v_product->'sizes','null'::jsonb)) <> 'array'
+       or jsonb_array_length(coalesce(v_product->'sizes','[]'::jsonb))=0 then
+      raise exception 'Setiap produk wajib memiliki ID, nama, dan rincian ukuran.';
+    end if;
+    select coalesce(sum(coalesce((z.value->>'qty')::integer,0)),0)
+      into v_product_qty
+    from jsonb_array_elements(v_product->'sizes') z(value);
+    if v_product_qty <= 0 then raise exception 'Qty produk harus lebih dari nol.'; end if;
+    if coalesce((v_product->>'qtyTotal')::integer,v_product_qty) <> v_product_qty then
+      raise exception 'Total qty produk tidak sama dengan rincian ukuran.';
+    end if;
+    if exists (
+      select 1 from jsonb_array_elements(v_product->'sizes') z(value)
+      where nullif(trim(z.value->>'size'),'') is null or coalesce((z.value->>'qty')::integer,0) <= 0
+    ) then raise exception 'Ukuran wajib diisi dan qty setiap baris harus lebih dari nol.'; end if;
+    v_total_qty := v_total_qty + v_product_qty;
+  end loop;
+  if v_total_qty < 100 then raise exception 'Project Order minimal 100 pcs. Total saat ini % pcs.',v_total_qty; end if;
+  if coalesce((p_order->>'total_qty')::integer,v_total_qty) <> v_total_qty then
+    raise exception 'Total qty order tidak sama dengan rincian produk.';
+  end if;
+
+  perform public.onpoint_project_upsert_jsonb_row('orders','order_id',p_order);
+
+  for v_product in select value from jsonb_array_elements(p_products)
+  loop
+    insert into public.project_order_products(
+      product_id,order_id,product_name,fabric,print_method,color,specifications,
+      qty_total,unit_price,subtotal,production_status,sort_order
+    ) values (
+      v_product->>'id',v_order_id,v_product->>'name',v_product->>'fabric',
+      v_product->>'printMethod',v_product->>'color',v_product->>'specifications',
+      coalesce((v_product->>'qtyTotal')::integer,0),
+      coalesce((v_product->>'unitPrice')::numeric,0),
+      coalesce((v_product->>'subtotal')::numeric,0),
+      'Menunggu Desain',v_product_count
+    )
+    on conflict (product_id) do update set
+      order_id=excluded.order_id,product_name=excluded.product_name,fabric=excluded.fabric,
+      print_method=excluded.print_method,color=excluded.color,specifications=excluded.specifications,
+      qty_total=excluded.qty_total,unit_price=excluded.unit_price,subtotal=excluded.subtotal,updated_at=now();
+    v_product_count := v_product_count + 1;
+
+    for v_size in select value from jsonb_array_elements(v_product->'sizes')
+    loop
+      insert into public.project_order_product_sizes(
+        product_size_id,product_id,category,size,sleeve,qty,unit_price,subtotal,bonus
+      ) values (
+        v_size->>'id',v_product->>'id',v_size->>'category',v_size->>'size',v_size->>'sleeve',
+        coalesce((v_size->>'qty')::integer,0),
+        case when coalesce((v_size->>'bonus')::boolean,false) then 0 else coalesce((v_size->>'price')::numeric,0) end,
+        case when coalesce((v_size->>'bonus')::boolean,false) then 0
+             else coalesce((v_size->>'qty')::numeric,0)*coalesce((v_size->>'price')::numeric,0) end,
+        coalesce((v_size->>'bonus')::boolean,false)
+      )
+      on conflict (product_size_id) do update set
+        product_id=excluded.product_id,category=excluded.category,size=excluded.size,sleeve=excluded.sleeve,
+        qty=excluded.qty,unit_price=excluded.unit_price,subtotal=excluded.subtotal,bonus=excluded.bonus;
+      v_size_count := v_size_count + 1;
+    end loop;
+  end loop;
+
+  v_dp := coalesce((p_order->>'dp')::numeric,0);
+  if v_dp > 0 then
+    if p_initial_payment is null or p_initial_payment->>'order_id' <> v_order_id
+       or coalesce((p_initial_payment->>'amount')::numeric,0) <> v_dp then
+      raise exception 'Transaksi DP awal wajib tersedia dan harus sama dengan nominal DP order.';
+    end if;
+    perform public.onpoint_project_upsert_jsonb_row('payments','payment_id',p_initial_payment);
+  elsif p_initial_payment is not null then
+    raise exception 'Transaksi DP tidak boleh dikirim jika nominal DP order nol.';
+  end if;
+  if p_customer is null or nullif(trim(p_customer->>'customer_id'),'') is null then
+    raise exception 'Data pelanggan wajib disertakan.';
+  end if;
+  perform public.onpoint_project_upsert_jsonb_row('customers','customer_id',p_customer);
+
+  return jsonb_build_object('ok',true,'order_id',v_order_id,'total_qty',v_total_qty,
+    'product_count',v_product_count,'size_count',v_size_count,'initial_dp_saved',(v_dp>0));
+end
+$save$;
+revoke all on function public.save_project_order_atomic(jsonb,jsonb,jsonb,jsonb) from public;
+grant execute on function public.save_project_order_atomic(jsonb,jsonb,jsonb,jsonb) to authenticated;
+
+
 commit;
