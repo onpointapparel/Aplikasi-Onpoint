@@ -3680,8 +3680,10 @@
                 method:initialPayment.method,note:initialPayment.note,payerName:initialPayment.payer_name,
                 paymentType:initialPayment.payment_type,createdBy:initialPayment.created_by
             }];
+            const customerDigits=String(phone||'').replace(/\D/g,'').slice(-12);
+            const customerFallback=String(customer||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);
             const customerRow={
-                customer_id:'CUS-'+String(phone||customer).replace(/\D/g,'').slice(-12),
+                customer_id:'CUS-'+(customerDigits||customerFallback||id),
                 name:customer,phone,notes:'',updated_at:new Date().toISOString()
             };
             appData.orders.unshift(order);saveLocalState();
