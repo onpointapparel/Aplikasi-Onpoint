@@ -229,7 +229,7 @@ do $revision_guard$ begin
   end;
 end $revision_guard$;
 
-do $ declare n integer;
+do $revision_guard$ declare n integer;
 begin
  select count(*) into n from public.community_deposit_revisions
  where deposit_item_id=current_setting('test.community_item_id')::uuid
