@@ -48,6 +48,13 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212100000_community_order_piecework_payroll.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212120000_community_revision_immutability.sql
           psql -v ON_ERROR_STOP=1 -f tests/community-order/sql/run.sql
+      - name: Verify Community Order deployment package on an isolated database
+        run: |
+          createdb -U postgres community_package_ci
+          psql -U postgres -d community_package_ci -v ON_ERROR_STOP=1 -f tests/project-order/sql/run.sql
+          psql -U postgres -d community_package_ci -v ON_ERROR_STOP=1 -f supabase/deployment/community_order_preflight.sql
+          psql -U postgres -d community_package_ci -v ON_ERROR_STOP=1 -f supabase/deployment/community_order_apply.sql
+          psql -U postgres -d community_package_ci -v ON_ERROR_STOP=1 -f tests/community-order/sql/run.sql
       - name: Verify conservative rollback in a separate empty database
         run: |
           createdb -U postgres rollback_ci
