@@ -10,12 +10,20 @@ PASSWORD="Local-CI-Only-ChangeMe-2026!"
 
 create_user() {
   local email="$1"
-  curl --fail --silent --show-error \
+  local response http_code body
+  response="$(curl --silent --show-error --write-out '\n%{http_code}' \
     -H "apikey: $SERVICE_ROLE_KEY" \
     -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
     -H "Content-Type: application/json" \
     "$BASE_URL/auth/v1/admin/users" \
-    -d "{\"email\":\"$email\",\"password\":\"$PASSWORD\",\"email_confirm\":true}"
+    -d "{\"email\":\"$email\",\"password\":\"$PASSWORD\",\"email_confirm\":true}")"
+  http_code="${response##*$'\n'}"
+  body="${response%$'\n'*}"
+  if [[ "$http_code" != "200" && "$http_code" != "201" ]]; then
+    echo "Auth user creation failed for $email (HTTP $http_code): $body" >&2
+    return 1
+  fi
+  printf '%s\n' "$body"
 }
 
 sign_in() {
