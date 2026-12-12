@@ -6970,7 +6970,10 @@
             const choice=prompt('Pilih alokasi batch:\n'+choices.map((x,i)=>(i+1)+'. '+x.batch.code+' · '+x.deposit.product+' / '+x.deposit.size+' · '+x.allocation.quantity+' pcs · '+(x.deposit.applicationType||'Belum diklasifikasi')).join('\n'),'1');
             if(choice===null)return;const selected=choices[Number(choice)-1];if(!selected)return showToast('Pilihan alokasi tidak valid.','error');
             const appType=selected.deposit.applicationType;if(!appType)return showToast('Setoran lama belum memiliki jenis aplikasi. Klasifikasikan jenis aplikasi sebelum membagi pekerjaan.','error');
-            const division=appType==='Sablon Plastisol'?(prompt('Pilih divisi:\n1. Jahit\n2. Sablon','1')==='2'?'Sablon':'Jahit'):'Jahit';
+            const divisionChoice=appType==='Sablon Plastisol'?prompt('Pilih divisi:\\n1. Jahit\\n2. Sablon','1'):'1';
+            if(divisionChoice===null)return;
+            if(!['1','2'].includes(divisionChoice))return showToast('Pilihan divisi tidak valid.','error');
+            const division=divisionChoice==='2'?'Sablon':'Jahit';
             const {data:workers,error:workerError}=await supabaseClient.from('v_project_sewing_active_employees').select('employee_id,name,division,active').eq('division',division).order('name');
             if(workerError)return showToast('Daftar karyawan gagal dimuat: '+workerError.message,'error');
             if(!workers?.length)return showToast('Belum ada karyawan aktif divisi '+division+'.','error');
@@ -6997,8 +7000,10 @@
             if(selectedNo===null)return;const selected=choices[Number(selectedNo)-1];if(!selected)return showToast('Pilihan penugasan tidak valid.','error');
             const qty=Number(prompt('Jumlah pcs selesai (maksimal '+selected.remaining_qty+'):',String(selected.remaining_qty)));
             if(!Number.isInteger(qty)||qty<1||qty>Number(selected.remaining_qty))return showToast('Jumlah hasil produksi tidak valid.','error');
-            const date=prompt('Tanggal selesai (YYYY-MM-DD):',new Date().toISOString().slice(0,10));
-            if(date===null)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return showToast('Format tanggal tidak valid.','error');
+            const jakartaToday=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+            const date=prompt('Tanggal selesai (YYYY-MM-DD):',jakartaToday);
+            if(date===null)return;
+            if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date)return showToast('Tanggal tidak valid. Gunakan format YYYY-MM-DD.','error');
             const note=prompt('Catatan hasil produksi (opsional):','')||null;
             try{
                 const {error}=await supabaseClient.rpc('community_report_completion',{p_assignment_id:selected.assignment_id,p_quantity:qty,p_completed_date:date,p_request_key:crypto.randomUUID(),p_note:note});
@@ -7020,7 +7025,7 @@
                 allocations.push({deposit_item_id:d.id,quantity:qty});
             }
             try{
-                const {error}=await supabaseClient.rpc('community_create_batch',{p_project_id:p.id,p_batch_date:new Date().toISOString().slice(0,10),p_allocations:allocations});
+                const {error}=await supabaseClient.rpc('community_create_batch',{p_project_id:p.id,p_batch_date:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),p_allocations:allocations});
                 if(error)throw sbError(error,'Gagal membuat batch produksi.');
                 await communityLoadProjects();communityOpenProject(p.id);
                 showToast('Batch produksi berhasil disimpan ('+allocations.reduce((a,x)=>a+x.quantity,0)+' pcs).','success');
