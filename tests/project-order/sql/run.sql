@@ -56,6 +56,32 @@ begin
 end
 $atomic_rollback$;
 
+-- CS may create Project Orders; Produksi must be denied by the server-side role gate.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+select public.save_project_order_atomic(
+  '{"order_id":"PRJ-ATOMIC-CS","order_type":"PROJECT","customer":"UJI CS","total_qty":100,"total_price":100}'::jsonb,
+  '[{"id":"PRJ-ATOMIC-CS-PROD","name":"Kaos CS","qtyTotal":100,"unitPrice":1,"subtotal":100,"sizes":[{"id":"PRJ-ATOMIC-CS-SIZE","size":"L","qty":100,"price":1,"bonus":false}]}]'::jsonb,
+  null,
+  '{"customer_id":"CUS-ATOMIC-CS","name":"UJI CS"}'::jsonb
+);
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $production_denied$
+begin
+  begin
+    perform public.save_project_order_atomic(null,null,null,null);
+    raise exception 'TEST FAILED: Produksi unexpectedly created a Project Order.';
+  exception when raise_exception then
+    if sqlerrm = 'TEST FAILED: Produksi unexpectedly created a Project Order.' then raise; end if;
+    if sqlerrm not like 'Akses ditolak:%' then raise; end if;
+  end;
+end
+$production_denied$;
+reset role;
+
 -- Seed minimum trusted masters.
 insert into public.employees(employee_id,name,division) values
  ('TAILOR-1','Penjahit Satu','Jahit'), ('TAILOR-2','Penjahit Dua','Jahit');
