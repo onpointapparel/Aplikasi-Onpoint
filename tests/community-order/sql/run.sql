@@ -197,21 +197,56 @@ begin
 end $test$;
 reset role;
 
--- Production can read but cannot create projects.
+-- Production can read operational progress but cannot read wage snapshots or assign workers.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
-do $$ declare n integer;
+do $ declare n integer; raw_assign integer; raw_done integer; work_rows integer;
 begin
  select count(*) into n from public.community_projects
  where project_id=current_setting('test.community_project_id')::uuid;
  if n<>1 then raise exception 'Production role cannot read Community Order project'; end if;
+ select count(*) into work_rows from public.v_community_batch_work_detail;
+ if work_rows<>2 then raise exception 'Production role cannot read operational work detail'; end if;
+ select count(*) into raw_assign from public.community_batch_worker_assignments;
+ select count(*) into raw_done from public.community_piecework_completions;
+ if raw_assign<>0 or raw_done<>0 then raise exception 'Production role can read wage-sensitive raw records'; end if;
  begin
    insert into public.community_projects(project_name,customer_name)
    values ('Tidak boleh','Produksi');
    raise exception 'Production role was allowed to create a Community Order project';
  exception when insufficient_privilege then null;
  end;
-end $$;
+ begin
+   perform public.community_assign_worker(current_setting('test.community_allocation_id')::uuid,'TAILOR-2','Jahit',1,'Tidak boleh');
+   raise exception 'Production role was allowed to assign workers';
+ exception when others then
+   if sqlerrm='Production role was allowed to assign workers' then raise; end if;
+   if position('Owner/CS' in sqlerrm)=0 then raise; end if;
+ end;
+end $;
+reset role;
+
+-- CS can see operational progress but cannot read wage snapshots or report completion.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $ declare raw_assign integer; raw_done integer; work_rows integer;
+begin
+ select count(*) into work_rows from public.v_community_batch_work_detail;
+ if work_rows<>2 then raise exception 'CS cannot read operational work detail'; end if;
+ select count(*) into raw_assign from public.community_batch_worker_assignments;
+ select count(*) into raw_done from public.community_piecework_completions;
+ if raw_assign<>0 or raw_done<>0 then raise exception 'CS can read wage-sensitive raw records'; end if;
+ begin
+   perform public.community_report_completion(
+     current_setting('test.community_jahit_assignment')::uuid,1,current_date,
+     '10000000-0000-0000-0000-000000000005'::uuid,'CS tidak boleh melaporkan'
+   );
+   raise exception 'CS was allowed to report production completion';
+ exception when others then
+   if sqlerrm='CS was allowed to report production completion' then raise; end if;
+   if position('Owner/Produksi' in sqlerrm)=0 then raise; end if;
+ end;
+end $;
 reset role;
 
 -- Revision history is append-only: application roles lack mutation grants.
