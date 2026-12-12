@@ -29,7 +29,8 @@ create table public.employees (
   employee_id text primary key,
   name text not null,
   division text not null,
-  active boolean not null default true
+  active boolean not null default true,
+  rate_per_piece numeric(14,2) not null default 0
 );
 create table public.payroll_periods (
   period_id text primary key,
@@ -38,11 +39,29 @@ create table public.payroll_periods (
   end_date date not null
 );
 create table public.payroll_items (
-  payroll_item_id text primary key
+  payroll_item_id text primary key,
+  period_id text not null references public.payroll_periods(period_id),
+  employee_id text not null references public.employees(employee_id),
+  employee_name text not null,
+  division text not null,
+  qty integer not null default 0,
+  rate numeric(14,2) not null default 0,
+  gross_amount numeric(14,2) not null default 0,
+  paid_amount numeric(14,2) not null default 0,
+  remaining_amount numeric(14,2) not null default 0,
+  status text not null default 'BELUM DIBAYAR',
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(period_id,employee_id)
 );
 
 -- Existing payroll payments table required by deployment preflight; fixture only.
-create table public.payroll_payments (payment_id text primary key);
+create table public.payroll_payments (
+  payment_id text primary key,
+  payroll_item_id text not null references public.payroll_items(payroll_item_id),
+  amount numeric(14,2) not null default 0
+);
 
 -- Existing customer master required by Community Order fixture.
 create table if not exists public.customers (
