@@ -8,6 +8,7 @@
 - `community_order_preflight.sql`: pemeriksaan read-only prasyarat Community Order setelah Project Order.
 - `community_order_apply.sql`: paket gabungan tiga migrasi Community Order (persistensi, payroll bridge, dan immutability) dalam satu transaksi PostgreSQL.
 - `project_order_rollback.sql`: rollback konservatif yang menolak menghapus data Project Order/riwayat payroll. Kolom `orders.order_type` sengaja dipertahankan.
+- Belum ada rollback otomatis Community Order karena modul ini mengganti view sumber payroll bersama; gunakan forward-fix yang ditinjau, atau prosedur restore backup yang telah diuji.
 - `../drafts/`: sumber SQL per modul yang tetap dipertahankan untuk audit.
 
 ## Catatan migrasi Supabase
@@ -16,7 +17,8 @@ Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase
 ## Urutan penerapan (operator setelah persetujuan eksplisit)
 1. Pastikan branch aplikasi yang akan dipakai sudah sesuai; jangan merge/deploy sebagai bagian dari migrasi ini.
 2. Jadwalkan maintenance window. Hentikan sementara input order, payroll, dan pencatatan produksi.
-3. Buat backup penuh database melalui Supabase Dashboard (backup/PITR sesuai paket) dan ekspor tabel terkait: `orders`, `order_items`, `users`, `employees`, `payroll_periods`, `payroll_items`, `payroll_payments`. Simpan backup di luar project dan uji bahwa file dapat dibaca.
+3. Buat **backup penuh yang dapat dipulihkan** sebelum perubahan apa pun. Untuk paket Free, jangan menganggap backup otomatis/PITR tersedia. Siapkan logical database dump yang mencakup schema, data, fungsi, trigger, policy, grant, dan metadata Auth yang diperlukan; ekspor objek Storage secara terpisah. Simpan di luar project dan lakukan uji restore ke lingkungan terisolasi.
+   - Ekspor CSV 15 tabel publik yang pernah dibuat adalah backup data parsial saja; itu tidak mencakup schema, constraint, index, RLS, Auth, maupun file Storage, sehingga belum memenuhi syarat backup penuh.
 4. Jalankan `project_order_preflight.sql` dengan koneksi database yang benar. Jika ada error, STOP. Jangan mengakali pemeriksaan.
 5. Jalankan seluruh isi `project_order_apply.sql` melalui Supabase SQL Editor atau psql sebagai role migrasi yang berwenang. File ini SQL biasa (bukan perintah shell) dan seluruh DDL Project Order berada dalam satu transaksi. Jangan jalankan potongan draft satu per satu.
 6. Jalankan `community_order_preflight.sql` secara read-only. Pastikan prasyarat Project Order dan pemetaan Owner/CS/Produksi lengkap.
@@ -34,20 +36,21 @@ Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase
 - Migrasi menyentuh fungsi validasi generic piecework untuk memisahkan REGULAR vs PROJECT. Karena itu, wajib uji regresi order reguler sebelum membuka fitur.
 
 ## Validasi pasca-migrasi
-1. Tabel `community_projects`, `community_deposits`, `community_production_batches`, dan tabel invoice/produksi terkait tersedia; role Owner, CS, Produksi sesuai matriks akses.
+1. Tabel `community_projects`, `community_deposits`, `community_production_batches`, serta tabel invoice/produksi terkait tersedia.
 2. `v_community_batch_work_detail` dapat dibaca Owner/CS/Produksi tanpa membuka tarif atau nominal upah.
 3. `v_community_piecework_payroll_detail` hanya menampilkan rincian nominal kepada Owner.
 4. Sinkronisasi Sablon Community Order idempotent dan mempertahankan upah manual serta pembayaran yang sudah tercatat.
 5. `public.sewing_rate_catalog` ada dan Owner dapat insert/update tarif.
-2. CS dan Produksi dapat membaca tarif tetapi tidak dapat mengubahnya.
-3. Order lama tanpa `order_type` tetap terbaca sebagai REGULAR.
-4. Buat Project Order dummy hanya di lingkungan uji; pastikan produk dan ukuran tersimpan.
-5. Pastikan satu order REGULAR dapat dicatat melalui `production_piecework_completions` dan tampil tepat sekali pada `v_onpoint_piecework_payroll_sources`.
-6. Pastikan insert Project Order ke generic ledger ditolak.
-7. Pastikan penyelesaian jahit Project Order menghasilkan tepat satu `project_order_payroll_sources` row.
-8. Pastikan alokasi dan completion melebihi target ditolak.
-9. Pastikan pembayaran payroll historis dan `payroll_payments` tidak berubah.
-10. Cek Data API exposure/grants dan RLS per role. Jangan membuka akses anon.
+6. CS dan Produksi dapat membaca tarif tetapi tidak dapat mengubahnya.
+7. Order lama tanpa `order_type` tetap terbaca sebagai REGULAR.
+8. Buat Project Order dummy hanya di lingkungan uji; pastikan produk dan ukuran tersimpan.
+9. Pastikan satu order REGULAR dapat dicatat melalui `production_piecework_completions` dan tampil tepat sekali pada `v_onpoint_piecework_payroll_sources`.
+10. Pastikan insert Project Order ke generic ledger ditolak.
+11. Pastikan penyelesaian jahit Project Order menghasilkan tepat satu `project_order_payroll_sources` row.
+12. Pastikan alokasi dan completion melebihi target ditolak.
+13. Pastikan pembayaran payroll historis dan `payroll_payments` tidak berubah.
+14. Pastikan hasil payroll Jahit dan Sablon Community Order cocok dengan rincian completion dan tarif snapshot.
+15. Cek Data API exposure/grants dan RLS per role. Jangan membuka akses anon.
 
 ## Rollback
 - Rollback bukan tindakan pertama untuk error aplikasi. Jika hanya UI bermasalah, hentikan fitur/rollback aplikasi terlebih dahulu.
