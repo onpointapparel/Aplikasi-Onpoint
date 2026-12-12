@@ -297,6 +297,9 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 select public.community_close_project(current_setting('test.community_project_id')::uuid);
 reset role;
+
+-- Keep the Community-only printer fixture out of the later Project Order REST employee selector test.
+update public.employees set active=false where employee_id='PRINTER-1';
 do $$ begin
  if (select status from public.community_projects
      where project_id=current_setting('test.community_project_id')::uuid)<>'CLOSED' then
