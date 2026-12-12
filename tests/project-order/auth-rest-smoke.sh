@@ -120,13 +120,13 @@ echo "PASS: duplicate completion ID is rejected"
 
 # Produksi must not be able to modify an existing payroll source.
 # Capture the response instead of curl --fail so PostgREST diagnostics are visible.
-PROD_PAYROLL_RESPONSE="$(curl --silent --show-error --write-out '\\n%{http_code}' \
+PROD_PAYROLL_RESPONSE="$(curl --silent --show-error --write-out '\n%{http_code}' \
   -X PATCH -H "apikey: $ANON_KEY" -H "Authorization: Bearer $PROD_TOKEN" \
   -H "Content-Type: application/json" -H "Prefer: return=representation" \
   "$BASE_URL/rest/v1/project_order_payroll_sources?payroll_source_id=eq.PPS%3AAPI-DONE-1" \
   -d '{"amount":1}')"
-PROD_PAYROLL_CODE="${PROD_PAYROLL_RESPONSE##*$'\\n'}"
-PROD_PAYROLL_BODY="${PROD_PAYROLL_RESPONSE%$'\\n'*}"
+PROD_PAYROLL_CODE="${PROD_PAYROLL_RESPONSE##*$'\n'}"
+PROD_PAYROLL_BODY="${PROD_PAYROLL_RESPONSE%$'\n'*}"
 if [[ "$PROD_PAYROLL_CODE" != "200" && "$PROD_PAYROLL_CODE" != "204" ]]; then
   echo "Produksi payroll-source update returned HTTP $PROD_PAYROLL_CODE: $PROD_PAYROLL_BODY" >&2
   exit 1
