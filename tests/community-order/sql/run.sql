@@ -51,7 +51,7 @@ select set_config('test.community_batch_id', :'batch_id', false);
 select allocation_id::text as allocation_id from public.community_batch_allocations
 where batch_id=current_setting('test.community_batch_id')::uuid \gset
 select set_config('test.community_allocation_id', :'allocation_id', false);
-do $ begin
+do $$ begin
   begin
     perform public.community_create_batch(current_setting('test.community_project_id')::uuid,current_date,
       jsonb_build_array(jsonb_build_object('deposit_item_id',current_setting('test.community_item_id'),'quantity',5)));
@@ -69,14 +69,14 @@ select public.community_assign_worker(current_setting('test.community_allocation
 select set_config('test.community_jahit_assignment', :'jahit_assignment', false);
 select public.community_assign_worker(current_setting('test.community_allocation_id')::uuid,'PRINTER-1','Sablon',8,'Sablon batch CI') as sablon_assignment \gset
 select set_config('test.community_sablon_assignment', :'sablon_assignment', false);
-do $ begin
+do $$ begin
   begin
     perform public.community_assign_worker(current_setting('test.community_allocation_id')::uuid,'TAILOR-2','Jahit',1,'Over allocation');
     raise exception 'Community assignment over-allocation was accepted';
   exception when others then
     if sqlerrm='Community assignment over-allocation was accepted' then raise; end if;
   end;
-end $;
+end $$;
 reset role;
 
 -- Produksi reports partial completion. The RPC derives employee, division, rate and OPEN period.
@@ -91,7 +91,7 @@ select public.community_report_completion(
  '10000000-0000-0000-0000-000000000002'::uuid,'Sablon parsial'
 ) as sablon_completion \gset
 select set_config('test.community_sablon_completion', :'sablon_completion', false);
-do $ begin
+do $$ begin
   if public.community_report_completion(
     current_setting('test.community_sablon_assignment')::uuid,2,current_date,
     '10000000-0000-0000-0000-000000000002'::uuid,'Sablon parsial'
@@ -107,7 +107,7 @@ do $ begin
   exception when others then
     if sqlerrm='Community completion over-assignment was accepted' then raise; end if;
   end;
-end $;
+end $$;
 reset role;
 
 -- Owner can read both production-stage rows and sync Sablon without duplication.
@@ -121,7 +121,7 @@ begin
  if n<>2 or j<>9000 or s<>4000 then
    raise exception 'Community unified payroll source mismatch: rows %, Jahit %, Sablon %',n,j,s;
  end if;
-end $;
+end $$;
 
 insert into public.payroll_items(
  payroll_item_id,period_id,employee_id,employee_name,division,qty,rate,gross_amount,
@@ -138,7 +138,7 @@ begin
  if q<>3 or g<>7000 or p<>500 or r<>6500 then
    raise exception 'Community Sablon payroll sync mismatch: qty %, gross %, paid %, remaining %',q,g,p,r;
  end if;
-end $;
+end $$;
 reset role;
 
 -- Invoice snapshot is created once for the project; payments may be partial but cannot exceed total.
