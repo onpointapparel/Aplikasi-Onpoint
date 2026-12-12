@@ -210,6 +210,14 @@ begin
  select count(*) into raw_assign from public.community_batch_worker_assignments;
  select count(*) into raw_done from public.community_piecework_completions;
  if raw_assign<>0 or raw_done<>0 then raise exception 'Production role can read wage-sensitive raw records'; end if;
+ if (select count(*) from public.v_community_piecework_payroll_detail)<>0 then raise exception 'Production role can read Community payroll detail view'; end if;
+ begin
+   perform public.community_sync_sablon_payroll('PERIOD-1');
+   raise exception 'Production role was allowed to sync payroll';
+ exception when others then
+   if sqlerrm='Production role was allowed to sync payroll' then raise; end if;
+   if position('Hanya Owner' in sqlerrm)=0 then raise; end if;
+ end;
  begin
    insert into public.community_projects(project_name,customer_name)
    values ('Tidak boleh','Produksi');
@@ -237,6 +245,13 @@ begin
  select count(*) into raw_done from public.community_piecework_completions;
  if raw_assign<>0 or raw_done<>0 then raise exception 'CS can read wage-sensitive raw records'; end if;
  if (select count(*) from public.v_community_piecework_payroll_detail)<>0 then raise exception 'CS can read Community payroll detail view'; end if;
+ begin
+   perform public.community_sync_sablon_payroll('PERIOD-1');
+   raise exception 'CS was allowed to sync payroll';
+ exception when others then
+   if sqlerrm='CS was allowed to sync payroll' then raise; end if;
+   if position('Hanya Owner' in sqlerrm)=0 then raise; end if;
+ end;
  begin
    perform public.community_report_completion(
      current_setting('test.community_jahit_assignment')::uuid,1,current_date,
