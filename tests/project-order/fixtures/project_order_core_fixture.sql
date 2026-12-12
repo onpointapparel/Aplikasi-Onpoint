@@ -19,7 +19,7 @@ end $fixture$;
 do $$ begin
   if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
   if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
-end $;
+end $$;
 grant usage on schema auth to authenticated,anon;
 grant execute on function auth.uid() to authenticated,anon;
 create table public.users (
