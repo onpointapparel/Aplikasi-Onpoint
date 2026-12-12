@@ -197,9 +197,16 @@ reset role;
 -- Revision history is append-only for application roles.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-update public.community_deposit_revisions set reason='tampered'
-where deposit_item_id=current_setting('test.community_item_id')::uuid;
-do $$ declare n integer;
+do $ declare n integer;
+begin
+  begin
+    update public.community_deposit_revisions set reason='tampered'
+    where deposit_item_id=current_setting('test.community_item_id')::uuid;
+    raise exception 'Community revision history was mutable';
+  exception when insufficient_privilege then null;
+  end;
+end $;
+do $ declare n integer;
 begin
  select count(*) into n from public.community_deposit_revisions
  where deposit_item_id=current_setting('test.community_item_id')::uuid
