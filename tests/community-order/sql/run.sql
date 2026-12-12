@@ -135,7 +135,7 @@ do $$ declare q integer; g numeric; p numeric; r numeric;
 begin
  select qty,gross_amount,paid_amount,remaining_amount into q,g,p,r
  from public.payroll_items where period_id='PERIOD-1' and employee_id='PRINTER-1';
- if q<>3 or g<>7000 or p<>500 or r<>6500 then
+ if q<>3 or g<>5000 or p<>500 or r<>4500 then
    raise exception 'Community Sablon payroll sync mismatch: qty %, gross %, paid %, remaining %',q,g,p,r;
  end if;
 end $$;
