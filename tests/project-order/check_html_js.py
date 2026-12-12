@@ -35,8 +35,9 @@ source = html.read_text(encoding="utf-8")
 required_project_order_contracts = {
     "new Project Order products are immediately available to sewing workspace": "projectProducts:products",
     "sewing workspace indexes products from the order object": "o.projectProducts||[]",
-    "Project Order cloud action persists product records": "from('project_order_products').upsert(productRows",
-    "Project Order cloud action persists product size records": "from('project_order_product_sizes').upsert(sizeRows",
+    "Project Order cloud action uses the atomic persistence RPC": "rpc('save_project_order_atomic'",
+    "atomic RPC sends product details": "p_products:products",
+    "atomic RPC sends the initial DP and customer": "p_initial_payment:payload.initialPayment||null,p_customer:payload.customer||null",
     "regular payroll fallback excludes Project Orders": "String(o.orderType || o.order_type || 'REGULAR').toUpperCase() === 'PROJECT'",
     "sewing payroll reads unified payroll sources": "from('v_onpoint_piecework_payroll_sources')",
     "sewing workspace mirrors the rendered component list without an undefined variable": "workBody.innerHTML=componentBody?.innerHTML",
