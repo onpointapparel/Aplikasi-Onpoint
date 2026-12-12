@@ -40,16 +40,17 @@ begin
   begin
     perform public.save_project_order_atomic(
       '{"order_id":"PRJ-ATOMIC-FAIL","order_type":"PROJECT","customer":"ROLLBACK","total_qty":100,"total_price":100}'::jsonb,
-      '[{"id":"PRJ-ATOMIC-FAIL-PROD","name":null,"qtyTotal":100,"unitPrice":1,"subtotal":100,"sizes":[{"id":"PRJ-ATOMIC-FAIL-SIZE","size":"L","qty":100,"price":1,"bonus":false}]}]'::jsonb,
+      '[{"id":"PRJ-ATOMIC-FAIL-PROD","name":"Produk Rollback","qtyTotal":100,"unitPrice":1,"subtotal":100,"sizes":[{"id":"PRJ-ATOMIC-FAIL-SIZE","size":"L","qty":100,"price":1,"bonus":false}]}]'::jsonb,
       null,
-      '{"customer_id":"CUS-ATOMIC-FAIL","name":"ROLLBACK"}'::jsonb
+      null
     );
-    raise exception 'TEST FAILED: invalid product unexpectedly succeeded.';
-  exception when not_null_violation then
-    null;
+    raise exception 'TEST FAILED: missing customer unexpectedly succeeded.';
+  exception when raise_exception then
+    if sqlerrm <> 'Data pelanggan wajib disertakan.' then raise; end if;
   end;
   if exists(select 1 from public.orders where order_id='PRJ-ATOMIC-FAIL')
      or exists(select 1 from public.project_order_products where product_id='PRJ-ATOMIC-FAIL-PROD')
+     or exists(select 1 from public.project_order_product_sizes where product_size_id='PRJ-ATOMIC-FAIL-SIZE')
      or exists(select 1 from public.customers where customer_id='CUS-ATOMIC-FAIL') then
     raise exception 'TEST FAILED: failed Project Order left partial records behind.';
   end if;
