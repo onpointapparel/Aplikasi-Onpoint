@@ -413,9 +413,9 @@ grant execute on function public.community_sync_sablon_payroll(text) to authenti
 
 
 -- Owner-only detail for Community Order piecework in the existing payroll breakdown.
--- SECURITY INVOKER preserves the Owner-only RLS on assignments/completions.
+-- The view owner reads underlying tables; the explicit role predicate limits rows to verified Owner sessions.
 create or replace view public.v_community_piecework_payroll_detail
-with (security_invoker=true) as
+with (security_invoker=false) as
 select
   pc.completion_id,
   pc.request_key,
