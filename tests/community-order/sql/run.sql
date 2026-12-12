@@ -194,26 +194,48 @@ begin
 end $$;
 reset role;
 
--- Revision history is append-only for application roles.
+-- Revision history is append-only: application roles lack mutation grants.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-do $$ declare n integer;
-begin
+do $ begin
   begin
     update public.community_deposit_revisions set reason='tampered'
     where deposit_item_id=current_setting('test.community_item_id')::uuid;
-    raise exception 'Community revision history was mutable';
+    raise exception 'Community revision UPDATE was accepted for authenticated role';
   exception when insufficient_privilege then null;
   end;
-end $$;
-do $$ declare n integer;
+  begin
+    delete from public.community_deposit_revisions
+    where deposit_item_id=current_setting('test.community_item_id')::uuid;
+    raise exception 'Community revision DELETE was accepted for authenticated role';
+  exception when insufficient_privilege then null;
+  end;
+end $;
+reset role;
+
+-- The trigger is a second safety layer, including for table-owner level writes.
+do $ begin
+  begin
+    update public.community_deposit_revisions set reason='tampered'
+    where deposit_item_id=current_setting('test.community_item_id')::uuid;
+    raise exception 'Community revision UPDATE bypassed immutability trigger';
+  exception when sqlstate '55000' then null;
+  end;
+  begin
+    delete from public.community_deposit_revisions
+    where deposit_item_id=current_setting('test.community_item_id')::uuid;
+    raise exception 'Community revision DELETE bypassed immutability trigger';
+  exception when sqlstate '55000' then null;
+  end;
+end $;
+
+do $ declare n integer;
 begin
  select count(*) into n from public.community_deposit_revisions
  where deposit_item_id=current_setting('test.community_item_id')::uuid
-   and reason='Tambahan pesanan';
+   and reason='Tambahan pesanan' and old_quantity=10 and new_quantity=12;
  if n<>1 then raise exception 'Community revision history was mutable'; end if;
-end $$;
-reset role;
+end $;
 
 -- Owner alone can close a project.
 set role authenticated;
