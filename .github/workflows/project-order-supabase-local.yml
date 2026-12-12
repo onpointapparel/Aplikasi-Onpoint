@@ -24,8 +24,8 @@ jobs:
       - name: Start isolated local Supabase stack without auto-applying ONPOINT migration
         shell: bash
         run: |
-          mapfile -t migration_files < <(find supabase/migrations -maxdepth 1 -type f \( -name '*_project_order_complete.sql' -o -name '*_community_order_persistence.sql' \) -print)
-          if [[ "${#migration_files[@]}" -ne 2 ]]; then echo 'Expected Project Order and Community Order migrations'; exit 1; fi
+          mapfile -t migration_files < <(find supabase/migrations -maxdepth 1 -type f \( -name '*_project_order_complete.sql' -o -name '*_community_order_persistence.sql' -o -name '*_community_order_piecework_payroll.sql' \) -print)
+          if [[ "${#migration_files[@]}" -ne 3 ]]; then echo 'Expected Project Order and Community Order migrations'; exit 1; fi
           mkdir -p /tmp/onpoint-migration-hold
           restore_migrations() { for file in "${migration_files[@]}"; do [[ -f "/tmp/onpoint-migration-hold/$(basename "$file")" ]] && mv "/tmp/onpoint-migration-hold/$(basename "$file")" "$file"; done; }
           for file in "${migration_files[@]}"; do mv "$file" /tmp/onpoint-migration-hold/; done
@@ -51,6 +51,7 @@ jobs:
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f tests/project-order/sql/run.sql
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261206120000_community_order_persistence.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212100000_community_order_piecework_payroll.sql
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f tests/community-order/sql/run.sql
       - name: Seed isolated REST smoke-test sewing assignment
         env:
