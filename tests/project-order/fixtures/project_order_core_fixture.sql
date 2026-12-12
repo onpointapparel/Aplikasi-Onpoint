@@ -85,3 +85,19 @@ create table if not exists public.customers (
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
+
+
+-- Existing payments master required by atomic Project Order RPC; fixture only.
+create table public.payments (
+  payment_id text primary key,
+  order_id text not null references public.orders(order_id) on delete cascade,
+  date date not null,
+  amount numeric(14,2) not null default 0,
+  method text,
+  note text,
+  payer_name text,
+  payment_type text,
+  created_by text,
+  created_at timestamptz not null default now()
+);
+grant select,insert,update,delete on public.payments to authenticated;
