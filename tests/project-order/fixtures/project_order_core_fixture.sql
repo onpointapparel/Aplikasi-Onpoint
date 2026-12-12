@@ -26,6 +26,7 @@ create table public.users (
   active boolean default true
 );
 create table public.orders (order_id text primary key);
+grant select on public.orders to authenticated;
 create table public.employees (
   employee_id text primary key,
   name text not null,
