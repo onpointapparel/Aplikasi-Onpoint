@@ -200,7 +200,7 @@ reset role;
 -- Production can read operational progress but cannot read wage snapshots or assign workers.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
-do $ declare n integer; raw_assign integer; raw_done integer; work_rows integer;
+do $$ declare n integer; raw_assign integer; raw_done integer; work_rows integer;
 begin
  select count(*) into n from public.community_projects
  where project_id=current_setting('test.community_project_id')::uuid;
@@ -223,13 +223,13 @@ begin
    if sqlerrm='Production role was allowed to assign workers' then raise; end if;
    if position('Owner/CS' in sqlerrm)=0 then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 
 -- CS can see operational progress but cannot read wage snapshots or report completion.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
-do $ declare raw_assign integer; raw_done integer; work_rows integer;
+do $$ declare raw_assign integer; raw_done integer; work_rows integer;
 begin
  select count(*) into work_rows from public.v_community_batch_work_detail;
  if work_rows<>2 then raise exception 'CS cannot read operational work detail'; end if;
@@ -246,7 +246,7 @@ begin
    if sqlerrm='CS was allowed to report production completion' then raise; end if;
    if position('Owner/Produksi' in sqlerrm)=0 then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 
 -- Revision history is append-only: application roles lack mutation grants.
