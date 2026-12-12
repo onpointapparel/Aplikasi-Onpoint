@@ -35,7 +35,7 @@ create table public.users (
   active boolean default true
 );
 create table public.orders (order_id text primary key);
-grant select on public.orders to authenticated;
+grant select,insert,update,delete on public.orders to authenticated;
 create table public.employees (
   employee_id text primary key,
   name text not null,
@@ -86,6 +86,8 @@ create table if not exists public.customers (
   updated_at timestamptz default now()
 );
 
+
+grant select,insert,update,delete on public.customers to authenticated;
 
 -- Existing payments master required by atomic Project Order RPC; fixture only.
 create table public.payments (
