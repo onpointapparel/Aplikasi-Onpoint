@@ -166,6 +166,14 @@ begin
   select * into v_assignment from public.community_batch_worker_assignments
   where assignment_id=p_assignment_id for update;
   if not found then raise exception 'Penugasan pekerja tidak ditemukan.'; end if;
+  if exists (
+    select 1
+    from public.community_batch_allocations a
+    join public.community_production_batches b on b.batch_id=a.batch_id
+    where a.allocation_id=v_assignment.allocation_id and b.status='CANCELLED'
+  ) then
+    raise exception 'Batch sudah dibatalkan; hasil produksi baru tidak dapat dicatat.';
+  end if;
   select coalesce(sum(qty_completed),0)::integer into v_done
   from public.community_piecework_completions where assignment_id=p_assignment_id;
   if v_done+p_quantity>v_assignment.assigned_qty then
