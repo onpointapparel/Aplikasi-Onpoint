@@ -1,5 +1,6 @@
 -- Isolated CI fixture only. Never pointed at Supabase or production.
 create schema if not exists auth;
+create table if not exists auth.users (id uuid primary key, aud text, role text);
 -- The plain-Postgres CI creates a minimal auth.uid(); local Supabase already
 -- provides the real function. Never replace Supabase's implementation.
 do $fixture$ begin
