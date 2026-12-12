@@ -292,6 +292,20 @@ begin
  if n<>1 then raise exception 'Community revision history was mutable'; end if;
 end $revision_guard$;
 
+-- Owner can inspect detailed Community Order payroll rows for Jahit and Sablon.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $ declare n integer; j numeric; s numeric;
+begin
+ select count(*),sum(amount) filter(where division='Jahit'),sum(amount) filter(where division='Sablon')
+ into n,j,s from public.v_community_piecework_payroll_detail
+ where period_id='PERIOD-1';
+ if n<>2 or j<>9000 or s<>4000 then
+   raise exception 'Community payroll detail view mismatch: rows %, Jahit %, Sablon %',n,j,s;
+ end if;
+end $;
+reset role;
+
 -- Owner alone can close a project.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
