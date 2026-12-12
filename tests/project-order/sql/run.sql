@@ -22,13 +22,20 @@ select public.save_project_order_atomic(
   '{"payment_id":"PRJ-ATOMIC-OK-DP-AWAL","order_id":"PRJ-ATOMIC-OK","date":"2026-12-13","amount":50000,"method":"Transfer BCA","note":"DP awal uji atomik","payer_name":"UJI ATOMIC","payment_type":"DP Awal","created_by":"CI"}'::jsonb,
   '{"customer_id":"CUS-ATOMIC-OK","name":"UJI ATOMIC","phone":"080000000001","notes":""}'::jsonb
 );
+-- Replay the identical payload: stable primary keys must keep all records singular.
+select public.save_project_order_atomic(
+  '{"order_id":"PRJ-ATOMIC-OK","order_type":"PROJECT","customer":"UJI ATOMIC","phone":"080000000001","sablon":"Project Multi Produk","kain":"Multi Bahan","deadline":"2026-12-31","dp":50000,"status":"Desain Pending","design_status":"Belum desain","total_qty":100,"total_price":500000,"created_at":"2026-12-13T00:00:00Z","updated_at":"2026-12-13T00:00:00Z"}'::jsonb,
+  '[{"id":"PRJ-ATOMIC-PROD","name":"Jersey Uji","fabric":"Polyester","printMethod":"Sublim","color":"Hitam","specifications":"Uji transaksi","qtyTotal":100,"unitPrice":5000,"subtotal":500000,"sizes":[{"id":"PRJ-ATOMIC-SIZE","category":"Dewasa","size":"L","sleeve":"Pendek","qty":100,"price":5000,"bonus":false}]}]'::jsonb,
+  '{"payment_id":"PRJ-ATOMIC-OK-DP-AWAL","order_id":"PRJ-ATOMIC-OK","date":"2026-12-13","amount":50000,"method":"Transfer BCA","note":"DP awal uji atomik","payer_name":"UJI ATOMIC","payment_type":"DP Awal","created_by":"CI"}'::jsonb,
+  '{"customer_id":"CUS-ATOMIC-OK","name":"UJI ATOMIC","phone":"080000000001","notes":""}'::jsonb
+);
 do $atomic_success$
 begin
-  if not exists(select 1 from public.orders where order_id='PRJ-ATOMIC-OK' and order_type='PROJECT')
-     or not exists(select 1 from public.project_order_products where product_id='PRJ-ATOMIC-PROD')
-     or not exists(select 1 from public.project_order_product_sizes where product_size_id='PRJ-ATOMIC-SIZE')
-     or not exists(select 1 from public.payments where payment_id='PRJ-ATOMIC-OK-DP-AWAL' and amount=50000)
-     or not exists(select 1 from public.customers where customer_id='CUS-ATOMIC-OK') then
+  if (select count(*) from public.orders where order_id='PRJ-ATOMIC-OK' and order_type='PROJECT') <> 1
+     or (select count(*) from public.project_order_products where product_id='PRJ-ATOMIC-PROD') <> 1
+     or (select count(*) from public.project_order_product_sizes where product_size_id='PRJ-ATOMIC-SIZE') <> 1
+     or (select count(*) from public.payments where payment_id='PRJ-ATOMIC-OK-DP-AWAL' and amount=50000) <> 1
+     or (select count(*) from public.customers where customer_id='CUS-ATOMIC-OK') <> 1 then
     raise exception 'TEST FAILED: atomic Project Order did not persist all related records.';
   end if;
 end
