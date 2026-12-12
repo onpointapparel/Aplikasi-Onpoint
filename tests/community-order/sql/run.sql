@@ -7,6 +7,15 @@ values
  ('00000000-0000-0000-0000-000000000003','authenticated','authenticated')
 on conflict (id) do nothing;
 
+-- Seed Community payroll masters. Tariffs are maintained by Owner.
+insert into public.employees(employee_id,name,division,rate_per_piece,active)
+values ('PRINTER-1','Penyablon CI','Sablon',0,true);
+insert into public.production_piecework_rates(rate_id,application_type,division,rate_per_piece,active)
+values ('COMM-PLAST-JAHIT','Sablon Plastisol','Jahit',3000,true),
+       ('COMM-PLAST-SABLON','Sablon Plastisol','Sablon',2000,true)
+on conflict (application_type,division) do update
+set rate_per_piece=excluded.rate_per_piece,active=true;
+
 -- CS creates a project and its first deposit through the transactional RPC.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
@@ -14,7 +23,7 @@ insert into public.community_projects(project_name,customer_name,customer_phone)
 values ('Uji Komunitas','Komunitas CI','08123456789')
 returning project_id \gset
 select public.community_add_deposit(
- :'project_id'::uuid,current_date,'Jersey','Dryfit','M',10,75000
+  :'project_id'::uuid,current_date,'Jersey','Dryfit','M',12,75000,'Sablon Plastisol'
 ) as item_id \gset
 select set_config('test.community_project_id', :'project_id', false);
 select set_config('test.community_item_id', :'item_id', false);
@@ -37,16 +46,99 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
 select public.community_create_batch(current_setting('test.community_project_id')::uuid,current_date,
- jsonb_build_array(jsonb_build_object('deposit_item_id',current_setting('test.community_item_id'),'quantity',4)));
-do $$ begin
+ jsonb_build_array(jsonb_build_object('deposit_item_id',current_setting('test.community_item_id'),'quantity',8))) as batch_id \gset
+select set_config('test.community_batch_id', :'batch_id', false);
+select allocation_id::text as allocation_id from public.community_batch_allocations
+where batch_id=current_setting('test.community_batch_id')::uuid \gset
+select set_config('test.community_allocation_id', :'allocation_id', false);
+do $ begin
   begin
     perform public.community_create_batch(current_setting('test.community_project_id')::uuid,current_date,
-      jsonb_build_array(jsonb_build_object('deposit_item_id',current_setting('test.community_item_id'),'quantity',9)));
+      jsonb_build_array(jsonb_build_object('deposit_item_id',current_setting('test.community_item_id'),'quantity',5)));
     raise exception 'Community over-allocation was accepted';
   exception when others then
     if sqlerrm='Community over-allocation was accepted' then raise; end if;
   end;
 end $$;
+reset role;
+
+-- CS may assign Plastisol Jahit and Sablon separately; each stage is capped by batch allocation.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+select public.community_assign_worker(current_setting('test.community_allocation_id')::uuid,'TAILOR-1','Jahit',8,'Jahit batch CI') as jahit_assignment \gset
+select set_config('test.community_jahit_assignment', :'jahit_assignment', false);
+select public.community_assign_worker(current_setting('test.community_allocation_id')::uuid,'PRINTER-1','Sablon',8,'Sablon batch CI') as sablon_assignment \gset
+select set_config('test.community_sablon_assignment', :'sablon_assignment', false);
+do $ begin
+  begin
+    perform public.community_assign_worker(current_setting('test.community_allocation_id')::uuid,'TAILOR-2','Jahit',1,'Over allocation');
+    raise exception 'Community assignment over-allocation was accepted';
+  exception when others then
+    if sqlerrm='Community assignment over-allocation was accepted' then raise; end if;
+  end;
+end $;
+reset role;
+
+-- Produksi reports partial completion. The RPC derives employee, division, rate and OPEN period.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+select public.community_report_completion(
+ current_setting('test.community_jahit_assignment')::uuid,3,current_date,
+ '10000000-0000-0000-0000-000000000001'::uuid,'Jahit parsial'
+) as jahit_completion \gset
+select public.community_report_completion(
+ current_setting('test.community_sablon_assignment')::uuid,2,current_date,
+ '10000000-0000-0000-0000-000000000002'::uuid,'Sablon parsial'
+) as sablon_completion \gset
+select set_config('test.community_sablon_completion', :'sablon_completion', false);
+do $ begin
+  if public.community_report_completion(
+    current_setting('test.community_sablon_assignment')::uuid,2,current_date,
+    '10000000-0000-0000-0000-000000000002'::uuid,'Sablon parsial'
+  ) is distinct from current_setting('test.community_sablon_completion')::uuid then
+    raise exception 'Community completion retry was not idempotent';
+  end if;
+  begin
+    perform public.community_report_completion(
+      current_setting('test.community_jahit_assignment')::uuid,6,current_date,
+      '10000000-0000-0000-0000-000000000003'::uuid,'Over completion'
+    );
+    raise exception 'Community completion over-assignment was accepted';
+  exception when others then
+    if sqlerrm='Community completion over-assignment was accepted' then raise; end if;
+  end;
+end $;
+reset role;
+
+-- Owner can read both production-stage rows and sync Sablon without duplication.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $ declare n integer; j numeric; s numeric;
+begin
+ select count(*),sum(amount) filter(where division='Jahit'),sum(amount) filter(where division='Sablon')
+ into n,j,s from public.v_onpoint_piecework_payroll_sources
+ where source_type='COMMUNITY_ORDER' and period_id='PERIOD-1';
+ if n<>2 or j<>9000 or s<>4000 then
+   raise exception 'Community unified payroll source mismatch: rows %, Jahit %, Sablon %',n,j,s;
+ end if;
+end $;
+
+insert into public.payroll_items(
+ payroll_item_id,period_id,employee_id,employee_name,division,qty,rate,gross_amount,
+ paid_amount,remaining_amount,status,notes
+) values ('MANUAL-SABLON','PERIOD-1','PRINTER-1','Penyablon CI','Sablon',1,1000,1000,500,500,'SEBAGIAN','Borongan manual');
+insert into public.payroll_payments(payment_id,payroll_item_id,amount)
+values ('PAY-MANUAL','MANUAL-SABLON',500);
+select public.community_sync_sablon_payroll('PERIOD-1');
+select public.community_sync_sablon_payroll('PERIOD-1');
+do $ declare q integer; g numeric; p numeric; r numeric;
+begin
+ select qty,gross_amount,paid_amount,remaining_amount into q,g,p,r
+ from public.payroll_items where period_id='PERIOD-1' and employee_id='PRINTER-1';
+ if q<>3 or g<>7000 or p<>500 or r<>6500 then
+   raise exception 'Community Sablon payroll sync mismatch: qty %, gross %, paid %, remaining %',q,g,p,r;
+ end if;
+end $;
 reset role;
 
 -- Invoice snapshot is created once for the project; payments may be partial but cannot exceed total.
