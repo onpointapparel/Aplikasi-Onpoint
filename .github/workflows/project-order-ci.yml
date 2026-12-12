@@ -42,6 +42,11 @@ jobs:
         run: python3 tests/project-order/check_html_js.py
       - name: Apply official Project Order migration and run PostgreSQL integration tests
         run: psql -v ON_ERROR_STOP=1 -f tests/project-order/sql/run.sql
+      - name: Apply Community Order and payroll bridge integration tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261206120000_community_order_persistence.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212100000_community_order_piecework_payroll.sql
+          psql -v ON_ERROR_STOP=1 -f tests/community-order/sql/run.sql
       - name: Verify conservative rollback in a separate empty database
         run: |
           createdb -U postgres rollback_ci
