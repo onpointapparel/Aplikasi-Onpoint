@@ -206,4 +206,51 @@ where active=true and tenant_id=public.app_current_tenant_id()
   and public.onpoint_project_current_role() in ('owner','cs','produksi');
 grant select on public.v_project_sewing_active_employees to authenticated;
 
+
+-- Definer views bypass base-table RLS, so explicitly scope their result to the
+-- caller's tenant. These views intentionally expose only operational detail
+-- to the team and wage detail to Owner.
+create or replace view public.v_community_batch_work_detail
+with (security_invoker=false) as
+select
+  p.project_id,b.batch_id,b.batch_code,b.batch_date,a.allocation_id,
+  i.deposit_item_id,i.product_name,i.fabric_name,i.size_label,i.application_type,
+  wa.assignment_id,wa.employee_id,e.name as employee_name,wa.division,wa.assigned_qty,
+  coalesce(sum(pc.qty_completed),0)::bigint as completed_qty,
+  greatest(0::bigint,wa.assigned_qty-coalesce(sum(pc.qty_completed),0)::bigint) as remaining_qty,
+  max(pc.completed_at) as last_completed_at
+from public.community_batch_worker_assignments wa
+join public.community_batch_allocations a on a.allocation_id=wa.allocation_id
+join public.community_production_batches b on b.batch_id=a.batch_id
+join public.community_projects p on p.project_id=b.project_id
+join public.community_deposit_items i on i.deposit_item_id=a.deposit_item_id
+join public.employees e on e.employee_id=wa.employee_id
+left join public.community_piecework_completions pc on pc.assignment_id=wa.assignment_id
+where public.community_current_role() in ('owner','cs','produksi')
+  and p.tenant_id=public.app_current_tenant_id()
+group by p.project_id,b.batch_id,b.batch_code,b.batch_date,a.allocation_id,
+  i.deposit_item_id,i.product_name,i.fabric_name,i.size_label,i.application_type,
+  wa.assignment_id,wa.employee_id,e.name,wa.division,wa.assigned_qty;
+grant select on public.v_community_batch_work_detail to authenticated;
+
+create or replace view public.v_community_piecework_payroll_detail
+with (security_invoker=false) as
+select
+  pc.completion_id,pc.request_key,pc.period_id,pc.employee_id,e.name as employee_name,
+  pc.division,pc.application_type,pc.qty_completed as qty,pc.rate_per_piece,pc.amount,
+  pc.completed_at,pc.note,p.project_id,p.project_code,p.project_name,b.batch_id,
+  b.batch_code,d.deposit_id,d.deposit_code,i.deposit_item_id,i.product_name,
+  i.fabric_name,i.size_label
+from public.community_piecework_completions pc
+join public.community_batch_worker_assignments wa on wa.assignment_id=pc.assignment_id
+join public.community_batch_allocations a on a.allocation_id=wa.allocation_id
+join public.community_production_batches b on b.batch_id=a.batch_id
+join public.community_projects p on p.project_id=b.project_id
+join public.community_deposit_items i on i.deposit_item_id=a.deposit_item_id
+join public.community_deposits d on d.deposit_id=i.deposit_id
+join public.employees e on e.employee_id=pc.employee_id
+where public.community_current_role()='owner'
+  and pc.tenant_id=public.app_current_tenant_id();
+grant select on public.v_community_piecework_payroll_detail to authenticated;
+
 commit;
