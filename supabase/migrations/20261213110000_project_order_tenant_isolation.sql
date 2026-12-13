@@ -78,9 +78,11 @@ begin
     select tenant_id into v_parent_tenant from public.orders where order_id=new.order_id;
   elsif tg_table_name in ('project_order_product_sizes','project_order_production_logs','project_order_sewing_components') then
     select tenant_id into v_parent_tenant from public.project_order_products where product_id=new.product_id;
-    if tg_table_name='project_order_sewing_components' and new.rate_id is not null then
-      if v_parent_tenant is distinct from new.tenant_id then raise exception 'Tenant produk jahit tidak sesuai.'; end if;
-      select tenant_id into v_parent_tenant from public.sewing_rate_catalog where rate_id=new.rate_id;
+    if tg_table_name='project_order_sewing_components' then
+      if new.rate_id is not null then
+        if v_parent_tenant is distinct from new.tenant_id then raise exception 'Tenant produk jahit tidak sesuai.'; end if;
+        select tenant_id into v_parent_tenant from public.sewing_rate_catalog where rate_id=new.rate_id;
+      end if;
     end if;
   elsif tg_table_name = 'project_order_sewing_component_sizes' then
     select tenant_id into v_parent_tenant from public.project_order_sewing_components where component_id=new.component_id;
