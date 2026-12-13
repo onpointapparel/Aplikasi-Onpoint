@@ -2,7 +2,7 @@
 // Supabase Edge Function. Verify JWT must remain enabled.
 // SUPABASE_SERVICE_ROLE_KEY is used server-side only and is never returned.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,6 +24,18 @@ function isMissingTenantColumn(error: { code?: string; message?: string } | null
     code === "PGRST204" ||
     (message.includes("tenant_id") &&
       (message.includes("does not exist") || message.includes("could not find")))
+  );
+}
+
+function isMissingTenantTable(error: { code?: string; message?: string } | null) {
+  if (!error) return false;
+  const code = String(error.code ?? "");
+  const message = String(error.message ?? "").toLowerCase();
+  return (
+    code === "42P01" ||
+    code === "PGRST205" ||
+    (message.includes("tenants") &&
+      (message.includes("does not exist") || message.includes("could not find the table")))
   );
 }
 
@@ -78,9 +90,25 @@ Deno.serve(async (req: Request) => {
     let tenantScoped = false;
 
     if (ownerWithTenant.error && isMissingTenantColumn(ownerWithTenant.error)) {
+      // Do not silently drop tenant scoping if a multi-tenant schema has a
+      // stale PostgREST cache or partial migration. The single-business
+      // fallback is allowed only when public.tenants itself is absent.
+      const tenantSchemaProbe = await admin
+        .from("tenants")
+        .select("tenant_id")
+        .limit(1);
+
+      if (!isMissingTenantTable(tenantSchemaProbe.error)) {
+        console.error("onpoint-owner-password tenant schema mismatch", {
+          code: tenantSchemaProbe.error?.code,
+          message: tenantSchemaProbe.error?.message,
+        });
+        return respond(503, { ok: false, code: "TENANT_SCHEMA_UNAVAILABLE", error: "Struktur tenant tidak dapat diverifikasi. Pengelolaan password dihentikan demi keamanan." });
+      }
+
       // Production currently has one business per Supabase project and does
-      // not have tenants/users.tenant_id. In that schema, the active Owner
-      // mapping is the business boundary.
+      // not have public.tenants or users.tenant_id. Its active Owner mapping
+      // is the business boundary.
       const singleBusinessOwner = await admin
         .from("users")
         .select("user_id, auth_user_id, role, active, name")
