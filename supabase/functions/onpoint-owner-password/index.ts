@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
     // Support both the dedicated single-business Production schema and the
     // tenant-aware Development schema. A tenant-scoped schema must fail closed
     // if the tenant record is missing or inactive.
-    const userBaseColumns = "user_id, auth_user_id, role, active, name, username";
+    const userBaseColumns = "user_id, auth_user_id, role, active, name";
     const ownerWithTenant = await admin
       .from("users")
       .select(`${userBaseColumns}, tenant_id`)
@@ -143,7 +143,7 @@ Deno.serve(async (req: Request) => {
     if (action === "list") {
       let staffQuery = admin
         .from("users")
-        .select("user_id, auth_user_id, role, name, username, active")
+        .select("user_id, auth_user_id, role, name, active")
         .in("role", ["cs", "produksi"])
         .not("auth_user_id", "is", null)
         .order("role", { ascending: true })
@@ -162,7 +162,7 @@ Deno.serve(async (req: Request) => {
           user_id: owner.user_id,
           role: "owner",
           name: owner.name ?? "Owner",
-          username: owner.username ?? "owner",
+          username: owner.name ?? "Owner",
           active: owner.active === true,
           is_self: true,
         },
@@ -170,7 +170,7 @@ Deno.serve(async (req: Request) => {
           user_id: user.user_id,
           role: String(user.role ?? "").toLowerCase(),
           name: user.name ?? "",
-          username: user.username ?? "",
+          username: user.name ?? "",
           active: user.active === true,
           is_self: false,
         })),
@@ -187,7 +187,10 @@ Deno.serve(async (req: Request) => {
     const currentPassword = typeof body.current_password === "string" ? body.current_password : "";
     const newPassword = typeof body.new_password === "string" ? body.new_password : "";
 
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetUserId)) {
+    // public.users.user_id is a text identifier in the single-business
+    // Production schema; do not assume it is the Auth UUID. Supabase Auth
+    // identity is independently checked through auth_user_id below.
+    if (!targetUserId || targetUserId.length > 128 || /[\\u0000-\\u001f]/.test(targetUserId)) {
       return respond(400, { ok: false, code: "INVALID_TARGET", error: "Akun tujuan tidak valid." });
     }
     if (!currentPassword || currentPassword.length > 128) {
@@ -218,8 +221,8 @@ Deno.serve(async (req: Request) => {
     let targetQuery = admin
       .from("users")
       .select(tenantScoped
-        ? "user_id, auth_user_id, role, name, username, tenant_id"
-        : "user_id, auth_user_id, role, name, username")
+        ? "user_id, auth_user_id, role, name, tenant_id"
+        : "user_id, auth_user_id, role, name")
       .eq("user_id", targetUserId);
 
     if (tenantScoped) targetQuery = targetQuery.eq("tenant_id", String(owner.tenant_id));
@@ -259,7 +262,7 @@ Deno.serve(async (req: Request) => {
         user_id: target.user_id,
         role: targetRole,
         name: target.name ?? "",
-        username: target.username ?? "",
+        username: target.name ?? "",
       },
       message: "Password akun berhasil diperbarui.",
     });
