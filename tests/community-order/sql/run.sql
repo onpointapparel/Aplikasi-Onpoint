@@ -7,6 +7,9 @@ values
  ('00000000-0000-0000-0000-000000000003','authenticated','authenticated')
 on conflict (id) do nothing;
 
+-- Ensure tenant-aware payroll master inserts execute in the fixture Owner context.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+
 -- Seed Community payroll masters. Tariffs are maintained by Owner.
 insert into public.employees(employee_id,name,division,rate_per_piece,active)
 values ('PRINTER-1','Penyablon CI','Sablon',0,true);
