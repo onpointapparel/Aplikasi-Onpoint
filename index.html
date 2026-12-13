@@ -6765,8 +6765,11 @@
                 `;
             } else if (type === 'summary') {
                 title.innerText = 'Cetak Laporan Penjualan (Owner)';
-                let totalOmset = appData.orders.reduce((sum, o) => sum + Number(o.totalPrice), 0);
-                
+                const regularProjectOmset = appData.orders.reduce((sum, o) => sum + Number(o.totalPrice||0), 0);
+                const communityInvoiceRows = (appData.communityFinanceTransactions||[]).filter(x=>x.transaction_type==='INVOICE');
+                const communityOmset = communityInvoiceRows.reduce((sum,x)=>sum+Number(x.amount||0),0);
+                const totalOmset = regularProjectOmset + communityOmset;
+
                 let rows = '';
                 appData.orders.forEach(o => {
                     rows += `
@@ -6775,6 +6778,16 @@
                             <td class="py-2">${o.customer}</td>
                             <td class="py-2">${o.totalQty}</td>
                             <td class="py-2 text-right">${formatRp(o.totalPrice)}</td>
+                        </tr>
+                    `;
+                });
+                communityInvoiceRows.forEach(invoice => {
+                    rows += `
+                        <tr class="border-b text-xs">
+                            <td class="py-2">${invoice.invoice_number}</td>
+                            <td class="py-2">${invoice.project_name} <span class="text-slate-500">(Order Komunitas)</span></td>
+                            <td class="py-2">—</td>
+                            <td class="py-2 text-right">${formatRp(invoice.amount)}</td>
                         </tr>
                     `;
                 });
