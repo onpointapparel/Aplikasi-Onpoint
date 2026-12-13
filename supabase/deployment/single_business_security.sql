@@ -163,6 +163,9 @@ grant execute on function public.onpoint_project_upsert_jsonb_row(text, text, js
 revoke all on function public.save_project_order_atomic(jsonb, jsonb, jsonb, jsonb) from public, anon;
 grant execute on function public.save_project_order_atomic(jsonb, jsonb, jsonb, jsonb) to authenticated;
 
+-- Both historical and application-type aware overloads are kept for compatibility.
+revoke all on function public.community_add_deposit(uuid, date, text, text, text, integer, numeric) from public, anon;
+grant execute on function public.community_add_deposit(uuid, date, text, text, text, integer, numeric) to authenticated;
 revoke all on function public.community_add_deposit(uuid, date, text, text, text, integer, numeric, text) from public, anon;
 grant execute on function public.community_add_deposit(uuid, date, text, text, text, integer, numeric, text) to authenticated;
 revoke all on function public.community_revise_deposit_item(uuid, integer, text) from public, anon;
@@ -183,9 +186,15 @@ revoke all on function public.community_sync_sablon_payroll(text) from public, a
 grant execute on function public.community_sync_sablon_payroll(text) to authenticated;
 
 -- Trigger-only functions are not a client API.
+revoke all on function public.community_set_updated_at() from public, anon, authenticated;
 revoke all on function public.community_validate_batch_allocation() from public, anon, authenticated;
-revoke all on function public.create_project_order_payroll_source_after_completion() from public, anon, authenticated;
+revoke all on function public.community_guard_billing_mode_change() from public, anon, authenticated;
+revoke all on function public.community_block_revision_mutation() from public, anon, authenticated;
+revoke all on function public.validate_project_order_sewing_component_rate() from public, anon, authenticated;
+revoke all on function public.guard_project_sewing_assignment_qty() from public, anon, authenticated;
 revoke all on function public.guard_project_sewing_completion_qty() from public, anon, authenticated;
+revoke all on function public.validate_project_order_payroll_source() from public, anon, authenticated;
+revoke all on function public.create_project_order_payroll_source_after_completion() from public, anon, authenticated;
 revoke all on function public.validate_production_piecework_completion() from public, anon, authenticated;
 
 commit;
