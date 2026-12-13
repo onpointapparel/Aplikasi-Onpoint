@@ -256,8 +256,8 @@ Deno.serve(async (req: Request) => {
     if (targetRole !== "owner" && targetAuthUserId === authData.user.id) {
       return respond(403, { ok: false, code: "ROLE_MAPPING_INVALID", error: "Pemetaan role akun tidak valid." });
     }
-    if (targetRole === "owner" && newPassword === currentPassword) {
-      return respond(400, { ok: false, code: "PASSWORD_UNCHANGED", error: "Password baru harus berbeda dari password saat ini." });
+    if (newPassword === currentPassword) {
+      return respond(400, { ok: false, code: "PASSWORD_MATCHES_OWNER", error: "Password baru tidak boleh sama dengan password Owner." });
     }
 
     const { error: updateError } = await admin.auth.admin.updateUserById(
