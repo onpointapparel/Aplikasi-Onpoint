@@ -102,7 +102,12 @@ revoke all on function public.community_get_piecework_payroll_detail() from publ
 grant execute on function public.community_get_piecework_payroll_detail() to authenticated;
 create or replace view public.v_community_piecework_payroll_detail
 with (security_invoker=true) as
-select * from public.community_get_piecework_payroll_detail();
+select
+  completion_id,request_key,period_id,employee_id,employee_name,division,application_type,qty,
+  rate_per_piece::numeric(14,2) as rate_per_piece,amount::numeric(14,2) as amount,
+  completed_at,note,project_id,project_code,project_name,batch_id,batch_code,
+  deposit_id,deposit_code,deposit_item_id,product_name,fabric_name,size_label
+from public.community_get_piecework_payroll_detail();
 grant select on public.v_community_piecework_payroll_detail to authenticated;
 
 -- Trigger-only SECURITY DEFINER functions must never be callable through PostgREST.
