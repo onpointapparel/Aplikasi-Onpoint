@@ -153,6 +153,10 @@ where active=true and tenant_id=public.app_current_tenant_id()
   and public.onpoint_project_current_role() in ('owner','cs','produksi');
 
 -- Tenant isolation is restrictive so existing role policies cannot widen access.
+alter table public.orders enable row level security;
+alter table public.customers enable row level security;
+alter table public.payments enable row level security;
+
 drop policy if exists orders_tenant_isolation on public.orders;
 create policy orders_tenant_isolation on public.orders as restrictive
 for all to authenticated
