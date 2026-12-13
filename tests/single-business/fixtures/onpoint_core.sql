@@ -105,6 +105,18 @@ create table public.payments (
 );
 grant select,insert,update,delete on public.payments to authenticated;
 
+-- Audit log table used by legacy core role-access hardening.
+create table public.audit_log (
+  log_id text primary key,
+  timestamp timestamptz default now(),
+  role text,
+  action text,
+  entity text,
+  entity_id text,
+  detail text
+);
+grant select,insert,update,delete on public.audit_log to authenticated;
+
 -- Core operational fixture tables used by the tenant-hardening migration.
 create table public.order_items (
   item_id text primary key, order_id text not null references public.orders(order_id)
