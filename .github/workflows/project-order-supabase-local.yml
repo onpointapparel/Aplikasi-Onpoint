@@ -17,11 +17,14 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 3.5.0
-      - name: Start isolated local Supabase stack without auto-applying ONPOINT migration
+      - name: Start isolated local Supabase stack with all ONPOINT migrations held
         shell: bash
         run: |
-          mapfile -t migration_files < <(find supabase/migrations -maxdepth 1 -type f \( -name '*_project_order_complete.sql' -o -name '*_community_order_persistence.sql' -o -name '*_community_order_piecework_payroll.sql' -o -name '*_community_revision_immutability.sql' -o -name '*_project_order_tenant_isolation.sql' -o -name '*_community_order_tenant_isolation.sql' -o -name '*_core_app_tenant_isolation.sql' -o -name '*_community_order_privilege_hardening.sql' -o -name '*_community_rpc_tenant_hardening.sql' -o -name '*_safe_tenant_views.sql' -o -name '*_project_safe_employee_view.sql' \) -print)
-          if [[ "${#migration_files[@]}" -ne 11 ]]; then echo 'Expected eleven isolated Project Order/Community Order tenant migrations'; exit 1; fi
+          # Keep every application migration out of "supabase start". The workflow
+          # applies them explicitly below, after the isolated fixture schema exists.
+          mapfile -t migration_files < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print | sort)
+          if [[ "${#migration_files[@]}" -eq 0 ]]; then echo 'No ONPOINT migration files found'; exit 1; fi
+          echo "Holding ${#migration_files[@]} ONPOINT migration files while starting local Supabase."
           mkdir -p /tmp/onpoint-migration-hold
           restore_migrations() { for file in "${migration_files[@]}"; do [[ -f "/tmp/onpoint-migration-hold/$(basename "$file")" ]] && mv "/tmp/onpoint-migration-hold/$(basename "$file")" "$file"; done; }
           for file in "${migration_files[@]}"; do mv "$file" /tmp/onpoint-migration-hold/; done
@@ -46,6 +49,10 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f tests/project-order/sql/run.sql
+          # Apply the latest core security/payroll hardening only after the fixture
+          # has created the trusted role helpers and Project Order tables.
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261213130000_onpoint_core_role_access_hardening.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261213140000_payroll_visibility_separation.sql
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261206120000_community_order_persistence.sql
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212100000_community_order_piecework_payroll.sql
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261212120000_community_revision_immutability.sql
@@ -54,6 +61,7 @@ jobs:
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261213130000_community_rpc_tenant_hardening.sql
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261213120000_core_app_tenant_isolation.sql
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261213140000_safe_tenant_views.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/migrations/20261213150000_community_finance_reporting.sql
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f tests/community-order/sql/run.sql
       - name: Seed isolated REST smoke-test sewing assignment
         env:
