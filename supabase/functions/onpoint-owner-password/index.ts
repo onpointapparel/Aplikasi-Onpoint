@@ -15,6 +15,18 @@ function respond(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
 
+function isMissingTenantColumn(error: { code?: string; message?: string } | null) {
+  if (!error) return false;
+  const code = String(error.code ?? "");
+  const message = String(error.message ?? "").toLowerCase();
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    (message.includes("tenant_id") &&
+      (message.includes("does not exist") || message.includes("could not find")))
+  );
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") {
@@ -53,31 +65,66 @@ Deno.serve(async (req: Request) => {
       return respond(401, { ok: false, code: "INVALID_SESSION", error: "Sesi tidak valid atau sudah kedaluwarsa." });
     }
 
-    // The caller must be the active Owner mapped in public.users.
-    const { data: owner, error: ownerError } = await admin
+    // Support both the dedicated single-business Production schema and the
+    // tenant-aware Development schema. A tenant-scoped schema must fail closed
+    // if the tenant record is missing or inactive.
+    const userBaseColumns = "user_id, auth_user_id, role, active, name, username";
+    const ownerWithTenant = await admin
       .from("users")
-      .select("user_id, auth_user_id, role, active, tenant_id, name, username")
+      .select(`${userBaseColumns}, tenant_id`)
       .eq("auth_user_id", authData.user.id)
       .maybeSingle();
 
+    let owner: Record<string, unknown> | null = null;
+    let tenantScoped = false;
+
+    if (ownerWithTenant.error && isMissingTenantColumn(ownerWithTenant.error)) {
+      // Production currently has one business per Supabase project and does
+      // not have tenants/users.tenant_id. In that schema, the active Owner
+      // mapping is the business boundary.
+      const singleBusinessOwner = await admin
+        .from("users")
+        .select(userBaseColumns)
+        .eq("auth_user_id", authData.user.id)
+        .maybeSingle();
+
+      if (singleBusinessOwner.error) {
+        console.error("onpoint-owner-password owner lookup failed", {
+          code: singleBusinessOwner.error.code,
+          message: singleBusinessOwner.error.message,
+        });
+        return respond(503, { ok: false, code: "OWNER_LOOKUP_UNAVAILABLE", error: "Data akun Owner tidak dapat diverifikasi." });
+      }
+      owner = singleBusinessOwner.data as Record<string, unknown> | null;
+    } else if (ownerWithTenant.error) {
+      console.error("onpoint-owner-password tenant-aware owner lookup failed", {
+        code: ownerWithTenant.error.code,
+        message: ownerWithTenant.error.message,
+      });
+      return respond(503, { ok: false, code: "OWNER_LOOKUP_UNAVAILABLE", error: "Data akun Owner tidak dapat diverifikasi." });
+    } else {
+      owner = ownerWithTenant.data as Record<string, unknown> | null;
+      if (owner?.tenant_id) {
+        const { data: tenant, error: tenantError } = await admin
+          .from("tenants")
+          .select("tenant_id, status")
+          .eq("tenant_id", String(owner.tenant_id))
+          .maybeSingle();
+
+        if (tenantError || !tenant || String(tenant.status).toLowerCase() !== "active") {
+          return respond(403, { ok: false, code: "TENANT_INACTIVE", error: "Tenant tidak ditemukan atau tidak aktif." });
+        }
+        tenantScoped = true;
+      }
+    }
+
     if (
-      ownerError ||
       !owner ||
       owner.active !== true ||
       String(owner.role ?? "").toLowerCase() !== "owner" ||
-      !owner.tenant_id
+      (ownerWithTenant.error === null && !owner.tenant_id)
     ) {
       return respond(403, { ok: false, code: "OWNER_REQUIRED", error: "Fitur ini hanya dapat digunakan oleh Owner aktif." });
-    }
-
-    const { data: tenant, error: tenantError } = await admin
-      .from("tenants")
-      .select("tenant_id, status")
-      .eq("tenant_id", owner.tenant_id)
-      .maybeSingle();
-
-    if (tenantError || !tenant || String(tenant.status).toLowerCase() !== "active") {
-      return respond(403, { ok: false, code: "TENANT_INACTIVE", error: "Tenant tidak ditemukan atau tidak aktif." });
     }
 
     let body: Record<string, unknown>;
@@ -94,14 +141,16 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action ?? "");
 
     if (action === "list") {
-      const { data: staff, error: staffError } = await admin
+      let staffQuery = admin
         .from("users")
         .select("user_id, auth_user_id, role, name, username, active")
-        .eq("tenant_id", owner.tenant_id)
         .in("role", ["cs", "produksi"])
         .not("auth_user_id", "is", null)
         .order("role", { ascending: true })
         .order("created_at", { ascending: true });
+
+      if (tenantScoped) staffQuery = staffQuery.eq("tenant_id", String(owner.tenant_id));
+      const { data: staff, error: staffError } = await staffQuery;
 
       if (staffError) {
         console.error("onpoint-owner-password list failed", { code: staffError.code, message: staffError.message });
@@ -166,12 +215,15 @@ Deno.serve(async (req: Request) => {
 
     // The target must be in the Owner's tenant. Only CS/Produksi may be reset;
     // Owner can only reset their own currently authenticated account.
-    const { data: target, error: targetError } = await admin
+    let targetQuery = admin
       .from("users")
-      .select("user_id, auth_user_id, role, name, username, tenant_id")
-      .eq("user_id", targetUserId)
-      .eq("tenant_id", owner.tenant_id)
-      .maybeSingle();
+      .select(tenantScoped
+        ? "user_id, auth_user_id, role, name, username, tenant_id"
+        : "user_id, auth_user_id, role, name, username")
+      .eq("user_id", targetUserId);
+
+    if (tenantScoped) targetQuery = targetQuery.eq("tenant_id", String(owner.tenant_id));
+    const { data: target, error: targetError } = await targetQuery.maybeSingle();
 
     if (targetError || !target || !target.auth_user_id) {
       return respond(404, { ok: false, code: "TARGET_NOT_FOUND", error: "Akun tujuan tidak ditemukan atau belum terhubung ke Supabase Auth." });
