@@ -1,8 +1,6 @@
--- ONPOINT Community Order + payroll integration package.
--- Run only AFTER project_order_apply.sql succeeds in an approved target.
--- This package combines the three reviewed Community Order migrations in one transaction.
--- NEVER run against production without a verified full backup and explicit approval.
-
+-- ONPOINT Community Order + payroll + tenant isolation package.
+-- Run only AFTER project_order_apply.sql succeeds.
+-- All DDL is wrapped in one PostgreSQL transaction.
 -- READ-ONLY Community Order preflight. Run AFTER Project Order migration.
 do $preflight$
 declare missing text[] := array[]::text[];
@@ -31,12 +29,12 @@ begin
 end
 $preflight$;
 
-
-
+begin;
 -- ONPOINT Community Order Phase 2: persistence foundation
 -- DRAFT FOR REVIEW ONLY. Do not execute on production without separate approval.
 -- Additive schema; does not alter orders, order_items, payments, payroll, or existing customers.
 
+begin;
 
 create or replace function public.community_current_role()
 returns text
@@ -479,12 +477,10 @@ grant insert, update, delete on public.community_projects, public.community_depo
   public.community_deposit_items, public.community_production_batches,
   public.community_batch_allocations to authenticated;
 grant insert on public.community_deposit_revisions to authenticated;
-
--- ===== NEXT REVIEWED COMMUNITY MIGRATION =====
-
 -- ONPOINT Community Order piecework payroll bridge.
 -- Additive migration for feature/project-order. Never apply to production without
 -- a verified full backup, staging validation, and explicit owner approval.
+begin;
 
 -- Existing community deposits predate the payroll classification. Keep them NULL
 -- until an operator explicitly classifies them; new deposits must provide a type.
@@ -933,11 +929,9 @@ join public.community_deposits d on d.deposit_id=i.deposit_id
 join public.employees e on e.employee_id=pc.employee_id
 where public.community_current_role()='owner';
 grant select on public.v_community_piecework_payroll_detail to authenticated;
-
--- ===== NEXT REVIEWED COMMUNITY MIGRATION =====
-
 -- Make Community Order revision history append-only at both privilege and trigger layers.
 -- Additive safety fix; apply only through the reviewed migration process.
+begin;
 
 revoke update, delete, truncate
   on table public.community_deposit_revisions
@@ -963,9 +957,9 @@ for each row execute function public.community_block_revision_mutation();
 
 comment on function public.community_block_revision_mutation()
   is 'Blocks UPDATE/DELETE on Community Order revision audit rows.';
-
--- Tenant isolation for Community Order and shared payroll.
 -- Tenant isolation for Community Order and shared payroll workflow.
+begin;
+
 do $$
 declare r record; v_has_null boolean;
 begin
@@ -1154,7 +1148,9 @@ with check (tenant_id=public.app_current_tenant_id() and public.community_curren
 
 grant select,insert,update,delete on
  public.community_projects,public.community_deposits,public.community_deposit_items,
- public.community_deposit_revisions,public.community_production_batches,public.community_batch_allocations,
+ public.community_production_batches,public.community_batch_allocations to authenticated;
+grant select,insert on public.community_deposit_revisions to authenticated;
+grant select on
  public.community_invoices,public.community_invoice_items,public.community_invoice_payments,
  public.community_batch_worker_assignments,public.community_piecework_completions,
  public.community_payroll_sync_snapshots to authenticated;
@@ -1168,9 +1164,27 @@ from public.employees
 where active=true and tenant_id=public.app_current_tenant_id()
   and public.onpoint_project_current_role() in ('owner','cs','produksi');
 grant select on public.v_project_sewing_active_employees to authenticated;
+-- Least-privilege grants for Community Order audit and payroll tables.
+begin;
+revoke all on table
+ public.community_projects,public.community_deposits,public.community_deposit_items,
+ public.community_deposit_revisions,public.community_production_batches,public.community_batch_allocations,
+ public.community_invoices,public.community_invoice_items,public.community_invoice_payments,
+ public.community_batch_worker_assignments,public.community_piecework_completions,
+ public.community_payroll_sync_snapshots
+from authenticated;
 
--- Idempotent core application tenant isolation.
+grant select,insert,update,delete on
+ public.community_projects,public.community_deposits,public.community_deposit_items,
+ public.community_production_batches,public.community_batch_allocations to authenticated;
+grant select,insert on public.community_deposit_revisions to authenticated;
+grant select on
+ public.community_invoices,public.community_invoice_items,public.community_invoice_payments,
+ public.community_batch_worker_assignments,public.community_piecework_completions,
+ public.community_payroll_sync_snapshots to authenticated;
 -- Tenant isolation for the existing ONPOINT operational tables used by the web app.
+begin;
+
 do $block$
 declare t text;
 begin
@@ -1205,5 +1219,4 @@ for each row execute function public.onpoint_assert_core_order_tenant();
 drop trigger if exists trg_payments_tenant_relation on public.payments;
 create trigger trg_payments_tenant_relation before insert or update on public.payments
 for each row execute function public.onpoint_assert_core_order_tenant();
-
 commit;
