@@ -5,6 +5,7 @@ on:
     paths:
       - 'index.html'
       - 'supabase/deployment/single_business_security.sql'
+      - 'supabase/deployment/single_business_apply.sql'
       - 'supabase/migrations/20261204172249_project_order_complete.sql'
       - 'supabase/migrations/20261206120000_community_order_persistence.sql'
       - 'supabase/migrations/20261212100000_community_order_piecework_payroll.sql'
