@@ -162,11 +162,12 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 select public.community_create_invoice(:'project_id'::uuid,null) as ci_invoice_id \gset
 select public.community_record_invoice_payment(:'ci_invoice_id'::uuid,current_date,'Pelanggan CI',100000,'TRANSFER','Finance CI');
+select set_config('test.community_invoice_id', :'ci_invoice_id', false);
 do $assert_community_finance_owner$
 begin
-  if (select count(*) from public.v_community_finance_transactions where transaction_type='INVOICE' and invoice_id=:'ci_invoice_id'::uuid)<>1
-     or (select count(*) from public.v_community_finance_transactions where transaction_type='PAYMENT' and invoice_id=:'ci_invoice_id'::uuid)<>1
-     or (select sum(amount) from public.v_community_finance_transactions where transaction_type='PAYMENT' and invoice_id=:'ci_invoice_id'::uuid)<>100000 then
+  if (select count(*) from public.v_community_finance_transactions where transaction_type='INVOICE' and invoice_id=current_setting('test.community_invoice_id')::uuid)<>1
+     or (select count(*) from public.v_community_finance_transactions where transaction_type='PAYMENT' and invoice_id=current_setting('test.community_invoice_id')::uuid)<>1
+     or (select sum(amount) from public.v_community_finance_transactions where transaction_type='PAYMENT' and invoice_id=current_setting('test.community_invoice_id')::uuid)<>100000 then
     raise exception 'FAIL: Owner Community finance reporting rows are incorrect';
   end if;
 end
