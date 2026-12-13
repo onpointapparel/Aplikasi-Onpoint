@@ -66,7 +66,7 @@ grant select on public.v_community_batch_work_detail to authenticated;
 create or replace function public.community_get_piecework_payroll_detail()
 returns table(
   completion_id uuid,request_key uuid,period_id text,employee_id text,employee_name text,
-  division text,application_type text,qty integer,rate_per_piece numeric,amount numeric,
+  division text,application_type text,qty integer,rate_per_piece numeric(14,2),amount numeric(14,2),
   completed_at timestamptz,note text,project_id uuid,project_code text,project_name text,
   batch_id uuid,batch_code text,deposit_id uuid,deposit_code text,deposit_item_id uuid,
   product_name text,fabric_name text,size_label text
