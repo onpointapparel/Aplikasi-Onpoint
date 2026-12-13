@@ -27,7 +27,7 @@ begin
 end $$;
 
 -- Keep shared payroll masters and ledger writes inside the active tenant.
-do $
+do $block$
 declare t text;
 begin
   foreach t in array array['employees','payroll_periods','payroll_items','payroll_payments'] loop
@@ -37,7 +37,7 @@ begin
     execute format('drop policy if exists %I on public.%I',t||'_tenant_isolation',t);
     execute format('create policy %I on public.%I as restrictive for all to authenticated using (tenant_id=public.app_current_tenant_id()) with check (tenant_id=public.app_current_tenant_id())',t||'_tenant_isolation',t);
   end loop;
-end $$;
+end $block$;
 
 create or replace function public.onpoint_assert_community_tenant_relations()
 returns trigger language plpgsql security invoker
