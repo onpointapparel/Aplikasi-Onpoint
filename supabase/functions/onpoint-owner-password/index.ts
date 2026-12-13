@@ -1,4 +1,4 @@
-// ONPOINT APPAREL - Owner-only password management (Development)
+// ONPOINT APPAREL - Owner-only password management
 // Supabase Edge Function. Verify JWT must remain enabled.
 // SUPABASE_SERVICE_ROLE_KEY is used server-side only and is never returned.
 
@@ -68,10 +68,9 @@ Deno.serve(async (req: Request) => {
     // Support both the dedicated single-business Production schema and the
     // tenant-aware Development schema. A tenant-scoped schema must fail closed
     // if the tenant record is missing or inactive.
-    const userBaseColumns = "user_id, auth_user_id, role, active, name";
     const ownerWithTenant = await admin
       .from("users")
-      .select(`${userBaseColumns}, tenant_id`)
+      .select("user_id, auth_user_id, role, active, name, tenant_id")
       .eq("auth_user_id", authData.user.id)
       .maybeSingle();
 
@@ -84,7 +83,7 @@ Deno.serve(async (req: Request) => {
       // mapping is the business boundary.
       const singleBusinessOwner = await admin
         .from("users")
-        .select(userBaseColumns)
+        .select("user_id, auth_user_id, role, active, name")
         .eq("auth_user_id", authData.user.id)
         .maybeSingle();
 
@@ -218,15 +217,27 @@ Deno.serve(async (req: Request) => {
 
     // The target must be in the Owner's tenant. Only CS/Produksi may be reset;
     // Owner can only reset their own currently authenticated account.
-    let targetQuery = admin
-      .from("users")
-      .select(tenantScoped
-        ? "user_id, auth_user_id, role, name, tenant_id"
-        : "user_id, auth_user_id, role, name")
-      .eq("user_id", targetUserId);
+    let target: Record<string, unknown> | null = null;
+    let targetError: { code?: string; message?: string } | null = null;
 
-    if (tenantScoped) targetQuery = targetQuery.eq("tenant_id", String(owner.tenant_id));
-    const { data: target, error: targetError } = await targetQuery.maybeSingle();
+    if (tenantScoped) {
+      const targetResult = await admin
+        .from("users")
+        .select("user_id, auth_user_id, role, name, tenant_id")
+        .eq("user_id", targetUserId)
+        .eq("tenant_id", String(owner.tenant_id))
+        .maybeSingle();
+      target = targetResult.data as Record<string, unknown> | null;
+      targetError = targetResult.error;
+    } else {
+      const targetResult = await admin
+        .from("users")
+        .select("user_id, auth_user_id, role, name")
+        .eq("user_id", targetUserId)
+        .maybeSingle();
+      target = targetResult.data as Record<string, unknown> | null;
+      targetError = targetResult.error;
+    }
 
     if (targetError || !target || !target.auth_user_id) {
       return respond(404, { ok: false, code: "TARGET_NOT_FOUND", error: "Akun tujuan tidak ditemukan atau belum terhubung ke Supabase Auth." });
