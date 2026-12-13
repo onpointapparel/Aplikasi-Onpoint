@@ -163,8 +163,20 @@ grant execute on function public.onpoint_project_upsert_jsonb_row(text, text, js
 revoke all on function public.save_project_order_atomic(jsonb, jsonb, jsonb, jsonb) from public, anon;
 grant execute on function public.save_project_order_atomic(jsonb, jsonb, jsonb, jsonb) to authenticated;
 
-revoke all on function public.community_add_deposit(uuid, date, text, text, text, integer, numeric, text) from public, anon;
-grant execute on function public.community_add_deposit(uuid, date, text, text, text, integer, numeric, text) to authenticated;
+-- Production may still retain the original seven-argument overload. Harden whichever
+-- overloads are present after the feature migrations have been applied.
+do $block$
+begin
+  if to_regprocedure('public.community_add_deposit(uuid,date,text,text,text,integer,numeric)') is not null then
+    execute 'revoke all on function public.community_add_deposit(uuid,date,text,text,text,integer,numeric) from public, anon';
+    execute 'grant execute on function public.community_add_deposit(uuid,date,text,text,text,integer,numeric) to authenticated';
+  end if;
+  if to_regprocedure('public.community_add_deposit(uuid,date,text,text,text,integer,numeric,text)') is not null then
+    execute 'revoke all on function public.community_add_deposit(uuid,date,text,text,text,integer,numeric,text) from public, anon';
+    execute 'grant execute on function public.community_add_deposit(uuid,date,text,text,text,integer,numeric,text) to authenticated';
+  end if;
+end
+$block$;
 revoke all on function public.community_revise_deposit_item(uuid, integer, text) from public, anon;
 grant execute on function public.community_revise_deposit_item(uuid, integer, text) to authenticated;
 revoke all on function public.community_create_batch(uuid, date, jsonb) from public, anon;
