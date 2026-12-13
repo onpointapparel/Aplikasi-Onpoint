@@ -38,6 +38,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Owner password Edge Function
+        run: deno check supabase/functions/onpoint-owner-password/index.ts
       - name: Check inline JavaScript syntax
         run: python3 tests/project-order/check_html_js.py
       - name: Apply official Project Order migration and run PostgreSQL integration tests
