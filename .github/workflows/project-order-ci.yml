@@ -50,6 +50,12 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213113000_community_order_tenant_isolation.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213120000_core_app_tenant_isolation.sql
           psql -v ON_ERROR_STOP=1 -f tests/community-order/sql/run.sql
+      - name: Verify Project Order deployment package on an isolated database
+        run: |
+          createdb -U postgres project_package_ci
+          psql -U postgres -d project_package_ci -v ON_ERROR_STOP=1 -f tests/project-order/sql/run.sql
+          psql -U postgres -d project_package_ci -v ON_ERROR_STOP=1 -f supabase/deployment/project_order_preflight.sql
+          psql -U postgres -d project_package_ci -v ON_ERROR_STOP=1 -f supabase/deployment/project_order_apply.sql
       - name: Verify Community Order deployment package on an isolated database
         run: |
           createdb -U postgres community_package_ci
