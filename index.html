@@ -5960,8 +5960,8 @@
                 showToast('Ulangan password baru tidak cocok.', 'error');
                 return;
             }
-            if (targetRole === 'owner' && newPassword === currentPassword) {
-                showToast('Password baru harus berbeda dari password saat ini.', 'error');
+            if (newPassword === currentPassword) {
+                showToast('Password baru tidak boleh sama dengan password Owner.', 'error');
                 return;
             }
             if (targetRole !== 'owner' && !window.confirm('Ganti password akun ' + (targetOption?.textContent || 'yang dipilih') + '? Pengguna tersebut harus memakai password baru saat login berikutnya.')) {
