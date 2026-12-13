@@ -12,7 +12,8 @@
 - `../migrations/20261213120000_core_app_tenant_isolation.sql`: tenant enforcement untuk tabel operasional inti.
 - `../migrations/20261213123000_community_order_privilege_hardening.sql`: grant minimum untuk audit revisi dan data upah.
 - `../migrations/20261213130000_community_rpc_tenant_hardening.sql`: tenant predicates di dalam RPC `SECURITY DEFINER` Community Order.
-- `../migrations/20261213140000_safe_tenant_views.sql`: mengganti view `SECURITY DEFINER` dengan view `SECURITY INVOKER` di atas fungsi yang memfilter role dan tenant.
+- `../migrations/20261213139000_project_safe_employee_view.sql`: employee selector Project Order dengan view `SECURITY INVOKER`.
+- `../migrations/20261213140000_safe_tenant_views.sql`: Community work/payroll views `SECURITY INVOKER` di atas fungsi yang memfilter role dan tenant.
 - `project_order_rollback.sql`: rollback konservatif yang menolak menghapus data Project Order/riwayat payroll. Kolom `orders.order_type` sengaja dipertahankan.
 - Belum ada rollback otomatis Community Order karena modul ini mengganti view sumber payroll bersama; gunakan forward-fix yang ditinjau, atau prosedur restore backup yang telah diuji.
 - `../drafts/`: sumber SQL per modul yang tetap dipertahankan untuk audit.
