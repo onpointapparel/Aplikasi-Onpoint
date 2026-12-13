@@ -146,7 +146,7 @@ revoke all on function public.onpoint_piecework_current_role() from public;
 grant execute on function public.onpoint_piecework_current_role() to authenticated;
 
 create or replace view public.v_project_sewing_active_employees
-with (security_invoker=true) as
+with (security_invoker=false) as
 select employee_id,name,division,active
 from public.employees
 where active=true and tenant_id=public.app_current_tenant_id()
