@@ -47,12 +47,12 @@ create table public.users (
 );
 create or replace function public.app_current_tenant_id()
 returns uuid language sql stable security definer
-set search_path=public,auth,pg_temp as $
+set search_path=public,auth,pg_temp as $tenantfn$
   select tenant_id from public.users where auth_user_id=auth.uid() and active=true limit 1;
-$;
+$tenantfn$;
 create or replace function public.enforce_row_tenant_id()
 returns trigger language plpgsql
-set search_path=public,auth,pg_temp as $
+set search_path=public,auth,pg_temp as $tenantfn$
 declare v_current_tenant uuid; v_jwt_role text;
 begin
   v_jwt_role:=current_setting('request.jwt.claim.role',true);
@@ -74,7 +74,7 @@ begin
     return new;
   end if;
   return new;
-end $;
+end $tenantfn$;
 create table public.orders (order_id text primary key, tenant_id uuid not null default 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' references public.tenants(tenant_id));
 grant select,insert,update,delete on public.orders to authenticated;
 create table public.employees (
