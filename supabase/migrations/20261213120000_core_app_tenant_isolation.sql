@@ -1,10 +1,11 @@
 -- Tenant isolation for the existing ONPOINT operational tables used by the web app.
 begin;
 
-do $$
+do $
 declare t text;
 begin
   foreach t in array array['order_items','expenses','stock','defects','notifications','settings'] loop
+    execute format('alter table public.%I enable row level security',t);
     execute format('drop trigger if exists trg_enforce_tenant_id on public.%I',t);
     execute format('create trigger trg_enforce_tenant_id before insert or update on public.%I for each row execute function public.enforce_row_tenant_id()',t);
     execute format('drop policy if exists %I on public.%I',t||'_tenant_isolation',t);
