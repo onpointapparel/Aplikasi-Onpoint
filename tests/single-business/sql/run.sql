@@ -23,13 +23,8 @@ values
 insert into public.payroll_periods(period_id,status,start_date,end_date)
 values ('PERIOD-1','OPEN',current_date - 1,current_date + 1);
 
--- Tenant-free feature base migrations only.
-\ir ../../../supabase/migrations/20261204172249_project_order_complete.sql
-\ir ../../../supabase/migrations/20261206120000_community_order_persistence.sql
-\ir ../../../supabase/migrations/20261212100000_community_order_piecework_payroll.sql
-\ir ../../../supabase/migrations/20261212120000_community_revision_immutability.sql
-\ir ../../../supabase/migrations/20261213123000_community_order_privilege_hardening.sql
-\ir ../../../supabase/deployment/single_business_security.sql
+-- Apply the same consolidated, tenant-free package prepared for Production review.
+\ir ../../../supabase/deployment/single_business_apply.sql
 
 -- The database must not require tenant infrastructure.
 do $assert_single_business$
