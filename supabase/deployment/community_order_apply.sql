@@ -3,43 +3,35 @@
 -- This package combines the three reviewed Community Order migrations in one transaction.
 -- NEVER run against production without a verified full backup and explicit approval.
 
+-- READ-ONLY Community Order preflight. Run AFTER Project Order migration.
 do $preflight$
 declare missing text[] := array[]::text[];
 begin
-  if to_regclass('public.orders') is null then missing:=array_append(missing,'public.orders'); end if;
-  if to_regclass('public.customers') is null then missing:=array_append(missing,'public.customers'); end if;
-  if to_regclass('public.users') is null then missing:=array_append(missing,'public.users'); end if;
+  if to_regclass('public.v_onpoint_piecework_payroll_sources') is null then missing:=array_append(missing,'v_onpoint_piecework_payroll_sources'); end if;
+  if to_regclass('public.tenants') is null then missing:=array_append(missing,'tenants'); end if;
+  if to_regclass('public.orders') is null then missing:=array_append(missing,'orders'); end if;
+  if to_regclass('public.customers') is null then missing:=array_append(missing,'customers'); end if;
+  if to_regclass('public.users') is null then missing:=array_append(missing,'users'); end if;
   if to_regclass('auth.users') is null then missing:=array_append(missing,'auth.users'); end if;
-  if to_regclass('public.employees') is null then missing:=array_append(missing,'public.employees'); end if;
-  if to_regclass('public.payroll_periods') is null then missing:=array_append(missing,'public.payroll_periods'); end if;
-  if to_regclass('public.payroll_items') is null then missing:=array_append(missing,'public.payroll_items'); end if;
-  if to_regclass('public.payroll_payments') is null then missing:=array_append(missing,'public.payroll_payments'); end if;
-  if to_regclass('public.v_onpoint_piecework_payroll_sources') is null then missing:=array_append(missing,'public.v_onpoint_piecework_payroll_sources (Project Order prerequisite)'); end if;
-  if cardinality(missing)>0 then
-    raise exception 'COMMUNITY PREFLIGHT FAILED: missing prerequisites: %',array_to_string(missing,', ');
-  end if;
-  if not exists(select 1 from information_schema.columns where table_schema='public' and table_name='users' and column_name='auth_user_id' and data_type='uuid')
-     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='users' and column_name='role')
-     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='employees' and column_name='employee_id' and data_type='text')
-     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='employees' and column_name='name')
-     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='employees' and column_name='division')
-     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='employees' and column_name='active')
-     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='payroll_periods' and column_name='period_id' and data_type='text')
-     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='payroll_periods' and column_name='status')
-     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='payroll_items' and column_name='payroll_item_id' and data_type='text')
-     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='payroll_items' and column_name='gross_amount')
-     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='payroll_items' and column_name='paid_amount')
-     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='payroll_items' and column_name='remaining_amount') then
-    raise exception 'COMMUNITY PREFLIGHT FAILED: schema columns/types do not match reviewed assumptions.';
+  if to_regclass('public.employees') is null then missing:=array_append(missing,'employees'); end if;
+  if to_regclass('public.payroll_periods') is null then missing:=array_append(missing,'payroll_periods'); end if;
+  if to_regclass('public.payroll_items') is null then missing:=array_append(missing,'payroll_items'); end if;
+  if to_regclass('public.payroll_payments') is null then missing:=array_append(missing,'payroll_payments'); end if;
+  if cardinality(missing)>0 then raise exception 'Missing prerequisites: %',array_to_string(missing,', '); end if;
+  if to_regprocedure('public.app_current_tenant_id()') is null or to_regprocedure('public.enforce_row_tenant_id()') is null
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='users' and column_name='tenant_id' and data_type='uuid') then
+    raise exception 'Tenant-aware KMS helpers and user mapping are required.';
   end if;
   if not exists(select 1 from public.users where coalesce(active,true)=true and lower(role)='owner')
      or not exists(select 1 from public.users where coalesce(active,true)=true and lower(role)='cs')
      or not exists(select 1 from public.users where coalesce(active,true)=true and lower(role)='produksi') then
-    raise exception 'COMMUNITY PREFLIGHT FAILED: active Owner, CS, and Produksi mappings are required.';
+    raise exception 'Active Owner, CS, and Produksi mappings are required.';
   end if;
-  raise notice 'COMMUNITY PREFLIGHT OK. No changes made.';
+  raise notice 'COMMUNITY PREFLIGHT OK: read-only check completed.';
 end
 $preflight$;
+
+
 
 -- ONPOINT Community Order Phase 2: persistence foundation
 -- DRAFT FOR REVIEW ONLY. Do not execute on production without separate approval.
