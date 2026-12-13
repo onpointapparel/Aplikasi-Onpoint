@@ -354,6 +354,57 @@ end $community_payroll_tenant$;
 reset role;
 update public.users set tenant_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 where auth_user_id in ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002');
+update public.users set tenant_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+where auth_user_id='00000000-0000-0000-0000-000000000003';
+
+-- SECURITY DEFINER RPCs must also reject foreign-tenant IDs, not merely rely on RLS.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $community_rpc_tenant$
+begin
+  begin
+    perform public.community_assign_worker(current_setting('test.community_allocation_id')::uuid,'TAILOR-2','Jahit',1,'cross tenant');
+    raise exception 'Cross-tenant worker assignment was accepted';
+  exception when others then
+    if sqlerrm='Cross-tenant worker assignment was accepted' then raise; end if;
+  end;
+  begin
+    perform public.community_create_invoice(current_setting('test.community_project_id')::uuid,null);
+    raise exception 'Cross-tenant invoice creation was accepted';
+  exception when others then
+    if sqlerrm='Cross-tenant invoice creation was accepted' then raise; end if;
+  end;
+  begin
+    perform public.community_record_invoice_payment(current_setting('test.community_invoice_id')::uuid,current_date,'Cross tenant',1,'TRANSFER','');
+    raise exception 'Cross-tenant invoice payment was accepted';
+  exception when others then
+    if sqlerrm='Cross-tenant invoice payment was accepted' then raise; end if;
+  end;
+end $community_rpc_tenant$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $community_rpc_tenant$
+begin
+  begin
+    perform public.community_report_completion(current_setting('test.community_jahit_assignment')::uuid,1,current_date,
+      '10000000-0000-0000-0000-000000000099'::uuid,'cross tenant');
+    raise exception 'Cross-tenant completion report was accepted';
+  exception when others then
+    if sqlerrm='Cross-tenant completion report was accepted' then raise; end if;
+  end;
+end $community_rpc_tenant$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $community_rpc_tenant$
+begin
+  begin
+    perform public.community_sync_sablon_payroll('PERIOD-1');
+    raise exception 'Cross-tenant payroll sync was accepted';
+  exception when others then
+    if sqlerrm='Cross-tenant payroll sync was accepted' then raise; end if;
+  end;
+end $community_rpc_tenant$;
+reset role;
+update public.users set tenant_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+where auth_user_id in ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003');
 delete from public.tenants where tenant_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 
 -- Owner alone can close a project.
