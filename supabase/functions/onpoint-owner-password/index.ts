@@ -22,7 +22,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const authorization = req.headers.get("Authorization") ?? "";
-  const token = authorization.replace(/^Bearer\\s+/i, "").trim();
+  const token = authorization.replace(/^Bearer\s+/i, "").trim();
   if (!token) {
     return respond(401, { ok: false, code: "AUTH_REQUIRED", error: "Sesi Owner diperlukan." });
   }
@@ -151,8 +151,12 @@ Deno.serve(async (req: Request) => {
       return respond(403, { ok: false, code: "OWNER_EMAIL_MISSING", error: "Email autentikasi Owner tidak tersedia." });
     }
 
-    // Re-authenticate the Owner before every password reset.
-    const { data: reauth, error: reauthError } = await caller.auth.signInWithPassword({
+    // Re-authenticate the Owner before every password reset using a
+    // dedicated non-persistent client, separate from the caller JWT client.
+    const reauthClient = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const { data: reauth, error: reauthError } = await reauthClient.auth.signInWithPassword({
       email: authData.user.email,
       password: currentPassword,
     });
