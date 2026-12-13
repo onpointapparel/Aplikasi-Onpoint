@@ -1179,21 +1179,30 @@
                 
                 <!-- Password Management (Owner Only) -->
                 <div id="config-pwd-section" class="space-y-4 text-xs hidden">
-                    <p class="text-[10px] text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200">Ganti password akun Owner yang sedang digunakan. Masukkan password lama untuk verifikasi. Password akun Customer Service dan Produksi dikelola terpisah melalui Supabase Auth.</p>
+                    <p class="text-[10px] text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200">
+                        Owner dapat mengganti password akun Owner sendiri, CS, atau Produksi pada tenant ini. Untuk keamanan, setiap perubahan wajib diverifikasi dengan password Owner saat ini.
+                    </p>
                     <div>
-                        <label for="pwd-owner-current" class="font-semibold text-slate-700 block mb-1">Password Owner saat ini:</label>
+                        <label for="pwd-target-user" class="font-semibold text-slate-700 block mb-1">Pilih akun yang akan diganti passwordnya:</label>
+                        <select id="pwd-target-user" class="w-full border border-slate-300 rounded-lg p-2.5 text-xs bg-white">
+                            <option value="">Memuat daftar akun...</option>
+                        </select>
+                        <p class="text-[10px] text-slate-500 mt-1">Akun Owner dibatasi hanya untuk akun Owner yang sedang login.</p>
+                    </div>
+                    <div>
+                        <label for="pwd-owner-current" class="font-semibold text-slate-700 block mb-1">Password Owner saat ini (verifikasi):</label>
                         <input type="password" id="pwd-owner-current" autocomplete="current-password" required class="w-full border p-2.5 rounded-lg text-xs">
                     </div>
                     <div>
-                        <label for="pwd-owner-new" class="font-semibold text-slate-700 block mb-1">Password baru:</label>
-                        <input type="password" id="pwd-owner-new" autocomplete="new-password" minlength="8" required class="w-full border p-2.5 rounded-lg text-xs">
+                        <label for="pwd-owner-new" class="font-semibold text-slate-700 block mb-1">Password baru (minimal 8 karakter):</label>
+                        <input type="password" id="pwd-owner-new" autocomplete="new-password" minlength="8" maxlength="128" required class="w-full border p-2.5 rounded-lg text-xs">
                     </div>
                     <div>
                         <label for="pwd-owner-confirm" class="font-semibold text-slate-700 block mb-1">Ulangi password baru:</label>
-                        <input type="password" id="pwd-owner-confirm" autocomplete="new-password" minlength="8" required class="w-full border p-2.5 rounded-lg text-xs">
+                        <input type="password" id="pwd-owner-confirm" autocomplete="new-password" minlength="8" maxlength="128" required class="w-full border p-2.5 rounded-lg text-xs">
                     </div>
                     <div class="flex justify-end pt-2 border-t">
-                        <button onclick="savePasswords()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-semibold w-full">Simpan Password Baru</button>
+                        <button onclick="savePasswords()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-semibold w-full">Simpan Password Akun</button>
                     </div>
                 </div>            </div>
         </div>
@@ -5651,6 +5660,7 @@
             // Buka modal konfigurasi langsung pada tab Ganti Password.
             openModal('modalCloudSync');
             switchConfigTab('pwd');
+            loadPasswordTargets();
         }
 
         function openCloudSyncModal() {
@@ -5801,58 +5811,124 @@
             }
         }
 
+        async function loadPasswordTargets() {
+            const select = document.getElementById('pwd-target-user');
+            if (!select || appData.role !== 'owner') return;
+
+            select.disabled = true;
+            select.innerHTML = '<option value="">Memuat daftar akun...</option>';
+
+            try {
+                const { data, error } = await supabaseClient.functions.invoke('onpoint-owner-password', {
+                    body: { action: 'list' }
+                });
+                if (error) throw new Error(error.message || 'Gagal memuat daftar akun.');
+                if (!data?.ok || !Array.isArray(data.users)) {
+                    throw new Error(data?.error || 'Respons daftar akun tidak valid.');
+                }
+
+                const roleLabels = { owner: 'Owner', cs: 'Customer Service', produksi: 'Divisi Produksi' };
+                select.innerHTML = '<option value="">Pilih akun...</option>';
+                data.users.forEach(user => {
+                    const option = document.createElement('option');
+                    option.value = user.user_id;
+                    const roleLabel = roleLabels[String(user.role || '').toLowerCase()] || String(user.role || 'Akun');
+                    const accountName = user.username || user.name || 'Tanpa nama';
+                    const accountStatus = user.active === true ? 'Aktif' : 'Nonaktif';
+                    option.textContent = roleLabel + ' — ' + accountName + (user.is_self ? ' (akun Anda)' : '') + ' · ' + accountStatus;
+                    option.dataset.role = String(user.role || '').toLowerCase();
+                    select.appendChild(option);
+                });
+                select.disabled = data.users.length === 0;
+                if (data.users.length === 0) {
+                    select.innerHTML = '<option value="">Tidak ada akun yang dapat dikelola.</option>';
+                }
+            } catch (err) {
+                select.innerHTML = '<option value="">Gagal memuat akun</option>';
+                showToast('Daftar akun tidak dapat dimuat: ' + (err?.message || err), 'error');
+            } finally {
+                select.disabled = select.options.length <= 1 && !select.options[0]?.value;
+            }
+        }
+
         async function savePasswords() {
             if (appData.role !== 'owner') {
                 showToast('Akses hanya untuk Owner Management.', 'error');
                 return;
             }
 
+            const targetSelect = document.getElementById('pwd-target-user');
+            const targetUserId = targetSelect?.value || '';
+            const targetOption = targetSelect?.selectedOptions?.[0];
+            const targetRole = String(targetOption?.dataset?.role || '').toLowerCase();
             const currentPassword = document.getElementById('pwd-owner-current')?.value || '';
             const newPassword = document.getElementById('pwd-owner-new')?.value || '';
             const confirmPassword = document.getElementById('pwd-owner-confirm')?.value || '';
 
-            if (!currentPassword || !newPassword || !confirmPassword) {
-                showToast('Lengkapi password saat ini dan password baru.', 'error');
+            if (!targetUserId) {
+                showToast('Pilih akun yang akan diganti passwordnya.', 'error');
                 return;
             }
-            if (newPassword.length < 8) {
-                showToast('Password baru minimal 8 karakter.', 'error');
+            if (!currentPassword || !newPassword || !confirmPassword) {
+                showToast('Lengkapi password Owner saat ini dan password baru.', 'error');
+                return;
+            }
+            if (newPassword.length < 8 || newPassword.length > 128) {
+                showToast('Password baru harus terdiri dari 8-128 karakter.', 'error');
                 return;
             }
             if (newPassword !== confirmPassword) {
                 showToast('Ulangan password baru tidak cocok.', 'error');
                 return;
             }
-            if (newPassword === currentPassword) {
+            if (targetRole === 'owner' && newPassword === currentPassword) {
                 showToast('Password baru harus berbeda dari password saat ini.', 'error');
+                return;
+            }
+            if (targetRole !== 'owner' && !window.confirm('Ganti password akun ' + (targetOption?.textContent || 'yang dipilih') + '? Pengguna tersebut harus memakai password baru saat login berikutnya.')) {
                 return;
             }
 
             const button = document.querySelector('#config-pwd-section button[onclick="savePasswords()"]');
-            const originalLabel = button?.innerHTML || 'Simpan Password Baru';
-            if (button) { button.disabled = true; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Menyimpan...'; }
+            const originalLabel = button?.innerHTML || 'Simpan Password Akun';
+            if (button) {
+                button.disabled = true;
+                button.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Menyimpan...';
+            }
 
             try {
-                const { error: verifyError } = await supabaseClient.auth.signInWithPassword({
-                    email: ROLE_AUTH_EMAIL.owner,
-                    password: currentPassword
+                const { data, error } = await supabaseClient.functions.invoke('onpoint-owner-password', {
+                    body: {
+                        action: 'update_password',
+                        target_user_id: targetUserId,
+                        current_password: currentPassword,
+                        new_password: newPassword
+                    }
                 });
-                if (verifyError) throw sbError(verifyError, 'Password saat ini tidak cocok.');
 
-                const { error: updateError } = await supabaseClient.auth.updateUser({ password: newPassword });
-                if (updateError) throw sbError(updateError, 'Password baru gagal disimpan.');
+                if (error) throw new Error(data?.error || error.message || 'Permintaan perubahan password gagal.');
+                if (!data?.ok) throw new Error(data?.error || 'Password akun gagal diperbarui.');
 
                 ['pwd-owner-current','pwd-owner-new','pwd-owner-confirm'].forEach(id => {
                     const input = document.getElementById(id);
                     if (input) input.value = '';
                 });
-                closeModal('modalCloudSync');
-                await handleLogout();
-                showToast('Password Owner berhasil diubah. Silakan masuk kembali dengan password baru.', 'success');
+
+                if (String(data.target?.role || '').toLowerCase() === 'owner') {
+                    closeModal('modalCloudSync');
+                    await handleLogout();
+                    showToast('Password Owner berhasil diubah. Silakan masuk kembali dengan password baru.', 'success');
+                } else {
+                    showToast('Password ' + (data.target?.role === 'cs' ? 'Customer Service' : 'Divisi Produksi') + ' berhasil diubah.', 'success');
+                    await loadPasswordTargets();
+                }
             } catch (err) {
                 showToast('Gagal mengubah password: ' + (err?.message || err), 'error');
             } finally {
-                if (button) { button.disabled = false; button.innerHTML = originalLabel; }
+                if (button) {
+                    button.disabled = false;
+                    button.innerHTML = originalLabel;
+                }
             }
         }
         /* =========================================================
