@@ -27,6 +27,7 @@ values ('PERIOD-1','OPEN',current_date - 1,current_date + 1);
 \ir ../../../supabase/deployment/single_business_apply.sql
 \ir ../../../supabase/migrations/20261213130000_onpoint_core_role_access_hardening.sql
 \ir ../../../supabase/migrations/20261213140000_payroll_visibility_separation.sql
+\ir ../../../supabase/migrations/20261213150000_community_finance_reporting.sql
 
 -- The database must not require tenant infrastructure.
 do $assert_single_business$
@@ -154,6 +155,46 @@ begin
   end if;
 end
 $assert_owner_payroll$;
+reset role;
+
+-- Owner creates a Community Order invoice and records its first payment.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+select public.community_create_invoice(:'project_id'::uuid,null) as ci_invoice_id \gset
+select public.community_record_invoice_payment(:'ci_invoice_id'::uuid,current_date,'Pelanggan CI',100000,'TRANSFER','Finance CI');
+do $assert_community_finance_owner$
+begin
+  if (select count(*) from public.v_community_finance_transactions where transaction_type='INVOICE' and invoice_id=:'ci_invoice_id'::uuid)<>1
+     or (select count(*) from public.v_community_finance_transactions where transaction_type='PAYMENT' and invoice_id=:'ci_invoice_id'::uuid)<>1
+     or (select sum(amount) from public.v_community_finance_transactions where transaction_type='PAYMENT' and invoice_id=:'ci_invoice_id'::uuid)<>100000 then
+    raise exception 'FAIL: Owner Community finance reporting rows are incorrect';
+  end if;
+end
+$assert_community_finance_owner$;
+reset role;
+
+-- CS may see Community billing transactions, while Produksi must receive none.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $assert_community_finance_cs$
+begin
+  if (select count(*) from public.v_community_finance_transactions where transaction_type='INVOICE')<>1
+     or (select count(*) from public.v_community_finance_transactions where transaction_type='PAYMENT')<>1 then
+    raise exception 'FAIL: CS Community finance read is missing';
+  end if;
+end
+$assert_community_finance_cs$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $assert_community_finance_produksi$
+begin
+  if (select count(*) from public.v_community_finance_transactions)<>0 then
+    raise exception 'FAIL: Produksi must not read Community invoice or payment amounts';
+  end if;
+end
+$assert_community_finance_produksi$;
 reset role;
 
 -- CS sees zero Owner-only payroll rows. Anonymous clients cannot call writes.
