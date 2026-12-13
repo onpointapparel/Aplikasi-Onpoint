@@ -7,6 +7,7 @@ insert into public.users(auth_user_id,role,active) values
  ('00000000-0000-0000-0000-000000000002','cs',true),
  ('00000000-0000-0000-0000-000000000003','produksi',true);
 \ir ../../../supabase/migrations/20261204172249_project_order_complete.sql
+\ir ../../../supabase/migrations/20261213110000_project_order_tenant_isolation.sql
 do $legacy_check$
 begin
   if (select order_type from public.orders where order_id='LEGACY-REG') <> 'REGULAR' then
@@ -40,6 +41,30 @@ begin
   end if;
 end
 $atomic_success$;
+
+-- Tenant boundary: a CS profile temporarily assigned to another tenant cannot
+-- see this tenant's parent order or product rows. All fixture changes roll back.
+insert into public.tenants(tenant_id,business_name,slug,status)
+values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','Tenant Kedua CI','tenant-kedua-ci','active');
+update public.users set tenant_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+where auth_user_id='00000000-0000-0000-0000-000000000002';
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $tenant_isolation$
+declare order_count integer; product_count integer;
+begin
+  select count(*) into order_count from public.orders where order_id='PRJ-ATOMIC-OK';
+  select count(*) into product_count from public.project_order_products where product_id='PRJ-ATOMIC-PROD';
+  if order_count<>0 or product_count<>0 then
+    raise exception 'TEST FAILED: cross-tenant data visible (orders %, products %)',order_count,product_count;
+  end if;
+end
+$tenant_isolation$;
+reset role;
+update public.users set tenant_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+where auth_user_id='00000000-0000-0000-0000-000000000002';
+delete from public.tenants where tenant_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 
 -- Force a product constraint failure after the parent insert; the parent must roll back.
 do $atomic_rollback$
