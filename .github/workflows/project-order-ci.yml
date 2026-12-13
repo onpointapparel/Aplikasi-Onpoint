@@ -48,6 +48,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212100000_community_order_piecework_payroll.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212120000_community_revision_immutability.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213113000_community_order_tenant_isolation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213123000_community_order_privilege_hardening.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213120000_core_app_tenant_isolation.sql
           psql -v ON_ERROR_STOP=1 -f tests/community-order/sql/run.sql
       - name: Verify Project Order deployment package on an isolated database
