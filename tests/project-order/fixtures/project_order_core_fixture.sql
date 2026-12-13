@@ -151,6 +151,15 @@ create table public.payments (
 );
 grant select,insert,update,delete on public.payments to authenticated;
 
+-- Existing audit trail table required by the core role-hardening migration.
+create table public.audit_log (
+  audit_id bigint generated always as identity primary key,
+  event_type text,
+  details jsonb,
+  created_at timestamptz not null default now(),
+  tenant_id uuid not null default 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' references public.tenants(tenant_id)
+);
+
 -- Core operational fixture tables used by the tenant-hardening migration.
 create table public.order_items (
   item_id text primary key, order_id text not null references public.orders(order_id),
@@ -166,7 +175,9 @@ create table public.defects (
   defect_id text primary key, tenant_id uuid not null default 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' references public.tenants(tenant_id)
 );
 create table public.notifications (
-  notification_id text primary key, tenant_id uuid not null default 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' references public.tenants(tenant_id)
+  notification_id text primary key,
+  recipient_role text not null default 'owner',
+  tenant_id uuid not null default 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' references public.tenants(tenant_id)
 );
 create table public.settings (
   key text primary key, value text, tenant_id uuid not null default 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' references public.tenants(tenant_id)
