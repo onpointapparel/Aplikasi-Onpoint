@@ -8,7 +8,7 @@ declare
   v_tenant uuid;
   r record;
 begin
-  select count(distinct tenant_id), min(tenant_id)
+  select count(distinct tenant_id), (array_agg(tenant_id))[1]
     into v_tenant_count, v_tenant
   from public.users
   where active = true and lower(role) = 'owner' and tenant_id is not null;
