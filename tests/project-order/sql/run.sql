@@ -44,6 +44,7 @@ create policy payroll_payments_owner_all on public.payroll_payments for all to a
   with check (public.onpoint_project_current_role()='owner');
 
 \ir ../../../supabase/migrations/20261213110000_project_order_tenant_isolation.sql
+\ir ../../../supabase/migrations/20261213139000_project_safe_employee_view.sql
 \ir ../../../supabase/migrations/20261213110000_project_order_tenant_isolation.sql
 do $legacy_check$
 begin
