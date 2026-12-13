@@ -3,17 +3,13 @@
 begin;
 
 do $$
-declare
-  v_tenant_count integer;
-  v_tenant uuid;
-  r record;
+declare r record; v_has_null boolean;
 begin
-  select count(distinct tenant_id), (array_agg(tenant_id))[1]
-    into v_tenant_count, v_tenant
-  from public.users
-  where active = true and lower(role) = 'owner' and tenant_id is not null;
-  if v_tenant_count <> 1 or v_tenant is null then
-    raise exception 'TENANT PREFLIGHT: expected exactly one active Owner tenant in this staging database; found %.',v_tenant_count;
+  if to_regclass('public.tenants') is null
+     or to_regclass('public.users') is null
+     or to_regprocedure('public.app_current_tenant_id()') is null
+     or to_regprocedure('public.enforce_row_tenant_id()') is null then
+    raise exception 'TENANT PREFLIGHT: KMS tenant helpers and public.tenants are required.';
   end if;
 
   for r in
@@ -25,9 +21,11 @@ begin
     ]) as table_name
   loop
     execute format('alter table public.%I add column if not exists tenant_id uuid',r.table_name);
-    execute format('update public.%I set tenant_id=$1 where tenant_id is null',r.table_name) using v_tenant;
     execute format('alter table public.%I alter column tenant_id set default public.app_current_tenant_id()',r.table_name);
-    execute format('alter table public.%I alter column tenant_id set not null',r.table_name);
+    if exists (select 1 from pg_attribute where attrelid=format('public.%I',r.table_name)::regclass and attname='tenant_id' and not attisdropped) then
+      execute format('select exists(select 1 from public.%I where tenant_id is null)',r.table_name) into v_has_null;
+    if v_has_null then raise exception 'TENANT PREFLIGHT: table % contains rows without tenant_id; map them explicitly before applying.',r.table_name; end if;
+    end if;
     if not exists (
       select 1 from pg_constraint
       where conrelid = format('public.%I',r.table_name)::regclass
@@ -35,6 +33,7 @@ begin
     ) then
       execute format('alter table public.%I add constraint %I foreign key (tenant_id) references public.tenants(tenant_id) on delete restrict',r.table_name,r.table_name || '_tenant_id_fkey');
     end if;
+    execute format('alter table public.%I alter column tenant_id set not null',r.table_name);
   end loop;
 end $$;
 
