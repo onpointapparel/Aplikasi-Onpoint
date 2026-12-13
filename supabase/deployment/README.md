@@ -1,15 +1,24 @@
 # Paket Migrasi Project Order — ONPOINT
 
-**Status: SIAP DITINJAU, BELUM DITERAPKAN.** Semua berkas berada di branch `feature/project-order`. Tidak ada koneksi atau perubahan ke database Supabase produksi dari proses penyusunan ini.
+**Status: SUDAH DITERAPKAN DAN DIUJI DI SUPABASE DEVELOPMENT (13 Desember 2026). BELUM DITERAPKAN KE PRODUKSI.** Semua berkas berada di branch `feature/project-order`. Database produksi dan branch `main` tidak diubah.
 
 ## Isi paket
 - `project_order_preflight.sql`: pemeriksaan kompatibilitas Project Order secara read-only.
-- `project_order_apply.sql`: paket Project Order dalam satu transaksi PostgreSQL, termasuk RPC `save_project_order_atomic` untuk menyimpan order induk, produk, ukuran, DP awal, dan pelanggan dalam satu transaksi. Fungsi menggunakan SECURITY INVOKER agar grant dan RLS tabel tetap berlaku.
+- `project_order_apply.sql`: paket Project Order dalam satu transaksi PostgreSQL, termasuk RPC `save_project_order_atomic`, tenant isolation untuk tabel Project Order, dan pembatasan tenant untuk tabel operasional inti.
 - `community_order_preflight.sql`: pemeriksaan read-only prasyarat Community Order setelah Project Order.
-- `community_order_apply.sql`: paket gabungan tiga migrasi Community Order (persistensi, payroll bridge, dan immutability) dalam satu transaksi PostgreSQL.
+- `community_order_apply.sql`: paket Community Order (persistensi, payroll bridge, immutability, dan tenant isolation) dalam satu transaksi PostgreSQL.
+- `../migrations/20261213110000_project_order_tenant_isolation.sql`: tenant ID, trigger relasi tenant, dan RLS Project Order/piecework.
+- `../migrations/20261213113000_community_order_tenant_isolation.sql`: tenant ID, validasi relasi, dan RLS Community Order/payroll.
+- `../migrations/20261213120000_core_app_tenant_isolation.sql`: tenant enforcement untuk tabel operasional inti.
 - `project_order_rollback.sql`: rollback konservatif yang menolak menghapus data Project Order/riwayat payroll. Kolom `orders.order_type` sengaja dipertahankan.
 - Belum ada rollback otomatis Community Order karena modul ini mengganti view sumber payroll bersama; gunakan forward-fix yang ditinjau, atau prosedur restore backup yang telah diuji.
 - `../drafts/`: sumber SQL per modul yang tetap dipertahankan untuk audit.
+
+## Status environment
+- Project development: `konveksi-management-system-dev` (`dugpkhguktgbmpnlzpfi`), PostgreSQL 17.11.
+- Backup snapshot sebelum perubahan dibuat pada schema `onpoint_pre_project_order_backup_20261213`. Ini adalah salinan tabel data, bukan backup penuh fisik/logical.
+- Migrasi Project Order, Community Order, dan tenant isolation telah diterapkan ke development. Pengujian transaksi, DP, role, isolasi tenant, produksi, dan payroll dilakukan dengan data uji dalam transaksi yang di-rollback.
+- Production belum disentuh. Branch `main` belum disentuh.
 
 ## Catatan migrasi Supabase
 Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase migration new` dan disimpan di `supabase/migrations/20261204172249_project_order_complete.sql`. Paket `project_order_apply.sql` tetap dipertahankan sebagai salinan SQL terpadu untuk review dan penggunaan terkontrol. CI menjalankan file migration resmi terhadap fixture PostgreSQL yang merepresentasikan skema ONPOINT lama, bukan terhadap database produksi. Jangan mencampur perubahan SQL Editor manual dengan alur migration history karena perubahan remote langsung tidak tercatat oleh migration history.
@@ -20,9 +29,9 @@ Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase
 3. Buat **backup penuh yang dapat dipulihkan** sebelum perubahan apa pun. Untuk paket Free, jangan menganggap backup otomatis/PITR tersedia. Siapkan logical database dump yang mencakup schema, data, fungsi, trigger, policy, grant, dan metadata Auth yang diperlukan; ekspor objek Storage secara terpisah. Simpan di luar project dan lakukan uji restore ke lingkungan terisolasi.
    - Ekspor CSV 15 tabel publik yang pernah dibuat adalah backup data parsial saja; itu tidak mencakup schema, constraint, index, RLS, Auth, maupun file Storage, sehingga belum memenuhi syarat backup penuh.
 4. Jalankan `project_order_preflight.sql` dengan koneksi database yang benar. Jika ada error, STOP. Jangan mengakali pemeriksaan.
-5. Jalankan seluruh isi `project_order_apply.sql` melalui Supabase SQL Editor atau psql sebagai role migrasi yang berwenang. File ini SQL biasa (bukan perintah shell) dan seluruh DDL Project Order berada dalam satu transaksi. Jangan jalankan potongan draft satu per satu.
+5. Jalankan seluruh isi `project_order_apply.sql` melalui Supabase SQL Editor atau psql sebagai role migrasi yang berwenang. Paket ini mencakup Project Order dan tenant isolation, dibungkus satu transaksi. Jangan jalankan potongan draft satu per satu.
 6. Jalankan `community_order_preflight.sql` secara read-only. Pastikan prasyarat Project Order dan pemetaan Owner/CS/Produksi lengkap.
-7. Jalankan seluruh isi `community_order_apply.sql` melalui SQL Editor atau psql. Semua tiga migrasi Community Order berada dalam satu transaksi. Jangan jalankan file sumber satu per satu.
+7. Jalankan seluruh isi `community_order_apply.sql` melalui SQL Editor atau psql. Paket Community Order dan tenant isolation dibungkus satu transaksi. Jangan jalankan file sumber satu per satu.
 8. Jalankan checklist validasi Project Order dan Community Order di bawah. Baru setelah lulus, izinkan aplikasi menggunakan fitur ini.
 
 ## Dampak dan perlindungan order reguler
@@ -52,7 +61,9 @@ Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase
 14. Pastikan hasil payroll Jahit dan Sablon Community Order cocok dengan rincian completion dan tarif snapshot.
 15. Cek Data API exposure/grants dan RLS per role. Jangan membuka akses anon.
 16. Uji CS dapat membuat Project Order, Produksi ditolak membuatnya, dan kegagalan pada produk/ukuran/DP/pelanggan membatalkan seluruh transaksi tanpa menyisakan data parsial.
-17. Ulangi permintaan dengan ID order, produk, ukuran, dan pembayaran yang sama; pastikan upsert tidak menggandakan catatan.
+17. Uji isolasi lintas tenant: akun tenant A tidak boleh membaca/mengubah order, produk, pembayaran, pelanggan, Community Order, atau payroll tenant B.
+18. Pastikan seluruh tabel baru memiliki `tenant_id NOT NULL`, FK ke `public.tenants`, trigger enforcement, dan policy RLS tenant-scoped.
+19. Ulangi permintaan dengan ID order, produk, ukuran, dan pembayaran yang sama; pastikan upsert tidak menggandakan catatan.
 
 ## Rollback
 - Rollback bukan tindakan pertama untuk error aplikasi. Jika hanya UI bermasalah, hentikan fitur/rollback aplikasi terlebih dahulu.
@@ -62,7 +73,7 @@ Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase
 - Karena migrasi mengubah fungsi validasi generic piecework, uji fungsi regular di staging terlebih dahulu. Jangan menganggap rollback aplikasi saja mengembalikan definisi fungsi DB.
 
 ## Batasan yang diketahui
-- Paket telah diuji pada PostgreSQL 17 CI dan Supabase local stack terisolasi. Paket belum dijalankan pada project Supabase remote/produksi; pengujian lokal tidak membuktikan kompatibilitas penuh dengan database produksi yang saat ini dilarang diakses.
+- Paket telah diuji pada Supabase development remote, PostgreSQL 17 CI, dan Supabase local stack terisolasi. Pengujian remote hanya pada project development yang terpisah; belum ada penerapan atau verifikasi pada database produksi.
 - Backup, preflight, penerapan, dan verifikasi di project tujuan harus dilakukan dan disetujui terpisah.
 
 
