@@ -1713,8 +1713,9 @@
          * Auth: Supabase Auth (email/password)
          * UI login tetap memilih ROLE, email tidak ditampilkan.
          * =======================================================*/
-        const SUPABASE_URL = 'https://feuycibgkdiyzvrvltbc.supabase.co';
-        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_TqQ1aiV1c66AdZQpVPzI4w_MKgPDoam';
+        // FEATURE PREVIEW ONLY: isolated ONPOINT development project. Production main remains unchanged.
+        const SUPABASE_URL = 'https://dugpkhguktgbmpnlzpfi.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_AHRjCl-pEDe7hVj_yZiALQ__PmQJ784';
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
             auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
         });
@@ -1752,11 +1753,12 @@
             if (!session?.user?.id) throw new Error('Sesi Supabase tidak ditemukan. Silakan login kembali.');
             const { data, error } = await supabaseClient
                 .from('users')
-                .select('user_id,role,name,active,auth_user_id')
+                .select('user_id,role,name,active,auth_user_id,tenant_id')
                 .eq('auth_user_id', session.user.id)
                 .maybeSingle();
             if (error) throw sbError(error, 'Gagal membaca profil pengguna dari public.users.');
             if (!data) throw new Error('Akun Auth berhasil, tetapi belum terhubung ke public.users.');
+            if (!data.tenant_id) throw new Error('Profil pengguna belum terhubung ke tenant aktif. Hubungi Owner.');
             if (data.active === false) throw new Error('Akun ini sedang dinonaktifkan.');
             if (expectedRole && String(data.role).toLowerCase() !== String(expectedRole).toLowerCase()) {
                 await supabaseClient.auth.signOut();
