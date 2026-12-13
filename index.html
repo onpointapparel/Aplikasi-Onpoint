@@ -4931,8 +4931,18 @@
         };
         async function loadProjectSewingData(){
           const role=String(appData.role||'').toLowerCase();
-          const names=['sewing_rate_catalog','project_order_sewing_components','project_order_sewing_assignments','project_order_sewing_completions'];
-          const results=await Promise.all(names.map(name=>supabaseClient.from(name).select('*')));
+          const rateQuery=role==='produksi'
+            ?supabaseClient.from('sewing_rate_catalog').select('rate_id,product_category,component_type,component_name,is_active')
+            :supabaseClient.from('sewing_rate_catalog').select('*');
+          const componentQuery=role==='produksi'
+            ?supabaseClient.from('v_project_sewing_components_worklist').select('*')
+            :supabaseClient.from('project_order_sewing_components').select('*');
+          const names=['sewing rates','project sewing components','project sewing assignments','project sewing completions'];
+          const results=await Promise.all([
+            rateQuery,componentQuery,
+            supabaseClient.from('project_order_sewing_assignments').select('*'),
+            supabaseClient.from('project_order_sewing_completions').select('*')
+          ]);
           const employeeResult=await supabaseClient.from('v_project_sewing_active_employees').select('employee_id,name,division,active').order('name');
           if(employeeResult.error&&!projectSewingMissing(employeeResult.error))throw sbError(employeeResult.error,'Gagal memuat daftar penjahit aktif.');
           if(!employeeResult.error)projectSewingEmployees=(employeeResult.data||[]).map(x=>({id:x.employee_id,name:x.name||'',type:x.division||'Jahit',active:x.active!==false}));
@@ -4941,8 +4951,7 @@
           projectSewingComponents=results[1].error?[]:(results[1].data||[]);
           projectSewingAssignments=results[2].error?[]:(results[2].data||[]);
           projectSewingCompletions=results[3].error?[]:(results[3].data||[]);
-          // Produksi hanya menerima kalender payroll (tanpa nominal upah) agar dapat
-          // mencatat penyelesaian jahit pada periode yang masih terbuka.
+          // Produksi hanya menerima kalender payroll tanpa nominal upah.
           if(role==='produksi'){
             const {data:periods,error:periodError}=await supabaseClient
               .from('payroll_periods')
@@ -4969,7 +4978,8 @@
             const assigned=projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0);
             const completed=projectSewingCompletions.filter(x=>projectSewingAssignments.some(a=>String(a.assignment_id)===String(x.assignment_id)&&String(a.component_id)===String(c.component_id))).reduce((s,x)=>s+Number(x.completed_qty||0),0);
             const status=completed>=Number(c.sewing_target_qty||0)?'Selesai':completed>0?'Proses':'Menunggu';
-            return '<tr class="border-t"><td class="p-3"><b>'+pwEsc(product?.orderId||'-')+'</b><div class="text-slate-500">'+pwEsc(product?.name||'Produk tidak ditemukan')+'</div></td><td class="p-3"><b>'+pwEsc(c.component_name)+'</b><div class="text-slate-400">'+pwEsc(c.component_type)+'</div></td><td class="p-3">'+Number(c.sewing_target_qty||0)+' pcs <span class="text-[10px] text-slate-400">('+Number(c.paid_qty||0)+' + '+Number(c.bonus_qty||0)+' bonus)</span></td><td class="p-3">'+assigned+' pcs</td><td class="p-3">'+completed+' pcs</td><td class="p-3">'+formatRp(c.rate_snapshot)+'</td><td class="p-3"><span class="rounded-full px-2 py-1 '+(status==='Selesai'?'bg-emerald-100 text-emerald-700':status==='Proses'?'bg-amber-100 text-amber-700':'bg-slate-100 text-slate-600')+'">'+status+'</span></td></tr>';
+            const rateLabel=String(appData.role||'').toLowerCase()==='produksi'?'Tarif dikelola Owner':formatRp(c.rate_snapshot);
+            return '<tr class="border-t"><td class="p-3"><b>'+pwEsc(product?.orderId||'-')+'</b><div class="text-slate-500">'+pwEsc(product?.name||'Produk tidak ditemukan')+'</div></td><td class="p-3"><b>'+pwEsc(c.component_name)+'</b><div class="text-slate-400">'+pwEsc(c.component_type)+'</div></td><td class="p-3">'+Number(c.sewing_target_qty||0)+' pcs <span class="text-[10px] text-slate-400">('+Number(c.paid_qty||0)+' + '+Number(c.bonus_qty||0)+' bonus)</span></td><td class="p-3">'+assigned+' pcs</td><td class="p-3">'+completed+' pcs</td><td class="p-3">'+rateLabel+'</td><td class="p-3"><span class="rounded-full px-2 py-1 '+(status==='Selesai'?'bg-emerald-100 text-emerald-700':status==='Proses'?'bg-amber-100 text-amber-700':'bg-slate-100 text-slate-600')+'">'+status+'</span></td></tr>';
           }).join('');
         }
         function getActiveProjectSewingRates(){
@@ -5054,20 +5064,42 @@
         const pwMissing=e=>e&&(e.code==='42P01'||e.code==='PGRST205');
         const pwEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         async function loadPieceworkData(){
-          const a=await supabaseClient.from('production_piecework_rates').select('*');
-          if(a.error&&!pwMissing(a.error))throw sbError(a.error,'Gagal membaca tarif.');
+          const role=String(appData.role||'').toLowerCase();
+          const rateQuery=role==='produksi'
+            ?supabaseClient.from('v_production_piecework_rate_options').select('application_type,division,active')
+            :supabaseClient.from('production_piecework_rates').select('*');
+          const a=await rateQuery;
+          if(a.error&&!pwMissing(a.error))throw sbError(a.error,'Gagal membaca ketersediaan tarif.');
           pieceworkRates=a.error?[]:(a.data||[]);
           const p=getActivePayrollPeriod();
-          if(p){const b=await supabaseClient.from('production_piecework_completions').select('*').eq('period_id',p.period_id).order('completed_at',{ascending:false});if(b.error&&!pwMissing(b.error))throw sbError(b.error,'Gagal membaca hasil kerja.');pieceworkCompletions=b.error?[]:(b.data||[]);}else pieceworkCompletions=[];
-          renderPieceworkCompletions();
+          if(p){
+            const completionQuery=role==='produksi'
+              ?supabaseClient.from('v_production_piecework_completion_operational').select('*').eq('period_id',p.period_id).order('completed_at',{ascending:false})
+              :supabaseClient.from('production_piecework_completions').select('*').eq('period_id',p.period_id).order('completed_at',{ascending:false});
+            const b=await completionQuery;
+            if(b.error&&!pwMissing(b.error))throw sbError(b.error,'Gagal membaca hasil kerja.');
+            pieceworkCompletions=b.error?[]:(b.data||[]);
+          }else pieceworkCompletions=[];
           await loadProjectSewingData();
+          renderPieceworkCompletions();
         }
-        function renderPieceworkCompletions(){const el=document.getElementById('piecework-completion-body');if(!el)return;if(!pieceworkCompletions.length){el.innerHTML='<tr><td colspan="8" class="p-4 text-center text-slate-400">Belum ada catatan atau tabel belum diaktifkan.</td></tr>';return;}el.innerHTML=pieceworkCompletions.map(r=>{const e=appData.employees.find(x=>String(x.id)===String(r.employee_id));return '<tr><td class="p-3">'+new Date(r.completed_at).toLocaleDateString('id-ID')+'</td><td class="p-3">'+pwEsc(r.order_id)+'</td><td class="p-3">'+pwEsc(r.application_type)+'</td><td class="p-3">'+pwEsc(e?.name||r.employee_id)+'</td><td class="p-3">'+pwEsc(r.division)+'</td><td class="p-3">'+r.qty_completed+'</td><td class="p-3">'+formatRp(r.rate_per_piece)+'</td><td class="p-3">'+formatRp(r.amount)+'</td></tr>';}).join('');}
+        function renderPieceworkCompletions(){
+          const el=document.getElementById('piecework-completion-body');if(!el)return;
+          if(!pieceworkCompletions.length){el.innerHTML='<tr><td colspan="8" class="p-4 text-center text-slate-400">Belum ada catatan atau tabel belum diaktifkan.</td></tr>';return;}
+          const owner=String(appData.role||'').toLowerCase()==='owner';
+          el.innerHTML=pieceworkCompletions.map(r=>{
+            const employees=owner?appData.employees:projectSewingEmployees;
+            const e=employees.find(x=>String(x.id)===String(r.employee_id));
+            const rateCell=owner?formatRp(r.rate_per_piece):'—';
+            const amountCell=owner?formatRp(r.amount):'—';
+            return '<tr><td class="p-3">'+new Date(r.completed_at).toLocaleDateString('id-ID')+'</td><td class="p-3">'+pwEsc(r.order_id)+'</td><td class="p-3">'+pwEsc(r.application_type)+'</td><td class="p-3">'+pwEsc(e?.name||r.employee_id)+'</td><td class="p-3">'+pwEsc(r.division)+'</td><td class="p-3">'+r.qty_completed+'</td><td class="p-3">'+rateCell+'</td><td class="p-3">'+amountCell+'</td></tr>';
+          }).join('');
+        }
         function openPieceworkRateModal(){if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat mengubah tarif.','error');document.getElementById('piecework-rates-body').innerHTML=PIECEWORK_MAP.map((v,i)=>{const r=pieceworkRates.find(x=>x.application_type===v[0]&&x.division===v[1]);return '<tr><td class="p-2">'+v[0]+'</td><td class="p-2">'+v[1]+'</td><td class="p-2"><input id="pw-rate-'+i+'" type="number" min="0" required value="'+(r?.rate_per_piece??'')+'" class="border rounded p-2 w-full"></td><td><input id="pw-active-'+i+'" type="checkbox" '+(!r||r.active!==false?'checked':'')+'></td></tr>';}).join('');openModal('modalPieceworkRates');}
         async function handleSavePieceworkRates(ev){ev.preventDefault();if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Akses ditolak.','error');const rows=PIECEWORK_MAP.map((v,i)=>({rate_id:'RATE-'+v[0].replace(/[^A-Za-z0-9]/g,'').toUpperCase()+'-'+v[1].toUpperCase(),application_type:v[0],division:v[1],rate_per_piece:Number(document.getElementById('pw-rate-'+i).value),active:document.getElementById('pw-active-'+i).checked,updated_at:new Date().toISOString()}));const {error}=await supabaseClient.from('production_piecework_rates').upsert(rows,{onConflict:'application_type,division'});if(error)return showToast(pwMissing(error)?'Tabel tarif belum diaktifkan.':'Gagal menyimpan tarif: '+error.message,'error');await loadPieceworkData();closeModal('modalPieceworkRates');showToast('Tarif baru tersimpan.','success');}
-        function refreshPieceworkForm(){const app=document.getElementById('pw-app').value,ds=document.getElementById('pw-division');if(app!=='Sablon Plastisol')ds.value='Jahit';const d=ds.value;const es=appData.employees.filter(e=>e.active!==false&&String(e.type).toLowerCase()===d.toLowerCase());document.getElementById('pw-employee').innerHTML=es.map(e=>'<option value="'+pwEsc(e.id)+'">'+pwEsc(e.name)+'</option>').join('')||'<option value="">Tidak ada karyawan '+d+'</option>';const r=pieceworkRates.find(x=>x.application_type===app&&x.division===d&&x.active!==false);document.getElementById('pw-preview').innerText=r?formatRp(r.rate_per_piece):'Tarif belum diatur';}
+        function refreshPieceworkForm(){const role=String(appData.role||'').toLowerCase(),app=document.getElementById('pw-app').value,ds=document.getElementById('pw-division');if(app!=='Sablon Plastisol')ds.value='Jahit';const d=ds.value,source=role==='produksi'?projectSewingEmployees:appData.employees,es=source.filter(e=>e.active!==false&&String(e.type).toLowerCase()===d.toLowerCase());document.getElementById('pw-employee').innerHTML=es.map(e=>'<option value="'+pwEsc(e.id)+'">'+pwEsc(e.name)+'</option>').join('')||'<option value="">Tidak ada karyawan '+d+'</option>';const r=pieceworkRates.find(x=>x.application_type===app&&x.division===d&&x.active!==false);document.getElementById('pw-preview').innerText=role==='produksi'?(r?'Tarif tersedia · dikelola Owner':'Tarif belum diatur'):r?formatRp(r.rate_per_piece):'Tarif belum diatur';}
         function openPieceworkCompletionModal(){const p=getActivePayrollPeriod();if(!p||String(p.status).toUpperCase()!=='OPEN')return showToast('Pilih periode gaji terbuka.','error');document.getElementById('pw-order').innerHTML=(appData.orders||[]).filter(o=>String(o.orderType||o.order_type||'REGULAR').toUpperCase()!=='PROJECT').map(o=>{const id=o.id||o.orderId||o.order_id;return '<option value="'+pwEsc(id)+'">'+pwEsc(id)+'</option>';}).join('');document.getElementById('pw-app').value='Sablon DTF';document.getElementById('pw-division').value='Jahit';document.getElementById('pw-product').value='';document.getElementById('pw-qty').value='';document.getElementById('pw-date').value=new Date().toISOString().slice(0,10);document.getElementById('pw-period').value=p.period_name;document.getElementById('pw-note').value='';refreshPieceworkForm();openModal('modalPieceworkCompletion');}
-        async function handleSavePieceworkCompletion(ev){ev.preventDefault();const p=getActivePayrollPeriod();if(!p||String(p.status).toUpperCase()!=='OPEN')return showToast('Periode sudah ditutup.','error');const app=document.getElementById('pw-app').value,d=document.getElementById('pw-division').value,eid=document.getElementById('pw-employee').value,qty=Number(document.getElementById('pw-qty').value),date=document.getElementById('pw-date').value,rate=pieceworkRates.find(x=>x.application_type===app&&x.division===d&&x.active!==false),emp=appData.employees.find(x=>String(x.id)===String(eid));if(!rate)return showToast('Tarif aktif belum diatur.','error');if(!emp||String(emp.type).toLowerCase()!==d.toLowerCase()||!Number.isInteger(qty)||qty<1||!date)return showToast('Periksa kembali data hasil kerja.','error');const row={completion_id:'PC-'+Date.now(),order_id:document.getElementById('pw-order').value,product_ref:document.getElementById('pw-product').value.trim()||null,application_type:app,division:d,employee_id:eid,period_id:p.period_id,qty_completed:qty,rate_per_piece:Number(rate.rate_per_piece),completed_at:new Date(date+'T12:00:00').toISOString(),note:document.getElementById('pw-note').value.trim()||null};const {error}=await supabaseClient.from('production_piecework_completions').insert(row);if(error)return showToast(pwMissing(error)?'Tabel ledger belum diaktifkan.':'Gagal menyimpan: '+error.message,'error');await loadPieceworkData();closeModal('modalPieceworkCompletion');showToast('Hasil kerja tersimpan dengan tarif snapshot.','success');}
+        async function handleSavePieceworkCompletion(ev){ev.preventDefault();const role=String(appData.role||'').toLowerCase(),p=getActivePayrollPeriod();if(!p||String(p.status).toUpperCase()!=='OPEN')return showToast('Periode sudah ditutup.','error');const app=document.getElementById('pw-app').value,d=document.getElementById('pw-division').value,eid=document.getElementById('pw-employee').value,qty=Number(document.getElementById('pw-qty').value),date=document.getElementById('pw-date').value,rate=pieceworkRates.find(x=>x.application_type===app&&x.division===d&&x.active!==false),employees=role==='produksi'?projectSewingEmployees:appData.employees,emp=employees.find(x=>String(x.id)===String(eid));if(!rate)return showToast('Tarif aktif belum diatur Owner.','error');if(!emp||String(emp.type).toLowerCase()!==d.toLowerCase()||!Number.isInteger(qty)||qty<1||!date)return showToast('Periksa kembali data hasil kerja.','error');const row={completion_id:'PC-'+Date.now(),order_id:document.getElementById('pw-order').value,product_ref:document.getElementById('pw-product').value.trim()||null,application_type:app,division:d,employee_id:eid,period_id:p.period_id,qty_completed:qty,rate_per_piece:Number(rate.rate_per_piece||0),completed_at:new Date(date+'T12:00:00').toISOString(),note:document.getElementById('pw-note').value.trim()||null};const {error}=await supabaseClient.from('production_piecework_completions').insert(row);if(error)return showToast(pwMissing(error)?'Tabel ledger belum diaktifkan.':'Gagal menyimpan: '+error.message,'error');await loadPieceworkData();closeModal('modalPieceworkCompletion');showToast('Hasil kerja tersimpan; nominal ditentukan database dari tarif Owner.','success');}
         function openPayrollPaymentModal(employeeId) {
             const p = getActivePayrollPeriod();
             const e = appData.employees.find(x => String(x.id) === String(employeeId));
