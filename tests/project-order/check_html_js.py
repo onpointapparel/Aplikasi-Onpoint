@@ -43,8 +43,14 @@ required_project_order_contracts = {
     "sewing workspace mirrors the rendered component list without an undefined variable": "workBody.innerHTML=componentBody?.innerHTML",
     "sewing employee directory errors are surfaced": "Gagal memuat daftar penjahit aktif.",
     "missing sewing rate table explains required database migration": "Tabel Master Tarif belum tersedia di database. Skema Project Order perlu dimigrasikan terlebih dahulu.",
-    "sewing component target quantity includes paid and bonus pieces": "sewing_target_qty:paid+bonus",
+    "sewing component insert sends paid and bonus quantities": "paid_qty:paid,bonus_qty:bonus",
 }
+save_start = source.index("async function handleSaveProjectSewingComponent")
+save_end = source.index("function openProjectSewingAssignmentModal", save_start)
+sewing_component_insert = source[save_start:save_end]
+if "sewing_target_qty:" in sewing_component_insert:
+    sys.exit("FAIL: generated sewing_target_qty must not be included in INSERT payload")
+
 for description, needle in required_project_order_contracts.items():
     if needle not in source:
         sys.exit(f"FAIL: missing Project Order integration contract: {description}")
