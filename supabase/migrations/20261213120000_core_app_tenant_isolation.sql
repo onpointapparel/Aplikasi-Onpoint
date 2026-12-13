@@ -1,7 +1,7 @@
 -- Tenant isolation for the existing ONPOINT operational tables used by the web app.
 begin;
 
-do $
+do $block$
 declare t text;
 begin
   foreach t in array array['order_items','expenses','stock','defects','notifications','settings'] loop
@@ -11,7 +11,7 @@ begin
     execute format('drop policy if exists %I on public.%I',t||'_tenant_isolation',t);
     execute format('create policy %I on public.%I as restrictive for all to authenticated using (tenant_id=public.app_current_tenant_id()) with check (tenant_id=public.app_current_tenant_id())',t||'_tenant_isolation',t);
   end loop;
-end $$;
+end $block$;
 
 create or replace function public.onpoint_assert_core_order_tenant()
 returns trigger language plpgsql security invoker
