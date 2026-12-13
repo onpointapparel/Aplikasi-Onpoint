@@ -180,7 +180,7 @@ begin
   where upper(status)='OPEN' and p_completed_date between start_date and end_date and tenant_id=public.app_current_tenant_id();
   if v_period_count<>1 then raise exception 'Tanggal selesai harus berada pada tepat satu periode gaji terbuka (ditemukan %).',v_period_count; end if;
   select period_id into v_period_id from public.payroll_periods
-  where upper(status)='OPEN' and p_completed_date between start_date and end_date limit 1;
+  where upper(status)='OPEN' and p_completed_date between start_date and end_date and tenant_id=public.app_current_tenant_id() limit 1;
   insert into public.community_piecework_completions(
     request_key,assignment_id,period_id,employee_id,division,application_type,
     qty_completed,rate_per_piece,completed_at,note
@@ -197,7 +197,7 @@ begin
     and not exists(
       select 1
       from public.community_batch_allocations a2
-      join public.community_deposit_items i2 on i2.deposit_item_id=a2.deposit_item_id
+      join public.community_deposit_items i2 on i2.deposit_item_id=a2.deposit_item_id and i2.tenant_id=public.app_current_tenant_id()
       cross join lateral unnest(
         case when i2.application_type='Sablon Plastisol' then array['Jahit','Sablon']::text[]
              else array['Jahit']::text[] end
@@ -240,11 +240,11 @@ begin
       coalesce(s.gross_amount,0)::numeric(14,2) as source_gross
     from public.employees e
     left join (
-      select employee_id,sum(qty)::bigint as qty,sum(amount)::numeric(14,2) as gross_amount
+      select src.employee_id,sum(src.qty)::bigint as qty,sum(src.amount)::numeric(14,2) as gross_amount
       from public.v_onpoint_piecework_payroll_sources src
       join public.community_piecework_completions pc on pc.completion_id=src.completion_id::uuid and pc.tenant_id=public.app_current_tenant_id()
       where src.period_id=p_period_id and src.division='Sablon' and src.source_type='COMMUNITY_ORDER'
-      group by employee_id
+      group by src.employee_id
     ) s on s.employee_id=e.employee_id
     where e.division='Sablon' and e.tenant_id=public.app_current_tenant_id()
       and (s.employee_id is not null or exists(
