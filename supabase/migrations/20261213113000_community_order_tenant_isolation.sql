@@ -43,6 +43,7 @@ returns trigger language plpgsql security invoker
 set search_path=public,pg_temp as $$
 declare v_tenant uuid;
 begin
+  v_tenant := new.tenant_id;
   if tg_table_name='community_projects' then
     if new.customer_id is not null then
       select tenant_id into v_tenant from public.customers where customer_id=new.customer_id;
