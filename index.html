@@ -1707,6 +1707,7 @@
             payrollPeriods: [],
             payrollItems: [],
             payrollPayments: [],
+            communityFinanceTransactions: [],
             activePayrollPeriodId: '',
             financePeriods: [],
             selectedFinancePeriodId: 'all'
@@ -2027,16 +2028,17 @@
                     supabaseClient.from('stock').select('*'),
                     supabaseClient.from('defects').select('*').order('created_at', { ascending: false }),
                     supabaseClient.from('project_order_products').select('*').order('sort_order', { ascending: true }),
-                    supabaseClient.from('project_order_product_sizes').select('*')
+                    supabaseClient.from('project_order_product_sizes').select('*'),
+                    supabaseClient.from('v_community_finance_transactions').select('*').order('transaction_date', { ascending: false })
                 ]);
-                const labels = ['orders','order_items','payments','customers','expenses','stock','defects','project_order_products','project_order_product_sizes'];
+                const labels = ['orders','order_items','payments','customers','expenses','stock','defects','project_order_products','project_order_product_sizes','community_finance_transactions'];
                 results.forEach((r,i) => {
                     if (!r.error) return;
                     const optionalProjectTable = i >= 7 && ['42P01','PGRST205'].includes(String(r.error.code || ''));
                     if (!optionalProjectTable) throw sbError(r.error, `Gagal memuat ${labels[i]}.`);
                     console.warn(`Tabel ${labels[i]} belum tersedia; data Project Order detail dilewati sampai migrasi disetujui.`, r.error.message);
                 });
-                const [orders, items, payments, customers, expenses, stock, defects, projectProducts, projectSizes] = results.map(r => r.error ? [] : (r.data || []));
+                const [orders, items, payments, customers, expenses, stock, defects, projectProducts, projectSizes, communityFinanceTransactions] = results.map(r => r.error ? [] : (r.data || []));
 
                 // Periode keuangan harus disimpan bersama di Supabase, bukan hanya LocalStorage.
                 const { data: financeSetting, error: financeSettingError } = await supabaseClient
@@ -2054,6 +2056,7 @@
                 return { ok: true, data: {
                     financePeriods,
                     orders: orders.map(o => normalizeOrderFromSupabase(o, items, payments, projectProducts, projectSizes)),
+                    communityFinanceTransactions: communityFinanceTransactions.map(x => ({...x,amount:Number(x.amount||0)})),
                     payments,
                     customers,
                     expenses: expenses.map(x => ({ id:x.expense_id, date:x.date, category:x.category, desc:x.description, amount:Number(x.amount||0), createdBy:x.created_by||'', status:x.status||'Approved' })),
@@ -2399,6 +2402,7 @@
                     status: x.status || 'Open'
                 })) : [];
                 appData.customers = Array.isArray(d.customers) ? d.customers : [];
+                appData.communityFinanceTransactions = Array.isArray(d.communityFinanceTransactions) ? d.communityFinanceTransactions.map(x => ({...x,amount:Number(x.amount||0)})) : [];
 
                 const localFinancePeriods = Array.isArray(appData.financePeriods) ? appData.financePeriods : [];
                 const cloudFinancePeriods = Array.isArray(d.financePeriods) ? d.financePeriods : [];
@@ -3193,19 +3197,43 @@
         function financePeriodValues(period) {
             const allHistory = !period;
             const ordersForRevenue = appData.orders.filter(o => allHistory || financePeriodContains(o.createdAt || o.date, period));
-            const totalOmset = ordersForRevenue.reduce((sum, o) => sum + Number(o.totalPrice || 0), 0);
+            const orderOmset = ordersForRevenue.reduce((sum, o) => sum + Number(o.totalPrice || 0), 0);
             const totalHpp = ordersForRevenue.reduce((sum, o) => sum + Number(o.totalHpp || 0), 0);
-            const cashIn = appData.orders.reduce((sum, o) => sum + orderPaymentRows(o).filter(p => allHistory || financePeriodContains(p.date, period)).reduce((s, p) => s + (Number.isFinite(p.amount) ? p.amount : 0), 0), 0);
+            const orderCashIn = appData.orders.reduce((sum, o) => sum + orderPaymentRows(o).filter(p => allHistory || financePeriodContains(p.date, period)).reduce((s, p) => s + (Number.isFinite(p.amount) ? p.amount : 0), 0), 0);
+            const communityTransactions = Array.isArray(appData.communityFinanceTransactions) ? appData.communityFinanceTransactions : [];
+            const communityInvoices = communityTransactions.filter(x => x.transaction_type === 'INVOICE');
+            const communityPayments = communityTransactions.filter(x => x.transaction_type === 'PAYMENT');
+            const communityOmset = communityInvoices
+                .filter(x => allHistory || financePeriodContains(x.transaction_date, period))
+                .reduce((sum,x) => sum + Number(x.amount||0),0);
+            const communityCashIn = communityPayments
+                .filter(x => allHistory || financePeriodContains(x.transaction_date, period))
+                .reduce((sum,x) => sum + Number(x.amount||0),0);
             const expenses = appData.expenses.filter(e => e.status === 'Approved' && (allHistory || financePeriodContains(e.date, period)));
             const totalExp = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
             const receivableCutoff = period?.endDate || new Date().toISOString().slice(0, 10);
-            const receivables = appData.orders.filter(o => financeDate(o.createdAt || o.date) && financeDate(o.createdAt || o.date) <= receivableCutoff).reduce((sum, o) => {
+            const orderReceivables = appData.orders.filter(o => financeDate(o.createdAt || o.date) && financeDate(o.createdAt || o.date) <= receivableCutoff).reduce((sum, o) => {
                 const paidThroughCutoff = orderPaymentRows(o).filter(p => financeDate(p.date) && financeDate(p.date) <= receivableCutoff).reduce((s, p) => s + (Number.isFinite(p.amount) ? p.amount : 0), 0);
                 return sum + Math.max(0, Number(o.totalPrice || 0) - paidThroughCutoff);
             }, 0);
-            const netProfit = (totalOmset - totalHpp) - totalExp;
+            const communityInvoicesBeforeCutoff = communityInvoices.filter(x => financeDate(x.transaction_date) && financeDate(x.transaction_date) <= receivableCutoff);
+            const communityReceivables = communityInvoicesBeforeCutoff.reduce((sum, invoice) => {
+                const paidThroughCutoff = communityPayments
+                    .filter(p => String(p.invoice_id) === String(invoice.invoice_id) && financeDate(p.transaction_date) && financeDate(p.transaction_date) <= receivableCutoff)
+                    .reduce((paid,p) => paid + Number(p.amount||0),0);
+                return sum + Math.max(0,Number(invoice.amount||0)-paidThroughCutoff);
+            },0);
+            const totalOmset = orderOmset + communityOmset;
+            const cashIn = orderCashIn + communityCashIn;
+            const receivables = orderReceivables + communityReceivables;
+            // Community Order HPP has not been captured yet. Do not treat its invoice
+            // value as profit until material/production costs are recorded separately.
+            const netProfit = (orderOmset - totalHpp) - totalExp;
             const recordedBalance = (allHistory ? 0 : Number(period.openingBalance || 0)) + cashIn - totalExp;
-            return { totalOmset, cashIn, totalHpp, totalExp, receivables, netProfit, recordedBalance, allHistory };
+            return {
+                totalOmset, cashIn, totalHpp, totalExp, receivables, netProfit, recordedBalance, allHistory,
+                orderOmset, communityOmset, communityCashIn, communityReceivables
+            };
         }
         async function saveFinancePeriodsToCloud() {
             if (!isCloudConfigured() || !cloudSessionToken) {
@@ -3322,7 +3350,7 @@
             refreshFinancePeriodOptions();
             const selectedPeriod = financePeriodById(appData.selectedFinancePeriodId);
             const values = financePeriodValues(selectedPeriod);
-            const { totalOmset, cashIn, totalHpp, totalExp, receivables, netProfit, recordedBalance, allHistory } = values;
+            const { totalOmset, cashIn, totalHpp, totalExp, receivables, netProfit, recordedBalance, allHistory, orderOmset, communityOmset, communityCashIn, communityReceivables } = values;
 
             if(document.getElementById('dash-total-omset')) {
                 document.getElementById('dash-total-omset').innerText = formatRp(totalOmset);
@@ -3339,6 +3367,12 @@
                     const unpaidOrders = appData.orders.filter(o => Math.max(0, Number(o.totalPrice || 0) - getOrderTotalPaid(o)) > 0).length;
                     const messages = [];
                     messages.push(`<p><b>Pembayaran diterima:</b> ${formatRp(cashIn)}. <b>Pengeluaran:</b> ${formatRp(totalExp)}.</p>`);
+                    if (communityOmset > 0 || communityCashIn > 0 || communityReceivables > 0) {
+                        messages.push(`<p><b>Order Komunitas:</b> tagihan ${formatRp(communityOmset)}, setoran diterima ${formatRp(communityCashIn)}, sisa tagihan ${formatRp(communityReceivables)}.</p>`);
+                    }
+                    if (communityOmset > 0) {
+                        messages.push('<p class="text-amber-700">Laba bersih di atas belum memasukkan HPP Order Komunitas karena biaya bahan dan biaya produksi proyek belum dicatat dalam modul HPP.</p>');
+                    }
                     if (recordedBalance < 0) messages.push(`<p class="text-rose-700"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Pengeluaran tercatat lebih besar daripada pembayaran yang diterima sebesar ${formatRp(Math.abs(recordedBalance))}. Periksa transaksi yang belum dicatat atau dibayar dari sumber lain.</p>`);
                     else if (cashIn === 0 && totalExp === 0) messages.push('<p>Belum ada transaksi pembayaran atau pengeluaran yang cukup untuk dianalisis.</p>');
                     else messages.push(`<p class="text-emerald-700"><i class="fa-solid fa-circle-check mr-1"></i>${allHistory ? 'Saldo seluruh riwayat' : `Saldo awal ${formatRp(Number(selectedPeriod.openingBalance || 0))} ditambah kas masuk dan dikurangi pengeluaran`} menghasilkan ${formatRp(recordedBalance)}.</p>`);
