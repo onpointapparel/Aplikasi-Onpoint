@@ -325,6 +325,37 @@ begin
 end $community_payroll_detail$;
 reset role;
 
+-- Definer views must remain tenant-scoped even though they bypass base-table RLS.
+insert into public.tenants(tenant_id,business_name,slug,status)
+values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','Tenant Kedua Community CI','tenant-kedua-community-ci','active');
+update public.users set tenant_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+where auth_user_id='00000000-0000-0000-0000-000000000002';
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $community_work_tenant$
+declare n integer;
+begin
+ select count(*) into n from public.v_community_batch_work_detail
+ where project_id=current_setting('test.community_project_id')::uuid;
+ if n<>0 then raise exception 'Community work detail view leaked across tenants'; end if;
+end $community_work_tenant$;
+reset role;
+update public.users set tenant_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+where auth_user_id='00000000-0000-0000-0000-000000000001';
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $community_payroll_tenant$
+declare n integer;
+begin
+ select count(*) into n from public.v_community_piecework_payroll_detail
+ where project_id=current_setting('test.community_project_id')::uuid;
+ if n<>0 then raise exception 'Community payroll detail view leaked across tenants'; end if;
+end $community_payroll_tenant$;
+reset role;
+update public.users set tenant_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
+where auth_user_id in ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002');
+delete from public.tenants where tenant_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+
 -- Owner alone can close a project.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
