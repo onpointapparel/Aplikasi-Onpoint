@@ -163,9 +163,6 @@ grant execute on function public.onpoint_project_upsert_jsonb_row(text, text, js
 revoke all on function public.save_project_order_atomic(jsonb, jsonb, jsonb, jsonb) from public, anon;
 grant execute on function public.save_project_order_atomic(jsonb, jsonb, jsonb, jsonb) to authenticated;
 
--- Both historical and application-type aware overloads are kept for compatibility.
-revoke all on function public.community_add_deposit(uuid, date, text, text, text, integer, numeric) from public, anon;
-grant execute on function public.community_add_deposit(uuid, date, text, text, text, integer, numeric) to authenticated;
 revoke all on function public.community_add_deposit(uuid, date, text, text, text, integer, numeric, text) from public, anon;
 grant execute on function public.community_add_deposit(uuid, date, text, text, text, integer, numeric, text) to authenticated;
 revoke all on function public.community_revise_deposit_item(uuid, integer, text) from public, anon;
