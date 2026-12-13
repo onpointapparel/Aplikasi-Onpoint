@@ -20,8 +20,8 @@ jobs:
       - name: Start isolated local Supabase stack without auto-applying ONPOINT migration
         shell: bash
         run: |
-          mapfile -t migration_files < <(find supabase/migrations -maxdepth 1 -type f \( -name '*_project_order_complete.sql' -o -name '*_community_order_persistence.sql' -o -name '*_community_order_piecework_payroll.sql' -o -name '*_community_revision_immutability.sql' -o -name '*_project_order_tenant_isolation.sql' -o -name '*_community_order_tenant_isolation.sql' -o -name '*_core_app_tenant_isolation.sql' -o -name '*_community_order_privilege_hardening.sql' -o -name '*_community_rpc_tenant_hardening.sql' -o -name '*_safe_tenant_views.sql' \) -print)
-          if [[ "${#migration_files[@]}" -ne 10 ]]; then echo 'Expected ten isolated Project Order/Community Order tenant migrations'; exit 1; fi
+          mapfile -t migration_files < <(find supabase/migrations -maxdepth 1 -type f \( -name '*_project_order_complete.sql' -o -name '*_community_order_persistence.sql' -o -name '*_community_order_piecework_payroll.sql' -o -name '*_community_revision_immutability.sql' -o -name '*_project_order_tenant_isolation.sql' -o -name '*_community_order_tenant_isolation.sql' -o -name '*_core_app_tenant_isolation.sql' -o -name '*_community_order_privilege_hardening.sql' -o -name '*_community_rpc_tenant_hardening.sql' -o -name '*_safe_tenant_views.sql' -o -name '*_project_safe_employee_view.sql' \) -print)
+          if [[ "${#migration_files[@]}" -ne 11 ]]; then echo 'Expected eleven isolated Project Order/Community Order tenant migrations'; exit 1; fi
           mkdir -p /tmp/onpoint-migration-hold
           restore_migrations() { for file in "${migration_files[@]}"; do [[ -f "/tmp/onpoint-migration-hold/$(basename "$file")" ]] && mv "/tmp/onpoint-migration-hold/$(basename "$file")" "$file"; done; }
           for file in "${migration_files[@]}"; do mv "$file" /tmp/onpoint-migration-hold/; done
