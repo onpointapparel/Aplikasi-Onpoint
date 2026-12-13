@@ -43,7 +43,7 @@ create table public.users (
   auth_user_id uuid primary key,
   role text not null,
   active boolean default true,
-  tenant_id uuid not null references public.tenants(tenant_id)
+  tenant_id uuid not null default 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' references public.tenants(tenant_id)
 );
 create or replace function public.app_current_tenant_id()
 returns uuid language sql stable security definer
