@@ -51,6 +51,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213123000_community_order_privilege_hardening.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213130000_community_rpc_tenant_hardening.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213120000_core_app_tenant_isolation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213140000_safe_tenant_views.sql
           psql -v ON_ERROR_STOP=1 -f tests/community-order/sql/run.sql
       - name: Verify Project Order deployment package on an isolated database
         run: |
