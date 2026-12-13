@@ -25,6 +25,7 @@ values ('PERIOD-1','OPEN',current_date - 1,current_date + 1);
 
 -- Apply the same consolidated, tenant-free package prepared for Production review.
 \ir ../../../supabase/deployment/single_business_apply.sql
+\ir ../../../supabase/migrations/20261213130000_onpoint_core_role_access_hardening.sql
 
 -- The database must not require tenant infrastructure.
 do $assert_single_business$
@@ -178,5 +179,89 @@ begin
   end if;
 end
 $assert_grants$;
+
+
+-- Core role-gate regression: the three mapped accounts retain intended data access,
+-- while payroll masters are Owner-only and unmapped Auth users see no business rows.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $assert_owner_core_access$
+begin
+  if public.onpoint_piecework_current_role()<>'owner'
+     or (select count(*) from public.employees)<>2
+     or (select count(*) from public.payroll_items)<>1
+     or (select count(*) from public.orders)<>2 then
+    raise exception 'FAIL: Owner core access changed after role hardening';
+  end if;
+end
+$assert_owner_core_access$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+do $assert_cs_core_access$
+begin
+  if public.onpoint_piecework_current_role()<>'cs'
+     or (select count(*) from public.employees)<>0
+     or (select count(*) from public.v_project_sewing_active_employees)<>2
+     or (select count(*) from public.payroll_items)<>0
+     or (select count(*) from public.orders)<>2 then
+    raise exception 'FAIL: CS core access boundary is incorrect';
+  end if;
+end
+$assert_cs_core_access$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $assert_produksi_core_access$
+begin
+  if public.onpoint_piecework_current_role()<>'produksi'
+     or (select count(*) from public.employees)<>0
+     or (select count(*) from public.v_project_sewing_active_employees)<>2
+     or (select count(*) from public.payroll_items)<>0
+     or (select count(*) from public.payroll_periods)<>1
+     or (select count(*) from public.orders)<>2 then
+    raise exception 'FAIL: Produksi core access boundary is incorrect';
+  end if;
+end
+$assert_produksi_core_access$;
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000099',false);
+do $assert_unmapped_core_access$
+begin
+  if public.onpoint_piecework_current_role() is not null
+     or (select count(*) from public.orders)<>0
+     or (select count(*) from public.customers)<>0 then
+    raise exception 'FAIL: unmapped Auth user can read ONPOINT core data';
+  end if;
+end
+$assert_unmapped_core_access$;
+reset role;
+
+-- Produksi may submit piecework; the trigger validates against Owner-only employee
+-- data without exposing employee/payroll masters to the Produksi client.
+insert into public.production_piecework_rates(rate_id,application_type,division,rate_per_piece,active)
+values('RATE-CI-JERSEY','Jersey','Jahit',4500,true);
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+insert into public.production_piecework_completions(
+  completion_id,order_id,application_type,division,employee_id,period_id,
+  qty_completed,rate_per_piece,completed_at
+) values(
+  'PC-CI-ROLE-GATE','LEGACY-REGULAR','Jersey','Jahit','TAILOR-1','PERIOD-1',
+  2,1,now()
+);
+do $assert_produksi_piecework_trigger$
+begin
+  if (select rate_per_piece from public.production_piecework_completions where completion_id='PC-CI-ROLE-GATE')<>4500
+     or (select amount from public.production_piecework_completions where completion_id='PC-CI-ROLE-GATE')<>9000 then
+    raise exception 'FAIL: Produksi piecework trigger did not apply trusted rate';
+  end if;
+end
+$assert_produksi_piecework_trigger$;
+reset role;
 
 \echo 'PASS: tenant-free schema, Owner/CS/Produksi roles, Project Order atomic save, Community Order workflow, payroll visibility and RPC grants'
