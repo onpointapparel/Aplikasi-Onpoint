@@ -1,8 +1,6 @@
--- ONPOINT Project Order + piecework payroll migration package
--- GENERATED FROM REVIEWED DRAFTS. Apply only after separate explicit approval.
--- Run with psql -v ON_ERROR_STOP=1 -f supabase/deployment/project_order_apply.sql
--- Preflight is also embedded here. All DDL is wrapped in one transaction.
-
+-- ONPOINT Project Order + tenant-aware core app package.
+-- Run after a verified full backup and tenant-aware KMS preflight.
+-- All DDL is wrapped in one PostgreSQL transaction.
 -- READ-ONLY preflight for ONPOINT Project Order migration.
 -- Run before backup and before project_order_apply.sql.
 do $$
@@ -51,7 +49,52 @@ begin
   raise notice 'PREFLIGHT OK: core schema, tenant helpers, required columns and role mapping found. This script made no changes.';
 end $$;
 
+begin;
+-- ONPOINT Project Order + piecework payroll migration package
+-- GENERATED FROM REVIEWED DRAFTS. Apply only after separate explicit approval.
+-- Run with psql -v ON_ERROR_STOP=1 -f supabase/deployment/project_order_apply.sql
+-- Preflight is also embedded here. All DDL is wrapped in one transaction.
 
+do $preflight$
+declare missing text[] := array[]::text[]; bad_order_type boolean := false;
+begin
+  if to_regclass('public.orders') is null then missing := array_append(missing,'public.orders'); end if;
+  if to_regclass('public.users') is null then missing := array_append(missing,'public.users'); end if;
+  if to_regclass('public.employees') is null then missing := array_append(missing,'public.employees'); end if;
+  if to_regclass('public.payroll_periods') is null then missing := array_append(missing,'public.payroll_periods'); end if;
+  if to_regclass('public.payroll_items') is null then missing := array_append(missing,'public.payroll_items'); end if;
+  if to_regclass('public.payroll_payments') is null then missing := array_append(missing,'public.payroll_payments'); end if;
+  if cardinality(missing) > 0 then
+    raise exception 'PREFLIGHT FAILED: missing required relations: %', array_to_string(missing, ', ');
+  end if;
+
+  if not exists(select 1 from information_schema.columns where table_schema='public' and table_name='orders' and column_name='order_id' and data_type='text')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='employees' and column_name='employee_id' and data_type='text')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='payroll_periods' and column_name='period_id' and data_type='text')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='payroll_items' and column_name='payroll_item_id' and data_type='text')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='users' and column_name='auth_user_id' and data_type='uuid')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='users' and column_name='role')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='users' and column_name='active')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='employees' and column_name='division')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='employees' and column_name='active')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='payroll_periods' and column_name='status')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='payroll_periods' and column_name='start_date')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='payroll_periods' and column_name='end_date') then
+    raise exception 'PREFLIGHT FAILED: schema columns/types do not match the reviewed ONPOINT assumptions. No changes applied.';
+  end if;
+
+  if exists(select 1 from information_schema.columns where table_schema='public' and table_name='orders' and column_name='order_type') then
+    execute 'select exists(select 1 from public.orders where order_type is not null and order_type not in (''REGULAR'',''PROJECT''))' into bad_order_type;
+    if bad_order_type then raise exception 'PREFLIGHT FAILED: orders.order_type contains unsupported values.'; end if;
+  end if;
+
+  if not exists(select 1 from public.users where coalesce(active,true)=true and lower(role) in ('owner','cs','produksi')) then
+    raise exception 'PREFLIGHT FAILED: no active ONPOINT role mapping found in public.users.';
+  end if;
+end
+$preflight$;
+
+begin;
 
 -- ===== SOURCE: supabase/drafts/20261130_project_order_schema_draft.sql =====
 -- DRAFT ONLY — Project Order schema extension
@@ -1368,10 +1411,10 @@ end
 $save$;
 revoke all on function public.save_project_order_atomic(jsonb,jsonb,jsonb,jsonb) from public;
 grant execute on function public.save_project_order_atomic(jsonb,jsonb,jsonb,jsonb) to authenticated;
-
--- Tenant isolation migration for Project Order and shared piecework.
 -- Tenant hardening for Project Order and its regular piecework bridge.
 -- Requires the Project Order base migration and the existing KMS tenant helpers.
+begin;
+
 do $$
 declare r record; v_has_null boolean;
 begin
@@ -1632,9 +1675,9 @@ grant select,insert,update,delete on
   public.project_order_payroll_sources,public.production_piecework_rates,
   public.production_piecework_completions to authenticated;
 grant select on public.v_project_sewing_active_employees to authenticated;
-
--- Tenant isolation for existing operational application tables.
 -- Tenant isolation for the existing ONPOINT operational tables used by the web app.
+begin;
+
 do $block$
 declare t text;
 begin
@@ -1669,5 +1712,4 @@ for each row execute function public.onpoint_assert_core_order_tenant();
 drop trigger if exists trg_payments_tenant_relation on public.payments;
 create trigger trg_payments_tenant_relation before insert or update on public.payments
 for each row execute function public.onpoint_assert_core_order_tenant();
-
 commit;
