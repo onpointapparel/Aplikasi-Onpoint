@@ -12,6 +12,7 @@
 - `../migrations/20261213120000_core_app_tenant_isolation.sql`: tenant enforcement untuk tabel operasional inti.
 - `../migrations/20261213123000_community_order_privilege_hardening.sql`: grant minimum untuk audit revisi dan data upah.
 - `../migrations/20261213130000_community_rpc_tenant_hardening.sql`: tenant predicates di dalam RPC `SECURITY DEFINER` Community Order.
+- `../migrations/20261213140000_safe_tenant_views.sql`: mengganti view `SECURITY DEFINER` dengan view `SECURITY INVOKER` di atas fungsi yang memfilter role dan tenant.
 - `project_order_rollback.sql`: rollback konservatif yang menolak menghapus data Project Order/riwayat payroll. Kolom `orders.order_type` sengaja dipertahankan.
 - Belum ada rollback otomatis Community Order karena modul ini mengganti view sumber payroll bersama; gunakan forward-fix yang ditinjau, atau prosedur restore backup yang telah diuji.
 - `../drafts/`: sumber SQL per modul yang tetap dipertahankan untuk audit.
@@ -68,7 +69,8 @@ Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase
 18. Pastikan seluruh tabel baru memiliki `tenant_id NOT NULL`, FK ke `public.tenants`, trigger enforcement, dan policy RLS tenant-scoped.
 19. Pastikan tabel audit revisi hanya memiliki grant SELECT/INSERT dan tabel rincian upah tidak dapat diubah langsung oleh CS/Produksi.
 20. Uji RPC `SECURITY DEFINER` dengan ID lintas tenant untuk assignment, completion, invoice, pembayaran, dan sinkronisasi payroll; semuanya harus ditolak.
-21. Ulangi permintaan dengan ID order, produk, ukuran, dan pembayaran yang sama; pastikan upsert tidak menggandakan catatan.
+21. Pastikan view operasional menggunakan `security_invoker=true`, dan fungsi data sensitif memfilter role serta tenant.
+22. Ulangi permintaan dengan ID order, produk, ukuran, dan pembayaran yang sama; pastikan upsert tidak menggandakan catatan.
 
 ## Rollback
 - Rollback bukan tindakan pertama untuk error aplikasi. Jika hanya UI bermasalah, hentikan fitur/rollback aplikasi terlebih dahulu.
