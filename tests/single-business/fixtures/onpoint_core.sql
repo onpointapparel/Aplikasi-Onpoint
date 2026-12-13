@@ -131,7 +131,15 @@ create table public.defects (
   defect_id text primary key
 );
 create table public.notifications (
-  notification_id text primary key
+  notification_id text primary key,
+  recipient_role text,
+  type text,
+  order_id text,
+  customer text,
+  message text,
+  created_at timestamptz default now(),
+  read_at timestamptz,
+  created_by text
 );
 create table public.settings (
   key text primary key, value text
