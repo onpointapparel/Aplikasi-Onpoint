@@ -352,8 +352,6 @@ begin
  if n<>0 then raise exception 'Community payroll detail view leaked across tenants'; end if;
 end $community_payroll_tenant$;
 reset role;
-update public.users set tenant_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
-where auth_user_id in ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002');
 update public.users set tenant_id='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
 where auth_user_id='00000000-0000-0000-0000-000000000003';
 
