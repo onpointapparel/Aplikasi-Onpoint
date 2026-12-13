@@ -1180,7 +1180,7 @@
                 <!-- Password Management (Owner Only) -->
                 <div id="config-pwd-section" class="space-y-4 text-xs hidden">
                     <p class="text-[10px] text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200">
-                        Owner dapat mengganti password akun Owner sendiri, CS, atau Produksi pada tenant ini. Untuk keamanan, setiap perubahan wajib diverifikasi dengan password Owner saat ini.
+                        Owner dapat mengganti password akun Owner sendiri, CS, atau Produksi di sistem ONPOINT. Untuk keamanan, setiap perubahan wajib diverifikasi dengan password Owner saat ini.
                     </p>
                     <div>
                         <label for="pwd-target-user" class="font-semibold text-slate-700 block mb-1">Pilih akun yang akan diganti passwordnya:</label>
@@ -1762,12 +1762,11 @@
             if (!session?.user?.id) throw new Error('Sesi Supabase tidak ditemukan. Silakan login kembali.');
             const { data, error } = await supabaseClient
                 .from('users')
-                .select('user_id,role,name,active,auth_user_id,tenant_id')
+                .select('user_id,role,name,active,auth_user_id')
                 .eq('auth_user_id', session.user.id)
                 .maybeSingle();
             if (error) throw sbError(error, 'Gagal membaca profil pengguna dari public.users.');
             if (!data) throw new Error('Akun Auth berhasil, tetapi belum terhubung ke public.users.');
-            if (!data.tenant_id) throw new Error('Profil pengguna belum terhubung ke tenant aktif. Hubungi Owner.');
             if (data.active === false) throw new Error('Akun ini sedang dinonaktifkan.');
             if (expectedRole && String(data.role).toLowerCase() !== String(expectedRole).toLowerCase()) {
                 await supabaseClient.auth.signOut();
