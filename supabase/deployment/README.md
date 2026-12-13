@@ -20,6 +20,7 @@
 - Backup snapshot sebelum perubahan dibuat pada schema `onpoint_pre_project_order_backup_20261213`. Ini adalah salinan tabel data, bukan backup penuh fisik/logical.
 - Migrasi Project Order, Community Order, dan tenant isolation telah diterapkan ke development. Pengujian transaksi, DP, role, isolasi tenant, produksi, dan payroll dilakukan dengan data uji dalam transaksi yang di-rollback.
 - Production belum disentuh. Branch `main` belum disentuh.
+- Preview aplikasi untuk pengujian: https://aplikasi-onpoint-git-feature-project-order-onpoint-apparel.vercel.app (terhubung ke Supabase development, bukan produksi).
 
 ## Catatan migrasi Supabase
 Berkas resmi untuk migration history Supabase sudah dibuat menggunakan `supabase migration new` dan disimpan di `supabase/migrations/20261204172249_project_order_complete.sql`. Paket `project_order_apply.sql` tetap dipertahankan sebagai salinan SQL terpadu untuk review dan penggunaan terkontrol. CI menjalankan file migration resmi terhadap fixture PostgreSQL yang merepresentasikan skema ONPOINT lama, bukan terhadap database produksi. Jangan mencampur perubahan SQL Editor manual dengan alur migration history karena perubahan remote langsung tidak tercatat oleh migration history.
