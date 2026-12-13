@@ -12,6 +12,7 @@ on:
       - 'supabase/migrations/20261212120000_community_revision_immutability.sql'
       - 'supabase/migrations/20261213123000_community_order_privilege_hardening.sql'
       - 'supabase/migrations/20261213130000_onpoint_core_role_access_hardening.sql'
+      - 'supabase/migrations/20261213140000_payroll_visibility_separation.sql'
       - 'tests/single-business/**'
       - '.github/workflows/single-business-ci.yml'
   pull_request:
@@ -24,6 +25,7 @@ on:
       - 'supabase/migrations/20261212100000_community_order_piecework_payroll.sql'
       - 'supabase/migrations/20261212120000_community_revision_immutability.sql'
       - 'supabase/migrations/20261213123000_community_order_privilege_hardening.sql'
+      - 'supabase/migrations/20261213140000_payroll_visibility_separation.sql'
       - 'tests/single-business/**'
       - '.github/workflows/single-business-ci.yml'
   workflow_dispatch:
