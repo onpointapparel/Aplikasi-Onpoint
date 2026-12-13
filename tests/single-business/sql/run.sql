@@ -26,6 +26,7 @@ values ('PERIOD-1','OPEN',current_date - 1,current_date + 1);
 -- Apply the same consolidated, tenant-free package prepared for Production review.
 \ir ../../../supabase/deployment/single_business_apply.sql
 \ir ../../../supabase/migrations/20261213130000_onpoint_core_role_access_hardening.sql
+\ir ../../../supabase/migrations/20261213140000_payroll_visibility_separation.sql
 
 -- The database must not require tenant infrastructure.
 do $assert_single_business$
@@ -241,12 +242,37 @@ end
 $assert_unmapped_core_access$;
 reset role;
 
--- Produksi may submit piecework; the trigger validates against Owner-only employee
--- data without exposing employee/payroll masters to the Produksi client.
+-- Seed rate-bearing records before role-scoped payroll visibility is asserted.
+insert into public.sewing_rate_catalog(rate_id,product_category,component_type,component_name,rate_per_piece)
+values('SR-CI-JERSEY','Jersey','Atasan','Atasan Jersey',4500);
+insert into public.project_order_sewing_components(component_id,product_id,component_name,component_type,paid_qty,bonus_qty,rate_id,rate_snapshot)
+values('COMP-CI-JERSEY','PRJ-SINGLE-PROD','Atasan Jersey','Atasan',100,5,'SR-CI-JERSEY',4500);
 insert into public.production_piecework_rates(rate_id,application_type,division,rate_per_piece,active)
 values('RATE-CI-JERSEY','Jersey','Jahit',4500,true);
+
+-- Produksi sees work quantities and rate availability, never the rate value or amount.
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+do $assert_produksi_payroll_privacy$
+begin
+  if (select count(*) from public.production_piecework_rates)<>0
+     or (select count(*) from public.production_piecework_completions)<>0
+     or (select count(*) from public.sewing_rate_catalog)<>0
+     or (select count(*) from public.project_order_sewing_components)<>0 then
+    raise exception 'FAIL: Produksi can directly read payroll rates or rate snapshots';
+  end if;
+  if (select count(*) from public.v_production_piecework_rate_options where application_type='Jersey' and division='Jahit')<>1
+     or (select count(*) from public.v_project_sewing_components_worklist where component_id='COMP-CI-JERSEY')<>1 then
+    raise exception 'FAIL: safe production work views are incomplete';
+  end if;
+  if exists(select 1 from information_schema.columns where table_schema='public' and table_name='v_project_sewing_components_worklist' and column_name='rate_snapshot')
+     or exists(select 1 from information_schema.columns where table_schema='public' and table_name='v_production_piecework_completion_operational' and column_name in ('rate_per_piece','amount')) then
+    raise exception 'FAIL: operational views expose payroll amount columns';
+  end if;
+end
+$assert_produksi_payroll_privacy$;
+
+-- Produksi may submit a completion; the trusted trigger sets the actual Owner rate.
 insert into public.production_piecework_completions(
   completion_id,order_id,application_type,division,employee_id,period_id,
   qty_completed,rate_per_piece,completed_at
@@ -254,14 +280,27 @@ insert into public.production_piecework_completions(
   'PC-CI-ROLE-GATE','LEGACY-REGULAR','Jersey','Jahit','TAILOR-1','PERIOD-1',
   2,1,now()
 );
-do $assert_produksi_piecework_trigger$
+do $assert_produksi_piecework_operational_view$
 begin
-  if (select rate_per_piece from public.production_piecework_completions where completion_id='PC-CI-ROLE-GATE')<>4500
-     or (select amount from public.production_piecework_completions where completion_id='PC-CI-ROLE-GATE')<>9000 then
-    raise exception 'FAIL: Produksi piecework trigger did not apply trusted rate';
+  if (select qty_completed from public.v_production_piecework_completion_operational where completion_id='PC-CI-ROLE-GATE')<>2 then
+    raise exception 'FAIL: Produksi cannot read safe completion status';
   end if;
 end
-$assert_produksi_piecework_trigger$;
+$assert_produksi_piecework_operational_view$;
+reset role;
+
+-- Owner alone can read the real rate and resulting payroll amount.
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+do $assert_owner_payroll_visibility$
+begin
+  if (select rate_per_piece from public.production_piecework_completions where completion_id='PC-CI-ROLE-GATE')<>4500
+     or (select amount from public.production_piecework_completions where completion_id='PC-CI-ROLE-GATE')<>9000
+     or (select rate_snapshot from public.project_order_sewing_components where component_id='COMP-CI-JERSEY')<>4500 then
+    raise exception 'FAIL: Owner cannot read full payroll rate detail';
+  end if;
+end
+$assert_owner_payroll_visibility$;
 reset role;
 
 \echo 'PASS: tenant-free schema, Owner/CS/Produksi roles, Project Order atomic save, Community Order workflow, payroll visibility and RPC grants'
