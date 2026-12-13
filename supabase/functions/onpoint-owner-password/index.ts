@@ -239,7 +239,10 @@ Deno.serve(async (req: Request) => {
       targetError = targetResult.error;
     }
 
-    if (targetError || !target || !target.auth_user_id) {
+    const targetAuthUserId = target && typeof target.auth_user_id === "string"
+      ? target.auth_user_id
+      : "";
+    if (targetError || !target || !targetAuthUserId) {
       return respond(404, { ok: false, code: "TARGET_NOT_FOUND", error: "Akun tujuan tidak ditemukan atau belum terhubung ke Supabase Auth." });
     }
 
@@ -247,10 +250,10 @@ Deno.serve(async (req: Request) => {
     if (!["owner", "cs", "produksi"].includes(targetRole)) {
       return respond(403, { ok: false, code: "ROLE_NOT_ALLOWED", error: "Role akun ini tidak dapat diubah melalui menu Owner." });
     }
-    if (targetRole === "owner" && target.auth_user_id !== authData.user.id) {
+    if (targetRole === "owner" && targetAuthUserId !== authData.user.id) {
       return respond(403, { ok: false, code: "OWNER_TARGET_PROTECTED", error: "Owner hanya dapat mengganti password akunnya sendiri." });
     }
-    if (targetRole !== "owner" && target.auth_user_id === authData.user.id) {
+    if (targetRole !== "owner" && targetAuthUserId === authData.user.id) {
       return respond(403, { ok: false, code: "ROLE_MAPPING_INVALID", error: "Pemetaan role akun tidak valid." });
     }
     if (targetRole === "owner" && newPassword === currentPassword) {
@@ -258,7 +261,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const { error: updateError } = await admin.auth.admin.updateUserById(
-      target.auth_user_id,
+      targetAuthUserId,
       { password: newPassword },
     );
     if (updateError) {
