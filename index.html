@@ -4996,7 +4996,7 @@
           if(!product||!rate||!Number.isInteger(paid)||!Number.isInteger(bonus)||paid<0||bonus<0||paid+bonus<1)return showToast('Periksa produk dan jumlah komponen.','error');
           if(projectSewingComponents.some(x=>String(x.product_id)===String(productId)&&String(x.rate_id)===String(rate.rate_id)))return showToast('Komponen dengan tarif ini sudah dibuat untuk produk tersebut.','error');
           if(paid+bonus>Number(product.qtyTotal||0))return showToast('Qty komponen tidak boleh melebihi qty produk.','error');
-          const row={component_id:projectSewingId('PSC'),product_id:productId,component_name:rate.component_name,component_type:rate.component_type,paid_qty:paid,bonus_qty:bonus,rate_id:rate.rate_id,rate_snapshot:Number(rate.rate_per_piece),rate_snapshot_at:new Date().toISOString(),rate_source:'DEFAULT'};
+          const row={component_id:projectSewingId('PSC'),product_id:productId,component_name:rate.component_name,component_type:rate.component_type,paid_qty:paid,bonus_qty:bonus,sewing_target_qty:paid+bonus,rate_id:rate.rate_id,rate_snapshot:Number(rate.rate_per_piece),rate_snapshot_at:new Date().toISOString(),rate_source:'DEFAULT'};
           const {error}=await supabaseClient.from('project_order_sewing_components').insert(row);
           if(error)return showToast('Gagal menyimpan komponen: '+error.message,'error');
           closeModal('modalProjectSewingComponent');await loadProjectSewingData();showToast('Komponen jahit tersimpan dengan tarif snapshot.','success');
