@@ -1,0 +1,60 @@
+name: ONPOINT Single-Business CI
+on:
+  push:
+    branches: [feature/project-order]
+    paths:
+      - 'index.html'
+      - 'supabase/deployment/single_business_security.sql'
+      - 'supabase/migrations/20261204172249_project_order_complete.sql'
+      - 'supabase/migrations/20261206120000_community_order_persistence.sql'
+      - 'supabase/migrations/20261212100000_community_order_piecework_payroll.sql'
+      - 'supabase/migrations/20261212120000_community_revision_immutability.sql'
+      - 'supabase/migrations/20261213123000_community_order_privilege_hardening.sql'
+      - 'tests/single-business/**'
+      - '.github/workflows/single-business-ci.yml'
+  pull_request:
+    branches: [feature/project-order]
+    paths:
+      - 'index.html'
+      - 'supabase/deployment/single_business_security.sql'
+      - 'supabase/migrations/20261204172249_project_order_complete.sql'
+      - 'supabase/migrations/20261206120000_community_order_persistence.sql'
+      - 'supabase/migrations/20261212100000_community_order_piecework_payroll.sql'
+      - 'supabase/migrations/20261212120000_community_revision_immutability.sql'
+      - 'supabase/migrations/20261213123000_community_order_privilege_hardening.sql'
+      - 'tests/single-business/**'
+      - '.github/workflows/single-business-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  single-business-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: onpoint_single_business
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d onpoint_single_business"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: onpoint_single_business
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check inline JavaScript syntax
+        run: python3 tests/project-order/check_html_js.py
+      - name: Apply tenant-free schema and run role/feature regression tests
+        run: psql -v ON_ERROR_STOP=1 -f tests/single-business/sql/run.sql
