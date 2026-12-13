@@ -1,0 +1,216 @@
+// ONPOINT APPAREL - Owner-only password management (Development)
+// Supabase Edge Function. Verify JWT must remain enabled.
+// SUPABASE_SERVICE_ROLE_KEY is used server-side only and is never returned.
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Content-Type": "application/json",
+};
+
+function respond(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), { status, headers: corsHeaders });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") {
+    return respond(405, { ok: false, code: "METHOD_NOT_ALLOWED", error: "Metode tidak diizinkan." });
+  }
+
+  const authorization = req.headers.get("Authorization") ?? "";
+  const token = authorization.replace(/^Bearer\\s+/i, "").trim();
+  if (!token) {
+    return respond(401, { ok: false, code: "AUTH_REQUIRED", error: "Sesi Owner diperlukan." });
+  }
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey || !anonKey) {
+    console.error("onpoint-owner-password configuration missing", {
+      hasUrl: Boolean(supabaseUrl),
+      hasServiceRoleKey: Boolean(serviceRoleKey),
+      hasAnonOrPublishableKey: Boolean(anonKey),
+    });
+    return respond(500, { ok: false, code: "SERVER_CONFIGURATION_ERROR", error: "Layanan pengelolaan password belum dikonfigurasi." });
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  const caller = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+
+  try {
+    const { data: authData, error: authError } = await caller.auth.getUser(token);
+    if (authError || !authData.user) {
+      return respond(401, { ok: false, code: "INVALID_SESSION", error: "Sesi tidak valid atau sudah kedaluwarsa." });
+    }
+
+    // The caller must be the active Owner mapped in public.users.
+    const { data: owner, error: ownerError } = await admin
+      .from("users")
+      .select("user_id, auth_user_id, role, active, tenant_id, name, username")
+      .eq("auth_user_id", authData.user.id)
+      .maybeSingle();
+
+    if (
+      ownerError ||
+      !owner ||
+      owner.active !== true ||
+      String(owner.role ?? "").toLowerCase() !== "owner" ||
+      !owner.tenant_id
+    ) {
+      return respond(403, { ok: false, code: "OWNER_REQUIRED", error: "Fitur ini hanya dapat digunakan oleh Owner aktif." });
+    }
+
+    const { data: tenant, error: tenantError } = await admin
+      .from("tenants")
+      .select("tenant_id, status")
+      .eq("tenant_id", owner.tenant_id)
+      .maybeSingle();
+
+    if (tenantError || !tenant || String(tenant.status).toLowerCase() !== "active") {
+      return respond(403, { ok: false, code: "TENANT_INACTIVE", error: "Tenant tidak ditemukan atau tidak aktif." });
+    }
+
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await req.json();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return respond(400, { ok: false, code: "INVALID_REQUEST", error: "Format permintaan tidak valid." });
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return respond(400, { ok: false, code: "INVALID_JSON", error: "Format JSON tidak valid." });
+    }
+
+    const action = String(body.action ?? "");
+
+    if (action === "list") {
+      const { data: staff, error: staffError } = await admin
+        .from("users")
+        .select("user_id, auth_user_id, role, name, username, active")
+        .eq("tenant_id", owner.tenant_id)
+        .in("role", ["cs", "produksi"])
+        .not("auth_user_id", "is", null)
+        .order("role", { ascending: true })
+        .order("created_at", { ascending: true });
+
+      if (staffError) {
+        console.error("onpoint-owner-password list failed", { code: staffError.code, message: staffError.message });
+        return respond(503, { ok: false, code: "ACCOUNT_LIST_UNAVAILABLE", error: "Daftar akun tidak dapat dimuat." });
+      }
+
+      const users = [
+        {
+          user_id: owner.user_id,
+          role: "owner",
+          name: owner.name ?? "Owner",
+          username: owner.username ?? "owner",
+          active: owner.active === true,
+          is_self: true,
+        },
+        ...(staff ?? []).map((user: Record<string, unknown>) => ({
+          user_id: user.user_id,
+          role: String(user.role ?? "").toLowerCase(),
+          name: user.name ?? "",
+          username: user.username ?? "",
+          active: user.active === true,
+          is_self: false,
+        })),
+      ];
+
+      return respond(200, { ok: true, users });
+    }
+
+    if (action !== "update_password") {
+      return respond(400, { ok: false, code: "UNKNOWN_ACTION", error: "Permintaan tidak dikenali." });
+    }
+
+    const targetUserId = typeof body.target_user_id === "string" ? body.target_user_id.trim() : "";
+    const currentPassword = typeof body.current_password === "string" ? body.current_password : "";
+    const newPassword = typeof body.new_password === "string" ? body.new_password : "";
+
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetUserId)) {
+      return respond(400, { ok: false, code: "INVALID_TARGET", error: "Akun tujuan tidak valid." });
+    }
+    if (!currentPassword || currentPassword.length > 128) {
+      return respond(400, { ok: false, code: "CURRENT_PASSWORD_REQUIRED", error: "Masukkan password Owner saat ini untuk verifikasi." });
+    }
+    if (newPassword.length < 8 || newPassword.length > 128) {
+      return respond(400, { ok: false, code: "INVALID_NEW_PASSWORD", error: "Password baru harus terdiri dari 8-128 karakter." });
+    }
+    if (!authData.user.email) {
+      return respond(403, { ok: false, code: "OWNER_EMAIL_MISSING", error: "Email autentikasi Owner tidak tersedia." });
+    }
+
+    // Re-authenticate the Owner before every password reset.
+    const { data: reauth, error: reauthError } = await caller.auth.signInWithPassword({
+      email: authData.user.email,
+      password: currentPassword,
+    });
+    if (reauthError || !reauth.user || reauth.user.id !== authData.user.id) {
+      return respond(401, { ok: false, code: "OWNER_REAUTH_FAILED", error: "Password Owner saat ini tidak cocok." });
+    }
+
+    // The target must be in the Owner's tenant. Only CS/Produksi may be reset;
+    // Owner can only reset their own currently authenticated account.
+    const { data: target, error: targetError } = await admin
+      .from("users")
+      .select("user_id, auth_user_id, role, name, username, tenant_id")
+      .eq("user_id", targetUserId)
+      .eq("tenant_id", owner.tenant_id)
+      .maybeSingle();
+
+    if (targetError || !target || !target.auth_user_id) {
+      return respond(404, { ok: false, code: "TARGET_NOT_FOUND", error: "Akun tujuan tidak ditemukan atau belum terhubung ke Supabase Auth." });
+    }
+
+    const targetRole = String(target.role ?? "").toLowerCase();
+    if (!["owner", "cs", "produksi"].includes(targetRole)) {
+      return respond(403, { ok: false, code: "ROLE_NOT_ALLOWED", error: "Role akun ini tidak dapat diubah melalui menu Owner." });
+    }
+    if (targetRole === "owner" && target.auth_user_id !== authData.user.id) {
+      return respond(403, { ok: false, code: "OWNER_TARGET_PROTECTED", error: "Owner hanya dapat mengganti password akunnya sendiri." });
+    }
+    if (targetRole !== "owner" && target.auth_user_id === authData.user.id) {
+      return respond(403, { ok: false, code: "ROLE_MAPPING_INVALID", error: "Pemetaan role akun tidak valid." });
+    }
+    if (targetRole === "owner" && newPassword === currentPassword) {
+      return respond(400, { ok: false, code: "PASSWORD_UNCHANGED", error: "Password baru harus berbeda dari password saat ini." });
+    }
+
+    const { error: updateError } = await admin.auth.admin.updateUserById(
+      target.auth_user_id,
+      { password: newPassword },
+    );
+    if (updateError) {
+      console.error("onpoint-owner-password update failed", { code: updateError.status, message: updateError.message });
+      return respond(500, { ok: false, code: "PASSWORD_UPDATE_FAILED", error: "Password akun gagal diperbarui." });
+    }
+
+    return respond(200, {
+      ok: true,
+      code: "PASSWORD_UPDATED",
+      target: {
+        user_id: target.user_id,
+        role: targetRole,
+        name: target.name ?? "",
+        username: target.username ?? "",
+      },
+      message: "Password akun berhasil diperbarui.",
+    });
+  } catch (error) {
+    console.error("onpoint-owner-password unexpected error", {
+      message: error instanceof Error ? error.message : "Unknown error",
+    });
+    return respond(500, { ok: false, code: "INTERNAL_ERROR", error: "Terjadi kesalahan saat mengelola password." });
+  }
+});
