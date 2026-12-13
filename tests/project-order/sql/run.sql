@@ -7,6 +7,43 @@ insert into public.users(auth_user_id,role,active) values
  ('00000000-0000-0000-0000-000000000002','cs',true),
  ('00000000-0000-0000-0000-000000000003','produksi',true);
 \ir ../../../supabase/migrations/20261204172249_project_order_complete.sql
+
+-- Mirror the pre-existing core role policies in the production schema fixture.
+alter table public.orders enable row level security;
+alter table public.customers enable row level security;
+alter table public.payments enable row level security;
+alter table public.employees enable row level security;
+alter table public.payroll_periods enable row level security;
+alter table public.payroll_items enable row level security;
+alter table public.payroll_payments enable row level security;
+create policy orders_active_select on public.orders for select to authenticated using (true);
+create policy orders_owner_cs_insert on public.orders for insert to authenticated
+  with check (public.onpoint_project_current_role() in ('owner','cs'));
+create policy orders_active_update on public.orders for update to authenticated
+  using (public.onpoint_project_current_role() in ('owner','cs','produksi'))
+  with check (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+create policy orders_owner_cs_delete on public.orders for delete to authenticated
+  using (public.onpoint_project_current_role() in ('owner','cs'));
+create policy customers_owner_cs_all on public.customers for all to authenticated
+  using (public.onpoint_project_current_role() in ('owner','cs'))
+  with check (public.onpoint_project_current_role() in ('owner','cs'));
+create policy payments_owner_cs_all on public.payments for all to authenticated
+  using (public.onpoint_project_current_role() in ('owner','cs'))
+  with check (public.onpoint_project_current_role() in ('owner','cs'));
+create policy employees_owner_all on public.employees for all to authenticated
+  using (public.onpoint_project_current_role()='owner')
+  with check (public.onpoint_project_current_role()='owner');
+create policy payroll_periods_owner_all on public.payroll_periods for all to authenticated
+  using (public.onpoint_project_current_role()='owner')
+  with check (public.onpoint_project_current_role()='owner');
+create policy payroll_items_owner_all on public.payroll_items for all to authenticated
+  using (public.onpoint_project_current_role()='owner')
+  with check (public.onpoint_project_current_role()='owner');
+create policy payroll_payments_owner_all on public.payroll_payments for all to authenticated
+  using (public.onpoint_project_current_role()='owner')
+  with check (public.onpoint_project_current_role()='owner');
+
+\ir ../../../supabase/migrations/20261213110000_project_order_tenant_isolation.sql
 \ir ../../../supabase/migrations/20261213110000_project_order_tenant_isolation.sql
 do $legacy_check$
 begin
