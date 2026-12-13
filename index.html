@@ -4930,6 +4930,7 @@
           return map;
         };
         async function loadProjectSewingData(){
+          const role=String(appData.role||'').toLowerCase();
           const names=['sewing_rate_catalog','project_order_sewing_components','project_order_sewing_assignments','project_order_sewing_completions'];
           const results=await Promise.all(names.map(name=>supabaseClient.from(name).select('*')));
           const employeeResult=await supabaseClient.from('v_project_sewing_active_employees').select('employee_id,name,division,active').order('name');
@@ -4940,8 +4941,20 @@
           projectSewingComponents=results[1].error?[]:(results[1].data||[]);
           projectSewingAssignments=results[2].error?[]:(results[2].data||[]);
           projectSewingCompletions=results[3].error?[]:(results[3].data||[]);
+          // Produksi hanya menerima kalender payroll (tanpa nominal upah) agar dapat
+          // mencatat penyelesaian jahit pada periode yang masih terbuka.
+          if(role==='produksi'){
+            const {data:periods,error:periodError}=await supabaseClient
+              .from('payroll_periods')
+              .select('period_id,period_name,start_date,end_date,status')
+              .order('start_date',{ascending:false});
+            if(periodError)throw sbError(periodError,'Gagal memuat kalender periode produksi.');
+            appData.payrollPeriods=periods||[];
+            const openPeriod=appData.payrollPeriods.find(p=>String(p.status||'').toUpperCase()==='OPEN');
+            appData.activePayrollPeriodId=openPeriod?.period_id||'';
+          }
           renderProjectSewingData();
-          const role=String(appData.role||'').toLowerCase(),actions=document.getElementById('project-sewing-role-actions');
+          const actions=document.getElementById('project-sewing-role-actions');
           if(actions){actions.querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('hidden',(i===0&&role!=='owner')||((i===1||i===2)&&!['owner','cs'].includes(role))||(i===3&&!['owner','produksi'].includes(role)));});}
           const componentBody=document.getElementById('project-sewing-component-body');
           const workBody=document.getElementById('project-sewing-worklist-body');
