@@ -190,7 +190,7 @@ Deno.serve(async (req: Request) => {
     // public.users.user_id is a text identifier in the single-business
     // Production schema; do not assume it is the Auth UUID. Supabase Auth
     // identity is independently checked through auth_user_id below.
-    if (!targetUserId || targetUserId.length > 128 || /[\\u0000-\\u001f]/.test(targetUserId)) {
+    if (!targetUserId || targetUserId.length > 128 || /[\u0000-\u001f]/.test(targetUserId)) {
       return respond(400, { ok: false, code: "INVALID_TARGET", error: "Akun tujuan tidak valid." });
     }
     if (!currentPassword || currentPassword.length > 128) {
