@@ -4881,12 +4881,48 @@
             var legacyOrders = regularOrders.filter(function (order) {
                 return !completedRegularOrderIds.has(String(order.id || order.orderId || order.order_id));
             });
-            var regularQty = legacyOrders.reduce(function (sum, order) {
+            var sewingTariffByMaterial = new Map();
+            if (legacyOrders.length) {
+                var tariffResult = await supabaseClient.from('v_onpoint_shared_production_rates')
+                    .select('material_group,rate_amount')
+                    .eq('cost_component', 'jahit')
+                    .eq('active', true);
+                if (tariffResult.error) return showToast('Gagal membaca tarif jahit bersama dari HPP: ' + tariffResult.error.message, 'error');
+                (tariffResult.data || []).forEach(function (row) {
+                    sewingTariffByMaterial.set(String(row.material_group), Number(row.rate_amount || 0));
+                });
+            }
+
+            var legacyOrderRows = legacyOrders.map(function (order) {
+                var materialGroup = onpointMaterialGroup(order.kain || order.fabric || order.material || order.bahan);
                 var fallback = (Array.isArray(order.sizes) ? order.sizes : []).reduce(function (sub, size) {
                     return sub + Number(size.qty || 0);
                 }, 0);
-                return sum + Number(order.totalQty || fallback || 0);
-            }, 0);
+                var qty = Number(order.totalQty || fallback || 0);
+                var rate = materialGroup ? sewingTariffByMaterial.get(materialGroup) : null;
+                return {
+                    orderId: order.id || order.orderId || order.order_id,
+                    materialGroup: materialGroup,
+                    qty: qty,
+                    rate: rate,
+                    gross: rate == null ? null : qty * rate
+                };
+            });
+            var unclassifiedOrders = legacyOrderRows.filter(function (row) {
+                return !row.materialGroup || row.rate == null || !Number.isFinite(row.rate);
+            });
+            if (unclassifiedOrders.length) {
+                var unclassifiedList = unclassifiedOrders.slice(0, 5).map(function (row) { return row.orderId; }).join(', ');
+                return showToast('Sinkronisasi dihentikan. Kelompok bahan belum jelas atau tarif HPP belum tersedia pada order: ' + unclassifiedList + '. Perbarui bahan order terlebih dahulu.', 'error');
+            }
+            var regularQty = legacyOrderRows.reduce(function (sum, row) { return sum + row.qty; }, 0);
+            var regularGross = legacyOrderRows.reduce(function (sum, row) { return sum + Number(row.gross || 0); }, 0);
+            var materialBreakdown = ['cotton','poliester','jersey'].map(function (group) {
+                var rows = legacyOrderRows.filter(function (row) { return row.materialGroup === group; });
+                var qty = rows.reduce(function (sum, row) { return sum + row.qty; }, 0);
+                return qty ? onpointMaterialLabel(group) + ': ' + qty + ' pcs' : '';
+            }).filter(Boolean).join(', ');
+
             var bonusQty = legacyOrders.reduce(function (sum, order) {
                 var fromField = Number(order.bonusQty || 0);
                 var fallback = (Array.isArray(order.sizes) ? order.sizes : []).reduce(function (sub, size) {
@@ -4894,9 +4930,6 @@
                 }, 0);
                 return sum + (fromField || fallback);
             }, 0);
-
-            var regularRate = Number(employee.rate || 4000);
-            var regularGross = regularQty * regularRate;
             var totalQty = regularQty + pieceworkQty;
             var gross = regularGross + pieceworkGross;
             if (totalQty <= 0 || gross < 0) return showToast('Belum ada borongan Jahit untuk ' + employee.name + ' pada periode ' + period.period_name + '.', 'info');
@@ -4917,7 +4950,7 @@
                 status: payrollStatus(gross, paid),
                 notes: [
                     'Sinkron gabungan borongan Jahit periode ' + period.period_name,
-                    'Reguler legacy: ' + legacyOrders.length + ' order • ' + regularQty + ' pcs • ' + formatRp(regularGross) + ' (termasuk ' + bonusQty + ' bonus)',
+                    'Reguler legacy: ' + legacyOrders.length + ' order • ' + regularQty + ' pcs • ' + formatRp(regularGross) + ' (' + (materialBreakdown || 'tanpa rincian bahan') + ', termasuk ' + bonusQty + ' bonus)',
                     'Hasil kerja tercatat: ' + pieceworkQty + ' pcs • ' + formatRp(pieceworkGross) + ' dari sumber payroll gabungan',
                     'Total: ' + totalQty + ' pcs • ' + formatRp(gross)
                 ].join(' | '),
