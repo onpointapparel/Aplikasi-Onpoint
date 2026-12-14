@@ -119,7 +119,7 @@ print(f"PASS: {len(migration_contracts)} shared tariff migration contracts")
 
 hpp_module = Path("hpp-management.js").read_text(encoding="utf-8")
 material_delete_contracts = {
-    "HPP master row exposes a delete button": 'hppDeleteMaterial(\'\${m.material_id}\')',
+    "HPP master row exposes a delete button": """hppDeleteMaterial('${m.material_id}')""",
     "delete is restricted to Owner": "if(!ownerOnly()) return;",
     "delete checks child size-consumption rows": "select('consumption_id',{count:'exact',head:true})",
     "delete checks linked regular orders": "select('order_id',{count:'exact',head:true})",
