@@ -132,6 +132,20 @@ for description, needle in material_delete_contracts.items():
         sys.exit(f"FAIL: missing safe material delete behavior: {description}")
 print(f"PASS: {len(material_delete_contracts)} safe HPP master material delete contracts")
 
+material_edit_contracts = {
+    "HPP master row exposes an Edit action": """hppEditMaterial('${m.material_id}')""",
+    "edit action loads the existing material into the form": "function editMaterial(id)",
+    "material update writes to the existing master row": ".update(data).eq('material_id',editingId)",
+    "editing confirms the future HPP impact": "Perubahan ini digunakan untuk perhitungan HPP berikutnya.",
+    "editing explicitly preserves historical order snapshots": "Order lama tetap mempertahankan nama bahan, kelompok, harga/kg, waste, dan snapshot HPP yang sudah tersimpan.",
+    "edit form can be cancelled": "window.hppCancelMaterialEdit=cancelMaterialEdit;",
+    "form has a dedicated cancel control": 'id="hpp-material-cancel"',
+}
+for description, needle in material_edit_contracts.items():
+    if needle not in hpp_module:
+        sys.exit(f"FAIL: missing safe HPP material edit behavior: {description}")
+print(f"PASS: {len(material_edit_contracts)} safe HPP master material edit contracts")
+
 material_delete_migration_path = Path("supabase/migrations/20261214135000_hpp_safe_material_delete.sql")
 if not material_delete_migration_path.exists():
     sys.exit("FAIL: safe HPP material deletion migration not found")
