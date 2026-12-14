@@ -1172,8 +1172,8 @@
       <select id="hpp-rule-component" class="border rounded-lg p-2 text-sm">
         <option value="jahit">Potong + Jahit</option><option value="aplikasi">Sablon / Aplikasi</option><option value="bahan_tambahan">Bahan Tambahan</option><option value="overhead">Overhead</option><option value="finishing">Finishing</option><option value="aksesoris">Aksesori</option>
       </select>
-      <select id="hpp-rule-material" class="border rounded-lg p-2 text-sm"><option value="">Pilih bahan (untuk tarif Jahit)</option><option value="cotton">Cotton</option><option value="poliester">Poliester</option><option value="jersey">Jersey</option></select>
-      <select id="hpp-rule-app" class="border rounded-lg p-2 text-sm"><option value="*">Semua / Umum</option><option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option></select>
+      <div id="hpp-rule-material-wrap"><select id="hpp-rule-material" class="w-full border rounded-lg p-2 text-sm"><option value="">Pilih bahan jahit</option><option value="cotton">Cotton</option><option value="poliester">Poliester</option><option value="jersey">Jersey</option></select></div>
+      <div id="hpp-rule-app-wrap"><select id="hpp-rule-app" class="w-full border rounded-lg p-2 text-sm"><option value="*">Semua / Umum</option><option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option></select></div>
       <div id="hpp-rule-extra-wrap" class="hidden col-span-2 grid grid-cols-2 gap-2">
         <label class="block text-xs font-semibold text-slate-600">Nama Bahan / Biaya Tambahan
           <input id="hpp-rule-extra-label" maxlength="100" placeholder="Contoh: Plastik Packing, Plastik Kresek, Hangtag" class="w-full border rounded-lg p-2 text-sm mt-1">
@@ -1184,9 +1184,11 @@
           </select>
         </label>
       </div>
-      <select id="hpp-rule-category" class="border rounded-lg p-2 text-sm"><option value="">Semua kategori</option><option>Bayi</option><option>Anak-anak</option><option>Dewasa</option></select>
-      <select id="hpp-rule-size" class="border rounded-lg p-2 text-sm"><option value="">Semua ukuran</option><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>3XL</option><option>4XL</option></select>
-      <select id="hpp-rule-sleeve" class="border rounded-lg p-2 text-sm"><option value="">Semua lengan</option><option>Pendek</option><option>3/4</option><option>Panjang</option></select>
+      <div id="hpp-rule-specificity-wrap" class="col-span-2 grid grid-cols-3 gap-2">
+        <select id="hpp-rule-category" class="border rounded-lg p-2 text-sm"><option value="">Semua kategori</option><option>Bayi</option><option>Anak-anak</option><option>Dewasa</option></select>
+        <select id="hpp-rule-size" class="border rounded-lg p-2 text-sm"><option value="">Semua ukuran</option><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>3XL</option><option>4XL</option></select>
+        <select id="hpp-rule-sleeve" class="border rounded-lg p-2 text-sm"><option value="">Semua lengan</option><option>Pendek</option><option>3/4</option><option>Panjang</option></select>
+      </div>
       <input id="hpp-rule-amount" type="number" min="0" step="1" required placeholder="Tarif / pcs (Rp)" class="border rounded-lg p-2 text-sm">
       <input id="hpp-rule-notes" placeholder="Catatan" class="border rounded-lg p-2 text-sm">
       <button class="bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Tarif</button>
