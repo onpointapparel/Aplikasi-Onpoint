@@ -108,4 +108,9 @@ if "employee.rate" in legacy_payroll_sync:
     sys.exit("FAIL: legacy sewing payroll must not fall back to an employee-specific rate")
 if "unclassifiedOrders" not in legacy_payroll_sync:
     sys.exit("FAIL: legacy sewing payroll must stop on unknown material classifications")
+if "employee.rate" in legacy_payroll_sync:
+    sys.exit("FAIL: legacy sewing payroll must not use employee-specific tariffs")
+if "item?.rate || e.rate" in source:
+    sys.exit("FAIL: payroll UI must not display employee-specific tariff as fallback")
 print("PASS: legacy sewing payroll uses shared material tariffs and fails closed on unknown fabric")
+print("PASS: employee-specific tariffs are not exposed as current payroll rates")
