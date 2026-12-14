@@ -1,0 +1,79 @@
+name: Project Order CI
+on:
+  push:
+    branches: [feature/project-order]
+  pull_request:
+    branches: [feature/project-order]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  project-order-checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: onpoint_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d onpoint_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: onpoint_ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Owner password Edge Function
+        run: deno check supabase/functions/onpoint-owner-password/index.ts
+      - name: Check inline JavaScript syntax
+        run: python3 tests/project-order/check_html_js.py
+          node --check hpp-management.js
+      - name: Apply official Project Order migration and run PostgreSQL integration tests
+        run: psql -v ON_ERROR_STOP=1 -f tests/project-order/sql/run.sql
+      - name: Apply Community Order and payroll bridge integration tests
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261206120000_community_order_persistence.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212100000_community_order_piecework_payroll.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212120000_community_revision_immutability.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213113000_community_order_tenant_isolation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213123000_community_order_privilege_hardening.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213130000_community_rpc_tenant_hardening.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213120000_core_app_tenant_isolation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261213140000_safe_tenant_views.sql
+          psql -v ON_ERROR_STOP=1 -f tests/community-order/sql/run.sql
+      - name: Verify Project Order deployment package on an isolated database
+        run: |
+          createdb -U postgres project_package_ci
+          psql -U postgres -d project_package_ci -v ON_ERROR_STOP=1 -f tests/project-order/sql/run.sql
+          psql -U postgres -d project_package_ci -v ON_ERROR_STOP=1 -f supabase/deployment/project_order_preflight.sql
+          psql -U postgres -d project_package_ci -v ON_ERROR_STOP=1 -f supabase/deployment/project_order_apply.sql
+      - name: Verify Community Order deployment package on an isolated database
+        run: |
+          createdb -U postgres community_package_ci
+          psql -U postgres -d community_package_ci -v ON_ERROR_STOP=1 -f tests/project-order/sql/run.sql
+          psql -U postgres -d community_package_ci -v ON_ERROR_STOP=1 -f supabase/deployment/community_order_preflight.sql
+          psql -U postgres -d community_package_ci -v ON_ERROR_STOP=1 -f supabase/deployment/community_order_apply.sql
+          psql -U postgres -d community_package_ci -v ON_ERROR_STOP=1 -f tests/community-order/sql/run.sql
+      - name: Verify conservative rollback in a separate empty database
+        run: |
+          createdb -U postgres rollback_ci
+          psql -U postgres -d rollback_ci -v ON_ERROR_STOP=1 -f tests/project-order/sql/rollback_smoke.sql
