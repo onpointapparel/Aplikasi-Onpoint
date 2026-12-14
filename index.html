@@ -695,10 +695,14 @@
                         <h2 class="text-2xl font-bold text-slate-800">Workflow Produksi & Quality Control (QC)</h2>
                         <p class="text-slate-500 text-sm">Monitoring alur pengerjaan antar divisi dan pencatatan kaos defect/afkir.</p>
                     </div>
-                    <button onclick="openDefectModal()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center space-x-2 shadow-sm">
-                        <i class="fa-solid fa-triangle-exclamation"></i>
-                        <span>Catat Defect / Reject</span>
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button onclick="openPieceworkCompletionModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center gap-2 shadow-sm">
+                            <i class="fa-solid fa-scissors"></i><span>Catat Borongan Jahit</span>
+                        </button>
+                        <button onclick="openDefectModal()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center space-x-2 shadow-sm">
+                            <i class="fa-solid fa-triangle-exclamation"></i><span>Catat Defect / Reject</span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- KANBAN BOARD STAGES -->
@@ -915,6 +919,7 @@
                     <div class="p-4 flex flex-wrap gap-2 border-b border-slate-100">
                         <button onclick="syncJahitPayroll()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i> Sync Jahit Selesai</button>
                         <button onclick="openSablonPayrollModal()" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-paint-roller mr-1"></i> Tambah Borongan Sablon</button>
+                        <button onclick="syncSablonCommunityPayroll()" class="bg-violet-600 hover:bg-violet-700 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i> Sync Sablon Komunitas</button>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-xs">
@@ -924,6 +929,23 @@
                             <tbody id="payroll-summary-body" class="divide-y divide-slate-100"></tbody>
                         </table>
                     </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                    <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div><h3 class="font-bold text-slate-800 text-sm">Borongan Jahit per Karyawan</h3><p class="text-[10px] text-slate-500 mt-1">Catatan hasil kerja aktual per order dan pekerja. Tarif dikunci sebagai snapshot oleh database.</p></div>
+                        <div class="flex gap-2 owner-only hidden">
+                            <button onclick="openPieceworkRateModal()" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-2 rounded-lg text-xs font-bold">Atur Tarif Jahit</button>
+                            <button onclick="openPieceworkCompletionModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg text-xs font-bold">+ Catat Hasil</button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs min-w-[760px]">
+                            <thead class="bg-slate-50 text-slate-600"><tr><th class="p-3">Tanggal</th><th class="p-3">Order</th><th class="p-3">Jenis Aplikasi</th><th class="p-3">Karyawan</th><th class="p-3">Qty Selesai</th><th class="p-3">Tarif / Pcs</th><th class="p-3">Total Upah</th></tr></thead>
+                            <tbody id="piecework-completion-body"><tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada catatan borongan pada periode ini.</td></tr></tbody>
+                        </table>
+                    </div>
+                    <div class="p-3 border-t bg-slate-50 text-[10px] text-slate-500">Pencatatan ini hanya untuk komponen Jahit. Pcs bonus tetap dihitung jika ikut dilaporkan sebagai hasil kerja. Upah Sablon tetap dicatat melalui form manual.</div>
                 </div>
 
                 <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
@@ -1453,6 +1475,68 @@
                 <div><label class="font-bold text-slate-700">Catatan</label><input id="sablon-note" class="w-full border p-2.5 rounded-lg mt-1"></div>
                 <div class="flex justify-end gap-2 border-t pt-3"><button type="button" onclick="closeModal('modalSablonPayroll')" class="px-3 py-2 bg-slate-100 rounded-lg font-bold">Batal</button><button class="px-4 py-2 bg-purple-600 text-white rounded-lg font-bold">Simpan Borongan</button></div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL TARIF BORONGAN JAHIT -->
+    <div id="modalPieceworkRates" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
+                <div><h3 class="font-bold text-sm">Pengaturan Tarif Borongan Jahit</h3><p class="text-[10px] text-slate-300 mt-1">Tarif baru berlaku untuk catatan hasil kerja berikutnya.</p></div>
+                <button type="button" onclick="closeModal('modalPieceworkRates')" class="text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="handleSavePieceworkRates(event)" class="p-5 space-y-4 overflow-y-auto">
+                <div class="overflow-x-auto"><table class="w-full text-xs">
+                    <thead class="bg-slate-50"><tr><th class="p-3 text-left">Jenis Aplikasi</th><th class="p-3 text-left">Divisi</th><th class="p-3">Tarif / Pcs (Rp)</th><th class="p-3">Aktif</th></tr></thead>
+                    <tbody id="piecework-rates-body"></tbody>
+                </table></div>
+                <p class="text-[10px] text-slate-500">Tarif awal Rp4.000/pcs sesuai tarif default Jahit ONPOINT. Sesuaikan masing-masing jenis pekerjaan sebelum pencatatan pertama.</p>
+                <div class="flex justify-end gap-2 border-t pt-3">
+                    <button type="button" onclick="closeModal('modalPieceworkRates')" class="px-4 py-2 bg-slate-100 rounded-lg font-bold text-xs">Batal</button>
+                    <button class="px-4 py-2 bg-brand-600 text-white rounded-lg font-bold text-xs">Simpan Tarif</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL CATAT HASIL BORONGAN JAHIT -->
+    <div id="modalPieceworkCompletion" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4">
+        <div class="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="bg-emerald-700 text-white p-4 flex justify-between items-center">
+                <div><h3 class="font-bold text-sm">Catat Hasil Borongan Jahit</h3><p class="text-[10px] text-emerald-100 mt-1">Catat jumlah yang benar-benar selesai dikerjakan.</p></div>
+                <button type="button" onclick="closeModal('modalPieceworkCompletion')" class="text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="handleSavePieceworkCompletion(event)" class="p-5 space-y-3 text-xs overflow-y-auto">
+                <label class="block font-semibold">Order Reguler<select id="pw-order" required class="w-full border p-2.5 rounded-lg mt-1 bg-white"></select></label>
+                <label class="block font-semibold">Produk / Referensi (opsional)<input id="pw-product" maxlength="120" class="w-full border p-2.5 rounded-lg mt-1" placeholder="Contoh: Kaos hitam, lengan pendek"></label>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="block font-semibold">Jenis Aplikasi<select id="pw-app" onchange="refreshPieceworkForm()" class="w-full border p-2.5 rounded-lg mt-1 bg-white"><option>Sablon DTF</option><option>Jersey</option><option>Sablon Plastisol</option><option>Bordir</option></select></label>
+                    <label class="block font-semibold">Karyawan Jahit<select id="pw-employee" required class="w-full border p-2.5 rounded-lg mt-1 bg-white"></select></label>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <label class="block font-semibold">Qty selesai<input id="pw-qty" type="number" min="1" step="1" required class="w-full border p-2.5 rounded-lg mt-1"></label>
+                    <label class="block font-semibold">Tanggal selesai<input id="pw-date" type="date" required onchange="refreshPieceworkPeriod()" class="w-full border p-2.5 rounded-lg mt-1"></label>
+                    <label class="block font-semibold">Periode gaji<input id="pw-period" readonly class="w-full border p-2.5 rounded-lg mt-1 bg-slate-50"></label>
+                </div>
+                <div class="bg-slate-50 border rounded-lg p-3 flex justify-between items-center gap-3"><span class="text-slate-500">Tarif yang akan dipakai</span><strong id="pw-preview" class="text-slate-800">Belum diatur Owner</strong></div>
+                <label class="block font-semibold">Catatan (opsional)<input id="pw-note" maxlength="500" class="w-full border p-2.5 rounded-lg mt-1" placeholder="Catatan pekerjaan atau bonus"></label>
+                <div class="flex justify-end gap-2 border-t pt-3">
+                    <button type="button" onclick="closeModal('modalPieceworkCompletion')" class="px-4 py-2 bg-slate-100 rounded-lg font-bold">Batal</button>
+                    <button class="px-4 py-2 bg-emerald-600 text-white rounded-lg font-bold">Simpan Hasil Kerja</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL RINCIAN PAYROLL -->
+    <div id="modalPayrollBreakdown" class="fixed inset-0 bg-slate-900/60 z-[70] hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
+                <div><h3 class="font-bold text-sm">Rincian Gaji Karyawan</h3><p id="payroll-breakdown-subtitle" class="text-[10px] text-slate-300 mt-1"></p></div>
+                <button onclick="closePayrollBreakdown()" class="text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="payroll-breakdown-content" class="p-5 overflow-y-auto text-xs space-y-4"><div class="text-center text-slate-400 py-8">Memuat rincian...</div></div>
+            <div class="p-4 border-t flex justify-end"><button onclick="closePayrollBreakdown()" class="px-4 py-2 bg-slate-100 rounded-lg font-bold text-xs">Tutup</button></div>
         </div>
     </div>
 
