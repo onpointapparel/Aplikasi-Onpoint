@@ -51,7 +51,9 @@ required_project_order_contracts = {
     "manual Sablon payroll reads the shared HPP application tariff": "eq('cost_component','aplikasi')",
     "manual Sablon rate is read-only": 'id="sablon-rate" type="number" min="0" readonly',
     "HPP rate editor supports material-specific sewing rates": 'id="hpp-rule-material"',
-    "HPP editor exposes separate packaging labels": 'id="hpp-rule-packing-type"',
+    "HPP editor exposes a free-form additional material name": 'id="hpp-rule-extra-label"',
+    "HPP editor exposes per-piece or per-order basis": 'id="hpp-rule-extra-basis"',
+    "additional HPP materials are a separate component": 'value="bahan_tambahan">Bahan Tambahan',
     "HPP simulation accepts order quantity": 'id="hpp-preview-qty"',
     "manual sablon payroll is restricted to Plastisol": '<option>Sablon Plastisol</option></select><p class="text-[10px] text-slate-500 mt-1">Upah sablon hanya berlaku untuk Plastisol.',
     "sewing component insert sends paid and bonus quantities": "paid_qty:paid,bonus_qty:bonus",
@@ -78,6 +80,9 @@ migration_contracts = {
     "Jersey rate seed": "'jersey'::text, 7000::numeric",
     "plastic packing per-piece seed": "'Plastik Packing'::text, 'per_piece'::text, 220::numeric",
     "plastic bag per-order seed": "'Plastik Kresek'::text, 'per_order'::text, 400::numeric",
+    "additional material component is allowed": "'bahan_tambahan','overhead'",
+    "legacy packing rows migrate to named additional materials": "set cost_component='bahan_tambahan',",
+    "additional material has editable label column": "add column if not exists cost_label text",
     "Plastisol wage seed": "'Sablon Plastisol','aplikasi',null,null,null,null,\n       'per_piece',4000,true",
     "per-order rate basis is allowed": "check (rate_basis in ('per_piece','per_kg','per_order'))",
     "cutting is included in sewing": "Potong sudah termasuk dalam tarif Jahit ONPOINT",
@@ -99,10 +104,12 @@ print(f"PASS: {len(migration_contracts)} shared tariff migration contracts")
 
 hpp_module = Path("hpp-management.js").read_text(encoding="utf-8")
 hpp_cost_contracts = {
-    "per-order packaging cost is allocated by order quantity": "const perPieceAllocation=perOrderSubtotal/orderQty;",
-    "total order HPP counts fixed cost only once": "const totalOrder=perPieceSubtotal*orderQty+perOrderSubtotal;",
+    "per-order additional material is allocated by order quantity": "const perPieceAllocation=perOrderSubtotal/orderQty;",
+    "total HPP counts each per-order cost only once": "const totalOrder=perPieceSubtotal*orderQty+perOrderSubtotal;",
     "separate cutting cost is excluded from HPP calculation": "pieceParts=['jahit','aplikasi','overhead','finishing','aksesoris']",
-    "packaging rules distinguish per-piece and per-order basis": "r.rate_basis==='per_order'",
+    "additional materials support per-order basis": "r.rate_basis==='per_order'",
+    "additional materials are selected by name and cost basis": "r.cost_component==='bahan_tambahan'",
+    "additional materials include all active named entries": "String(r.cost_label||'').trim()",
 }
 for description, needle in hpp_cost_contracts.items():
     if needle not in hpp_module:
