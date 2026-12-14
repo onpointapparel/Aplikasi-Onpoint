@@ -1,0 +1,46 @@
+name: Project Order CI
+on:
+  push:
+    branches: [integration/project-order-clean]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  project-order-checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: onpoint_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d onpoint_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: onpoint_ci
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check inline JavaScript syntax
+        run: python3 tests/project-order/check_html_js.py
+      - name: Apply official Project Order migration and run PostgreSQL integration tests
+        run: psql -v ON_ERROR_STOP=1 -f tests/project-order/sql/run.sql
+      - name: Verify conservative rollback in a separate empty database
+        run: |
+          createdb -U postgres rollback_ci
+          psql -U postgres -d rollback_ci -v ON_ERROR_STOP=1 -f tests/project-order/sql/rollback_smoke.sql
