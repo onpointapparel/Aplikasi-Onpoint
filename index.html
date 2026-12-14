@@ -2925,13 +2925,13 @@
         }
 
         function openNewOrderFromWorkspace() {
-            switchTab('order-baru');
+            switchTab('order-baru', { skipMaterialLoad: true });
             resetOrderForm();
             populateCustomerDatalist();
             loadOrderMaterialOptions().catch(err => showToast('Gagal memuat Master Bahan: ' + err.message, 'error'));
         }
 
-        function switchTab(tabId) {
+        function switchTab(tabId, options = {}) {
             document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
             document.querySelectorAll('.nav-btn-item').forEach(b => {
                 b.classList.remove('is-active');
@@ -2951,6 +2951,9 @@
             if (tabId === 'order-baru' && document.getElementById('sizes-container').children.length === 0) {
                 resetOrderForm();
                 populateCustomerDatalist();
+            }
+            if (tabId === 'order-baru' && !options.skipMaterialLoad) {
+                loadOrderMaterialOptions().catch(err => showToast('Gagal memuat Master Bahan: ' + err.message, 'error'));
             }
             if (tabId === 'crm') renderCRM();
             if (tabId === 'design-center') renderDesignCenter();
@@ -3752,7 +3755,9 @@
         async function loadOrderMaterialOptions(preferredMaterialId = null, preferredMaterialName = '') {
             const select = document.getElementById('ord-kain');
             if (!select) return [];
+            const currentValue = String(select.value || '');
             const previousName = String(preferredMaterialName || select.selectedOptions?.[0]?.dataset?.materialName || '').trim();
+            const preserveCurrentSelection = preferredMaterialId == null && !preferredMaterialName;
             select.disabled = true;
             const hint = document.getElementById('ord-kain-master-hint');
             if (hint) hint.textContent = 'Mengambil bahan aktif dari Master Harga Bahan...';
@@ -3775,11 +3780,16 @@
             });
             addOption(ORDER_NO_FABRIC_VALUE, 'Tanpa Kain (Bawa Sendiri)');
             let selectedValue = '';
-            const preferredId = String(preferredMaterialId || '');
+            const preferredId = String(preferredMaterialId || (preserveCurrentSelection ? currentValue : ''));
             const selectedMaster = orderMaterialMaster.find(m => String(m.material_id) === preferredId);
             if (selectedMaster) {
                 selectedValue = selectedMaster.material_id;
                 if (!selectedMaster.active) addOption(selectedMaster.material_id, selectedMaster.material_name + ' — NONAKTIF (dipakai pada order lama)');
+            } else if (preferredMaterialId === ORDER_NO_FABRIC_VALUE || (preserveCurrentSelection && currentValue === ORDER_NO_FABRIC_VALUE)) {
+                selectedValue = ORDER_NO_FABRIC_VALUE;
+            } else if (preferredMaterialId === ORDER_LEGACY_MATERIAL_VALUE || (preserveCurrentSelection && currentValue === ORDER_LEGACY_MATERIAL_VALUE)) {
+                addOption(ORDER_LEGACY_MATERIAL_VALUE, 'Bahan lama: ' + (previousName || 'tidak ditemukan di Master Bahan'));
+                selectedValue = ORDER_LEGACY_MATERIAL_VALUE;
             } else if (preferredId) {
                 addOption(ORDER_LEGACY_MATERIAL_VALUE, 'Bahan lama: ' + (previousName || 'tidak ditemukan di Master Bahan'));
                 selectedValue = ORDER_LEGACY_MATERIAL_VALUE;
@@ -4254,7 +4264,7 @@
             const order = appData.orders.find(o => String(o.id) === String(id));
             if (!order) return showToast('Pesanan tidak ditemukan.', 'error');
 
-            switchTab('order-baru');
+            switchTab('order-baru', { skipMaterialLoad: true });
             const setValue = (id, value) => { const el = document.getElementById(id); if (el) el.value = value == null ? '' : value; };
             setValue('ord-id', order.id);
             setValue('ord-customer', order.customer || '');
