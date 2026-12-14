@@ -42,7 +42,14 @@ required_project_order_contracts = {
     "sewing payroll reads unified payroll sources": "from('v_onpoint_piecework_payroll_sources')",
     "sewing workspace mirrors the rendered component list without an undefined variable": "workBody.innerHTML=componentBody?.innerHTML",
     "sewing employee directory errors are surfaced": "Gagal memuat daftar penjahit aktif.",
-    "missing sewing rate table explains required database migration": "Tabel Master Tarif belum tersedia di database. Skema Project Order perlu dimigrasikan terlebih dahulu.",
+    "Project Order sewing rates come from shared HPP master": "from('v_onpoint_shared_production_rates')",
+    "production screen reads tariff availability without exposing rate amount": "from('v_production_shared_rate_options')",
+    "Project Order snapshots the shared HPP material group": "material_group_snapshot:productGroup",
+    "Project Order does not use an independent rate catalog": "Tarif Jahit hanya dapat diubah dari menu HPP",
+    "regular payroll reads shared HPP material tariffs": "eq('cost_component','jahit')",
+    "manual Sablon payroll reads the shared HPP application tariff": "eq('cost_component','aplikasi')",
+    "manual Sablon rate is read-only": 'id="sablon-rate" type="number" min="0" readonly',
+    "HPP rate editor supports material-specific sewing rates": 'id="hpp-rule-material"',
     "sewing component insert sends paid and bonus quantities": "paid_qty:paid,bonus_qty:bonus",
 }
 save_start = source.index("async function handleSaveProjectSewingComponent")
@@ -54,7 +61,29 @@ if "sewing_target_qty:" in sewing_component_insert:
 for description, needle in required_project_order_contracts.items():
     if needle not in source:
         sys.exit(f"FAIL: missing Project Order integration contract: {description}")
-print(f"PASS: {len(required_project_order_contracts)} Project Order integration contracts")
+print(f"PASS: {len(required_project_order_contracts)} shared production tariff and Project Order integration contracts")
+
+migration_path = Path("supabase/migrations/20261214150000_shared_production_rates.sql")
+if not migration_path.exists():
+    sys.exit("FAIL: shared production tariff migration not found")
+migration = migration_path.read_text(encoding="utf-8")
+migration_contracts = {
+    "shared lookup function": "onpoint_get_shared_production_rate",
+    "Cotton rate seed": "'cotton'::text, 4000::numeric",
+    "Polyester rate seed": "'poliester'::text, 4000::numeric",
+    "Jersey rate seed": "'jersey'::text, 7000::numeric",
+    "regular payroll calls the shared lookup": "new.division, v_material, new.application_type",
+    "Community assignment calls the shared lookup": "p_division, v_fabric_name, v_application_type",
+    "Project Order calls the shared lookup": "'Jahit', v_fabric, null",
+    "shared Owner/CS rate view": "v_onpoint_shared_production_rates",
+    "Production-safe rate options view": "v_production_shared_rate_options",
+}
+for description, needle in migration_contracts.items():
+    if needle not in migration:
+        sys.exit(f"FAIL: missing shared tariff migration contract: {description}")
+if migration.count("public.onpoint_get_shared_production_rate(") < 3:
+    sys.exit("FAIL: expected all three production workflows to call the shared tariff lookup")
+print(f"PASS: {len(migration_contracts)} shared tariff migration contracts")
 
 with tempfile.TemporaryDirectory() as tmp:
     for i, code in enumerate(parser.items, 1):
