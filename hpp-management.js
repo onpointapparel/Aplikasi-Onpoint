@@ -21,6 +21,9 @@
     return '';
   };
   const materialLabel = (value) => materialGroups.find(x => x[0] === value)?.[1] || value || 'Semua bahan';
+  const masterMaterialLabel = (value) => ({
+    cotton: 'Cotton', polyester: 'Poliester', jersey: 'Jersey', other: 'Lainnya'
+  }[String(value || '').toLowerCase()] || value || 'Belum diatur');
   function ownerOnly() {
     if (String(appData?.role || '').toLowerCase() !== 'owner') {
       showToast('Menu HPP hanya dapat diakses Owner.','error'); return false;
@@ -48,7 +51,7 @@
   function render() {
     if(!$('hpp-material-rows')) return;
     $('hpp-material-rows').innerHTML = materials.map(m => `
-      <tr class="border-t"><td class="p-2 font-semibold">${esc(m.material_name)}</td><td class="p-2">${esc(m.material_group)}</td><td class="p-2 text-right">${money(m.price_per_kg)}</td><td class="p-2 text-right">${Number(m.waste_percent||0)}%</td><td class="p-2">${m.active?'Aktif':'Nonaktif'}</td><td class="p-2 text-right"><button class="text-rose-600 font-bold" onclick="hppToggleMaterial('${m.material_id}',${!m.active})">${m.active?'Nonaktifkan':'Aktifkan'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="p-3 text-center text-slate-400">Belum ada bahan. Tambahkan harga kain per kg.</td></tr>';
+      <tr class="border-t"><td class="p-2 font-semibold">${esc(m.material_name)}</td><td class="p-2">${esc(masterMaterialLabel(m.material_group))}</td><td class="p-2 text-right">${money(m.price_per_kg)}</td><td class="p-2 text-right">${Number(m.waste_percent||0)}%</td><td class="p-2">${m.active?'Aktif':'Nonaktif'}</td><td class="p-2 text-right"><button class="text-rose-600 font-bold" onclick="hppToggleMaterial('${m.material_id}',${!m.active})">${m.active?'Nonaktifkan':'Aktifkan'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="p-3 text-center text-slate-400">Belum ada bahan. Tambahkan harga kain per kg.</td></tr>';
     const opts = materials.filter(m=>m.active).map(m=>`<option value="${m.material_id}">${esc(m.material_name)} — ${money(m.price_per_kg)}/kg</option>`).join('');
     ['hpp-cons-material','hpp-preview-material'].forEach(id=>{if($(id)) $(id).innerHTML=opts || '<option value="">Tambahkan bahan terlebih dahulu</option>';});
     $('hpp-consumption-rows').innerHTML = consumptions.map(c=>`
