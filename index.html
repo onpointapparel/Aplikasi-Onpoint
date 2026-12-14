@@ -1646,12 +1646,13 @@
                 <button type="button" onclick="closeModal('modalPieceworkCompletion')" class="text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <form onsubmit="handleSavePieceworkCompletion(event)" class="p-5 space-y-3 text-xs overflow-y-auto">
-                <label class="block font-semibold">Order Reguler<select id="pw-order" required onchange="refreshPieceworkForm()" class="w-full border p-2.5 rounded-lg mt-1 bg-white"></select></label>
+                <label class="block font-semibold">Order Reguler<select id="pw-order" required onchange="refreshPieceworkForm(true)" class="w-full border p-2.5 rounded-lg mt-1 bg-white"></select></label>
                 <label class="block font-semibold">Produk / Referensi (opsional)<input id="pw-product" maxlength="120" class="w-full border p-2.5 rounded-lg mt-1" placeholder="Contoh: Kaos hitam, lengan pendek"></label>
                 <div class="grid grid-cols-2 gap-3">
-                    <label class="block font-semibold">Jenis Aplikasi<select id="pw-app" onchange="refreshPieceworkForm()" class="w-full border p-2.5 rounded-lg mt-1 bg-white"><option>Sablon DTF</option><option>Jersey</option><option>Sablon Plastisol</option><option>Bordir</option></select></label>
+                    <label class="block font-semibold">Jenis Aplikasi<select id="pw-app" class="w-full border p-2.5 rounded-lg mt-1 bg-white"><option>Sablon DTF</option><option>Jersey</option><option>Sablon Plastisol</option><option>Bordir</option></select></label>
                     <label class="block font-semibold">Karyawan Jahit<select id="pw-employee" required class="w-full border p-2.5 rounded-lg mt-1 bg-white"></select></label>
                 </div>
+                <label class="block font-semibold">Kelompok Bahan<select id="pw-material-group" onchange="refreshPieceworkForm(false)" required class="w-full border p-2.5 rounded-lg mt-1 bg-white"><option value="">Pilih bahan</option><option value="cotton">Cotton</option><option value="poliester">Poliester</option><option value="jersey">Jersey</option></select></label>
                 <div class="grid grid-cols-3 gap-3">
                     <label class="block font-semibold">Qty selesai<input id="pw-qty" type="number" min="1" step="1" required class="w-full border p-2.5 rounded-lg mt-1"></label>
                     <label class="block font-semibold">Tanggal selesai<input id="pw-date" type="date" required onchange="refreshPieceworkPeriod()" class="w-full border p-2.5 rounded-lg mt-1"></label>
@@ -5347,12 +5348,15 @@ async function loadPieceworkData() {
             event?.preventDefault?.();
             return showToast('Tarif Jahit tidak diubah dari menu Payroll. Silakan kelola satu kali melalui menu HPP.','info');
         }
-        function refreshPieceworkForm() {
+        function refreshPieceworkForm(useOrderMaterial) {
             var orderId=document.getElementById('pw-order')?.value;
             var order=(appData.orders||[]).find(function(item){
                 return String(item.id||item.orderId||item.order_id)===String(orderId);
             });
-            var material=onpointMaterialGroup(order?.kain||order?.fabric||order?.material||order?.bahan);
+            var detectedMaterial=onpointMaterialGroup(order?.kain||order?.fabric||order?.material||order?.bahan);
+            var materialSelect=document.getElementById('pw-material-group');
+            if(materialSelect && useOrderMaterial) materialSelect.value=detectedMaterial||'';
+            var material=materialSelect?.value||detectedMaterial;
             var employees = pieceworkEmployees.filter(function (employee) {
                 return employee.active !== false && String(employee.type || '').toLowerCase() === 'jahit';
             });
@@ -5367,7 +5371,7 @@ async function loadPieceworkData() {
             });
             var preview = document.getElementById('pw-preview');
             if (preview) {
-                if (!material) preview.innerText = 'Bahan order tidak dikenali. Periksa data bahan order.';
+                if (!material) preview.innerText = 'Pilih kelompok bahan order agar tarif jahit tepat.';
                 else if (!rate) preview.innerText = 'Tarif Jahit bahan ' + onpointMaterialLabel(material) + ' belum diatur di HPP.';
                 else if (String(appData.role || '').toLowerCase() === 'produksi') preview.innerText = 'Tarif tersedia · dikelola Owner';
                 else preview.innerText = formatRp(Number(rate.rate_per_piece || 0)) + ' / pcs · ' + onpointMaterialLabel(material);
@@ -5413,7 +5417,8 @@ async function openPieceworkCompletionModal() {
             document.getElementById('pw-qty').value = '';
             document.getElementById('pw-note').value = '';
             document.getElementById('pw-app').value = 'Sablon DTF';
-            refreshPieceworkForm();
+            document.getElementById('pw-material-group').value = '';
+            refreshPieceworkForm(true);
             refreshPieceworkPeriod();
             openModal('modalPieceworkCompletion');
         }
@@ -5433,7 +5438,8 @@ async function openPieceworkCompletionModal() {
                 return String(item.id || item.orderId || item.order_id) === String(orderId);
             });
             var period = completedDate ? getPieceworkPeriodForDate(completedDate) : null;
-            var materialGroup = onpointMaterialGroup(order?.kain || order?.fabric || order?.material || order?.bahan);
+            var detectedMaterialGroup = onpointMaterialGroup(order?.kain || order?.fabric || order?.material || order?.bahan);
+            var materialGroup = document.getElementById('pw-material-group')?.value || detectedMaterialGroup;
             var rate = pieceworkRates.find(function (item) {
                 return item.material_group === materialGroup && item.active !== false;
             });
@@ -5450,10 +5456,15 @@ async function openPieceworkCompletionModal() {
             if (!orderCheck.data || String(orderCheck.data.order_type || 'REGULAR').toUpperCase() !== 'REGULAR') {
                 return showToast('Hasil borongan umum hanya boleh dicatat untuk Order Reguler.', 'error');
             }
+            var dbMaterialGroup = onpointMaterialGroup(orderCheck.data.kain || order?.kain);
+            materialGroup = document.getElementById('pw-material-group')?.value || dbMaterialGroup;
+            rate = pieceworkRates.find(function (item) {
+                return item.material_group === materialGroup && item.active !== false;
+            });
             if (!employee || employee.active === false || String(employee.type || '').toLowerCase() !== 'jahit') {
                 return showToast('Pilih karyawan Jahit aktif.', 'error');
             }
-            if (!materialGroup || !rate) return showToast('Tarif Jahit untuk bahan order belum diatur di HPP.', 'error');
+            if (!materialGroup || !rate) return showToast('Pilih bahan Cotton, Poliester, atau Jersey dan pastikan tarifnya sudah diatur di HPP.', 'error');
             if (!Number.isInteger(qty) || qty < 1) return showToast('Qty selesai harus berupa bilangan bulat minimal 1.', 'error');
             if (!period) return showToast('Tanggal selesai harus berada dalam periode payroll yang masih terbuka.', 'error');
 
@@ -5462,6 +5473,7 @@ async function openPieceworkCompletionModal() {
                 order_id: orderId,
                 product_ref: productRef,
                 application_type: application,
+                material_group: materialGroup,
                 division: 'Jahit',
                 employee_id: employeeId,
                 period_id: period.period_id,
