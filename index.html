@@ -1607,8 +1607,9 @@
             <div class="bg-purple-700 text-white p-4 flex justify-between items-center"><h3 class="font-bold text-sm">Tambah Borongan Sablon</h3><button onclick="closeModal('modalSablonPayroll')"><i class="fa-solid fa-xmark"></i></button></div>
             <form onsubmit="handleSaveSablonPayroll(event)" class="p-5 space-y-4 text-xs">
                 <div><label class="font-bold text-slate-700">Karyawan Sablon</label><select id="sablon-employee" required class="w-full border p-2.5 rounded-lg mt-1"></select></div>
+                <div><label class="font-bold text-slate-700">Jenis Sablon</label><select id="sablon-application" onchange="refreshSablonPayrollRate()" required class="w-full border p-2.5 rounded-lg mt-1"><option>Sablon DTF</option><option>Sablon Plastisol</option></select></div>
                 <div><label class="font-bold text-slate-700">Order / Keterangan</label><input id="sablon-description" required class="w-full border p-2.5 rounded-lg mt-1" placeholder="Contoh: ORD-00125 / Sablon 50 pcs"></div>
-                <div class="grid grid-cols-2 gap-3"><div><label class="font-bold text-slate-700">Jumlah Pcs</label><input id="sablon-qty" type="number" min="1" required class="w-full border p-2.5 rounded-lg mt-1"></div><div><label class="font-bold text-slate-700">Harga / Pcs</label><input id="sablon-rate" type="number" min="0" required class="w-full border p-2.5 rounded-lg mt-1"></div></div>
+                <div class="grid grid-cols-2 gap-3"><div><label class="font-bold text-slate-700">Jumlah Pcs</label><input id="sablon-qty" type="number" min="1" required class="w-full border p-2.5 rounded-lg mt-1"></div><div><label class="font-bold text-slate-700">Tarif HPP / Pcs</label><input id="sablon-rate" type="number" min="0" readonly class="w-full border p-2.5 rounded-lg mt-1 bg-slate-50"><p id="sablon-rate-note" class="text-[10px] text-slate-500 mt-1">Tarif otomatis dari master HPP.</p></div></div>
                 <div><label class="font-bold text-slate-700">Catatan</label><input id="sablon-note" class="w-full border p-2.5 rounded-lg mt-1"></div>
                 <div class="flex justify-end gap-2 border-t pt-3"><button type="button" onclick="closeModal('modalSablonPayroll')" class="px-3 py-2 bg-slate-100 rounded-lg font-bold">Batal</button><button class="px-4 py-2 bg-purple-600 text-white rounded-lg font-bold">Simpan Borongan</button></div>
             </form>
@@ -4947,7 +4948,25 @@
             }
         }
 
-        function openSablonPayrollModal() {
+        async function refreshSablonPayrollRate(){
+            const application=document.getElementById('sablon-application')?.value;
+            const rateInput=document.getElementById('sablon-rate');
+            const note=document.getElementById('sablon-rate-note');
+            if(!application||!rateInput)return;
+            const {data,error}=await supabaseClient.from('v_onpoint_shared_production_rates')
+                .select('cost_rule_id,rate_amount,updated_at')
+                .eq('cost_component','aplikasi').eq('application_type',application)
+                .eq('active',true).order('updated_at',{ascending:false}).limit(1).maybeSingle();
+            if(error){
+                rateInput.value='';
+                if(note)note.textContent='Gagal membaca tarif HPP: '+error.message;
+                return;
+            }
+            rateInput.value=data?Number(data.rate_amount):'';
+            if(note)note.textContent=data?'Tarif diambil otomatis dari master HPP dan berlaku untuk semua order.':'Tarif '+application+' belum diatur di menu HPP.';
+        }
+
+        async function openSablonPayrollModal() {
             const p = getActivePayrollPeriod();
             if (!p || String(p.status).toUpperCase() !== 'OPEN') return showToast('Pilih periode yang masih terbuka.', 'error');
             const emps = appData.employees.filter(e => e.active !== false && String(e.type).toLowerCase() === 'sablon');
@@ -4955,9 +4974,11 @@
             document.getElementById('sablon-employee').innerHTML = emps.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
             document.getElementById('sablon-description').value = '';
             document.getElementById('sablon-qty').value = '';
-            document.getElementById('sablon-rate').value = emps[0].rate || 0;
+            document.getElementById('sablon-application').value = 'Sablon DTF';
+            document.getElementById('sablon-rate').value = '';
             document.getElementById('sablon-note').value = '';
             openModal('modalSablonPayroll');
+            await refreshSablonPayrollRate();
         }
 
         async function handleSaveSablonPayroll(e) {
@@ -4966,11 +4987,20 @@
             if (!p || String(p.status).toUpperCase() !== 'OPEN') return showToast('Periode sudah ditutup.', 'error');
             const employeeId = document.getElementById('sablon-employee').value;
             const qty = Number(document.getElementById('sablon-qty').value);
-            const rate = Number(document.getElementById('sablon-rate').value);
+            const application=document.getElementById('sablon-application').value;
             const desc = document.getElementById('sablon-description').value.trim();
-            if (qty <= 0 || rate < 0 || !desc) return showToast('Lengkapi data borongan Sablon.', 'error');
+            if (qty <= 0 || !desc) return showToast('Lengkapi data borongan Sablon.', 'error');
+
+            const {data:sharedRate,error:rateError}=await supabaseClient.from('v_onpoint_shared_production_rates')
+                .select('rate_amount').eq('cost_component','aplikasi').eq('application_type',application)
+                .eq('active',true).order('updated_at',{ascending:false}).limit(1).maybeSingle();
+            if(rateError)return showToast('Gagal membaca tarif sablon dari HPP: '+rateError.message,'error');
+            if(!sharedRate)return showToast('Tarif '+application+' belum diatur di menu HPP.','error');
+            const rate=Number(sharedRate.rate_amount);
+            if(!Number.isFinite(rate)||rate<0)return showToast('Tarif sablon HPP tidak valid.','error');
 
             const emp = appData.employees.find(x => String(x.id) === String(employeeId));
+            if(!emp||emp.active===false||String(emp.type).toLowerCase()!=='sablon')return showToast('Pilih karyawan Sablon yang aktif.','error');
             const existing = getPayrollEmployeeItem(p.period_id, employeeId);
             const currentQty = Number(existing?.qty || 0);
             const currentGross = Number(existing?.gross_amount || 0);
@@ -4984,12 +5014,12 @@
                 employee_name: emp?.name || '',
                 division: 'Sablon',
                 qty: newQty,
-                rate,
+                rate: newQty>0?Number((gross/newQty).toFixed(2)):0,
                 gross_amount: gross,
                 paid_amount: paid,
                 remaining_amount: Math.max(0, gross - paid),
                 status: payrollStatus(gross, paid),
-                notes: [existing?.notes, `${desc}${document.getElementById('sablon-note').value.trim() ? ' • ' + document.getElementById('sablon-note').value.trim() : ''}`].filter(Boolean).join('\n'),
+                notes: [existing?.notes, `[${application}] ${desc}${document.getElementById('sablon-note').value.trim() ? ' • ' + document.getElementById('sablon-note').value.trim() : ''}`].filter(Boolean).join('\n'),
                 created_at: existing?.created_at || new Date().toISOString(),
                 updated_at: new Date().toISOString()
             };
@@ -4997,7 +5027,7 @@
             if (error) return showToast('Gagal menyimpan borongan Sablon: ' + error.message, 'error');
             closeModal('modalSablonPayroll');
             await loadPayrollData();
-            showToast('Borongan Sablon berhasil ditambahkan.', 'success');
+            showToast('Borongan Sablon berhasil ditambahkan memakai tarif HPP bersama.', 'success');
         }
 
         function onpointMaterialGroup(raw){
