@@ -54,6 +54,8 @@ required_project_order_contracts = {
     "HPP editor exposes a free-form additional material name": 'id="hpp-rule-extra-label"',
     "HPP editor exposes per-piece or per-order basis": 'id="hpp-rule-extra-basis"',
     "additional HPP materials are a separate component": 'value="bahan_tambahan">Bahan Tambahan',
+    "HPP form can hide irrelevant material and application fields": 'id="hpp-rule-material-wrap"',
+    "HPP form hides size filters for generic additional materials": 'id="hpp-rule-specificity-wrap"',
     "HPP simulation accepts order quantity": 'id="hpp-preview-qty"',
     "manual sablon payroll is restricted to Plastisol": '<option>Sablon Plastisol</option></select><p class="text-[10px] text-slate-500 mt-1">Upah sablon hanya berlaku untuk Plastisol.',
     "sewing component insert sends paid and bonus quantities": "paid_qty:paid,bonus_qty:bonus",
@@ -110,6 +112,7 @@ hpp_cost_contracts = {
     "additional materials support per-order basis": "r.rate_basis==='per_order'",
     "additional materials are selected by name and cost basis": "r.cost_component==='bahan_tambahan'",
     "additional materials include all active named entries": "String(r.cost_label||'').trim()",
+    "form dynamically hides unneeded tariff inputs": "specificityWrap.classList.toggle('hidden',isSewing||isExtra)",
 }
 for description, needle in hpp_cost_contracts.items():
     if needle not in hpp_module:
