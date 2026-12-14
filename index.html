@@ -4699,6 +4699,15 @@
             if (!orderId || !order || String(order.orderType || order.order_type || 'REGULAR').toUpperCase() !== 'REGULAR') {
                 return showToast('Pilih order reguler yang valid. Project Order tidak dicatat melalui form borongan umum.', 'error');
             }
+            // Re-check the authoritative database order type; do not rely only on the browser order cache.
+            var orderCheck = await supabaseClient.from('orders')
+                .select('order_id,order_type')
+                .eq('order_id', orderId)
+                .maybeSingle();
+            if (orderCheck.error) return showToast('Gagal memverifikasi jenis order: ' + orderCheck.error.message, 'error');
+            if (!orderCheck.data || String(orderCheck.data.order_type || 'REGULAR').toUpperCase() !== 'REGULAR') {
+                return showToast('Hasil borongan umum hanya boleh dicatat untuk Order Reguler.', 'error');
+            }
             if (!employee || employee.active === false || String(employee.type || '').toLowerCase() !== 'jahit') {
                 return showToast('Pilih karyawan Jahit aktif.', 'error');
             }
