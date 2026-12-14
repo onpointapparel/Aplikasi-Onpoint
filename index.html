@@ -1071,9 +1071,9 @@
 </div>
 <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
                     <div class="p-4 border-b border-slate-100 flex items-center justify-between">
-                        <div><h3 class="font-bold text-slate-800 text-sm">Daftar Karyawan</h3><p class="text-[10px] text-slate-400 mt-1">Tarif Jahit default Rp4.000/pcs dan dapat diubah Owner.</p></div>
+                        <div><h3 class="font-bold text-slate-800 text-sm">Daftar Karyawan</h3><p class="text-[10px] text-slate-400 mt-1">Tarif tidak disimpan per karyawan. Jahit mengikuti bahan dan Sablon mengikuti jenis aplikasi pada Master HPP.</p></div>
                     </div>
-                    <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-slate-50 uppercase text-slate-600"><tr><th class="p-3">Nama</th><th class="p-3">Divisi</th><th class="p-3">Tarif / Pcs</th><th class="p-3">Status</th><th class="p-3 text-center">Aksi</th></tr></thead><tbody id="employee-table-body" class="divide-y divide-slate-100"></tbody></table></div>
+                    <div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-slate-50 uppercase text-slate-600"><tr><th class="p-3">Nama</th><th class="p-3">Divisi</th><th class="p-3">Sumber Tarif</th><th class="p-3">Status</th><th class="p-3 text-center">Dasar Tarif</th></tr></thead><tbody id="employee-table-body" class="divide-y divide-slate-100"></tbody></table></div>
                 </div>
             </section>
 
@@ -1580,9 +1580,9 @@
             <form onsubmit="handleSaveEmployee(event)" class="p-5 space-y-4 text-xs">
                 <div><label class="font-bold text-slate-700">Nama Karyawan</label><input id="emp-name" required class="w-full border p-2.5 rounded-lg mt-1" placeholder="Nama penjahit / penyablon"></div>
                 <div class="grid grid-cols-2 gap-3">
-                    <div><label class="font-bold text-slate-700">Divisi</label><select id="emp-type" class="w-full border p-2.5 rounded-lg mt-1"><option value="Jahit">Jahit</option><option value="Sablon">Sablon</option></select></div>
-                    <div><label class="font-bold text-slate-700">Tarif / Pcs</label><input id="emp-rate" type="number" min="0" value="4000" required class="w-full border p-2.5 rounded-lg mt-1"></div>
+                    <div class="col-span-2"><label class="font-bold text-slate-700">Divisi</label><select id="emp-type" class="w-full border p-2.5 rounded-lg mt-1"><option value="Jahit">Jahit</option><option value="Sablon">Sablon</option></select></div>
                 </div>
+                <p class="text-[10px] text-slate-500">Tarif kerja akan otomatis mengikuti Master HPP. Tidak perlu mengisi tarif untuk setiap karyawan.</p>
                 <div><label class="font-bold text-slate-700">Catatan</label><input id="emp-note" class="w-full border p-2.5 rounded-lg mt-1" placeholder="Opsional"></div>
                 <div class="flex justify-end gap-2 border-t pt-3"><button type="button" onclick="closeModal('modalEmployee')" class="px-3 py-2 bg-slate-100 rounded-lg font-bold">Batal</button><button class="px-4 py-2 bg-brand-600 text-white rounded-lg font-bold">Simpan Karyawan</button></div>
             </form>
@@ -4615,7 +4615,10 @@
                 : `<tr><td colspan="8" class="p-6 text-center text-slate-400">${period ? 'Belum ada karyawan aktif.' : 'Buat periode gaji terlebih dahulu.'}</td></tr>`;
 
             empBody.innerHTML = employees.length
-                ? employees.map(e => `<tr><td class="p-3 font-bold">${e.name}</td><td class="p-3">${e.type}</td><td class="p-3 font-bold">${formatRp(e.rate)}</td><td class="p-3">${e.active !== false ? 'Aktif' : 'Nonaktif'}</td><td class="p-3 text-center"><button onclick="editEmployeeRate('${e.id}')" class="text-brand-600 font-bold">Ubah Tarif</button></td></tr>`).join('')
+                ? employees.map(e => {
+                    const basis = String(e.type || '').toLowerCase() === 'sablon' ? 'Jenis sablon dari HPP' : 'Jenis bahan dari HPP';
+                    return `<tr><td class="p-3 font-bold">${e.name}</td><td class="p-3">${e.type}</td><td class="p-3 font-bold">Master HPP</td><td class="p-3">${e.active !== false ? 'Aktif' : 'Nonaktif'}</td><td class="p-3 text-center text-slate-500">${basis}</td></tr>`;
+                }).join('')
                 : `<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada karyawan.</td></tr>`;
         }
 
@@ -4721,7 +4724,6 @@
         function openEmployeeModal() {
             document.getElementById('emp-name').value = '';
             document.getElementById('emp-type').value = 'Jahit';
-            document.getElementById('emp-rate').value = 4000;
             document.getElementById('emp-note').value = '';
             openModal('modalEmployee');
         }
@@ -4730,16 +4732,15 @@
             e.preventDefault();
             const name = document.getElementById('emp-name').value.trim();
             const division = document.getElementById('emp-type').value;
-            const rate = Number(document.getElementById('emp-rate').value || 0);
             if (!name) return showToast('Nama karyawan wajib diisi.', 'error');
-            if (!Number.isFinite(rate) || rate < 0) return showToast('Tarif per pcs tidak valid.', 'error');
 
             const id = 'EMP-' + Date.now();
             const row = {
                 employee_id: id,
                 name,
                 division,
-                rate_per_piece: rate,
+                // Keperluan kompatibilitas data lama saja; tarif aktif dikelola melalui Master HPP.
+                rate_per_piece: 4000,
                 active: true,
                 created_at: new Date().toISOString(),
                 updated_at: new Date().toISOString()
@@ -4756,20 +4757,10 @@
             }
         }
 
-        async function editEmployeeRate(id) {
+        function editEmployeeRate(id) {
             const emp = appData.employees.find(e => e.id === id);
             if (!emp) return;
-            const val = prompt(`Tarif per pcs untuk ${emp.name}:`, String(emp.rate));
-            if (val === null) return;
-            const rate = Number(val);
-            if (!Number.isFinite(rate) || rate < 0) return showToast('Tarif tidak valid.', 'error');
-            const { error } = await supabaseClient.from('employees').update({
-                rate_per_piece: rate,
-                updated_at: new Date().toISOString()
-            }).eq('employee_id', id);
-            if (error) return showToast('Gagal mengubah tarif: ' + error.message, 'error');
-            await loadPayrollData();
-            showToast('Tarif berhasil diubah.', 'success');
+            showToast('Tarif tidak lagi diatur per karyawan. Gunakan Master HPP berdasarkan bahan atau jenis sablon.', 'info');
         }
 
         function openPayrollPeriodModal() {
