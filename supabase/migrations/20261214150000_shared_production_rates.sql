@@ -11,6 +11,23 @@ alter table public.hpp_cost_rules
 alter table public.project_order_sewing_components
   add column if not exists material_group_snapshot text;
 
+alter table public.production_piecework_completions
+  add column if not exists material_group text;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.production_piecework_completions'::regclass
+      and conname='production_piecework_completions_material_group_check'
+  ) then
+    alter table public.production_piecework_completions
+      add constraint production_piecework_completions_material_group_check
+      check (material_group is null or material_group in ('cotton','poliester','jersey'));
+  end if;
+end;
+$$;
+
 create or replace function public.onpoint_normalize_material_group(p_material text)
 returns text
 language sql
@@ -190,6 +207,7 @@ as $$
 declare
   v_rate numeric(14,2);
   v_material text;
+  v_material_group text;
   v_employee_division text;
   v_period_status text;
   v_start date;
@@ -226,15 +244,29 @@ begin
     if not found then
       raise exception 'Order tidak ditemukan untuk menentukan bahan jahit';
     end if;
+
+    if new.material_group is not null
+       and new.material_group not in ('cotton','poliester','jersey') then
+      raise exception 'Kelompok bahan jahit tidak valid.';
+    end if;
+    v_material_group := coalesce(new.material_group, public.onpoint_normalize_material_group(v_material));
+    if v_material_group is null then
+      raise exception 'Bahan order belum terklasifikasi. Pilih Cotton, Poliester, atau Jersey saat mencatat hasil jahit.';
+    end if;
   end if;
 
   select shared.rate_amount into v_rate
   from public.onpoint_get_shared_production_rate(
-    new.division, v_material, new.application_type
+    new.division,
+    case when new.division='Jahit' then v_material_group else v_material end,
+    new.application_type
   ) shared;
 
   if v_rate is null then
     raise exception 'Tarif produksi bersama belum tersedia';
+  end if;
+  if new.division='Jahit' then
+    new.material_group := v_material_group;
   end if;
 
   select status, start_date, end_date into v_period_status, v_start, v_end
@@ -253,7 +285,6 @@ begin
   end if;
 
   new.rate_per_piece := v_rate;
-  new.amount := new.qty_completed * v_rate;
   new.created_by := auth.uid();
   return new;
 end;
@@ -400,5 +431,7 @@ begin
   return new;
 end;
 $$;
+
+notify pgrst, 'reload schema';
 
 commit;
