@@ -10,6 +10,17 @@
     ['potong','Potong'],['jahit','Jahit'],['aplikasi','Sablon / Aplikasi'],
     ['packing','Packing'],['overhead','Overhead'],['finishing','Finishing'],['aksesoris','Aksesori']
   ];
+  const materialGroups = [
+    ['cotton','Cotton'],['poliester','Poliester'],['jersey','Jersey']
+  ];
+  const normalizeMaterialGroup = (raw) => {
+    const value = String(raw || '').toLowerCase();
+    if (/polyester|poliester|(^|[^a-z])pe([^a-z]|$)/.test(value)) return 'poliester';
+    if (/jersey|dry\s*-?\s*fit|drifit/.test(value)) return 'jersey';
+    if (/cotton|katun|combed|carded/.test(value)) return 'cotton';
+    return '';
+  };
+  const materialLabel = (value) => materialGroups.find(x => x[0] === value)?.[1] || value || 'Semua bahan';
   function ownerOnly() {
     if (String(appData?.role || '').toLowerCase() !== 'owner') {
       showToast('Menu HPP hanya dapat diakses Owner.','error'); return false;
@@ -42,8 +53,13 @@
     ['hpp-cons-material','hpp-preview-material'].forEach(id=>{if($(id)) $(id).innerHTML=opts || '<option value="">Tambahkan bahan terlebih dahulu</option>';});
     $('hpp-consumption-rows').innerHTML = consumptions.map(c=>`
       <tr class="border-t"><td class="p-2">${esc(c.hpp_material_rates?.material_name || materials.find(m=>m.material_id===c.material_id)?.material_name || '-')}</td><td class="p-2">${esc(c.category)}</td><td class="p-2">${esc(c.size)}</td><td class="p-2">${esc(c.sleeve)}</td><td class="p-2 text-right">${Number(c.kg_per_piece).toFixed(5)} kg</td><td class="p-2 text-right"><button class="text-rose-600 font-bold" onclick="hppDeleteConsumption('${c.consumption_id}')">Hapus</button></td></tr>`).join('') || '<tr><td colspan="6" class="p-3 text-center text-slate-400">Belum ada data konsumsi ukuran.</td></tr>';
-    $('hpp-rule-rows').innerHTML = rules.map(r=>`
-      <tr class="border-t"><td class="p-2">${esc(r.application_type || 'Semua')}</td><td class="p-2">${esc(r.cost_component)}</td><td class="p-2">${esc([r.category,r.size,r.sleeve].filter(Boolean).join(' / ') || 'Semua ukuran')}</td><td class="p-2 text-right">${money(r.rate_amount)} / ${r.rate_basis==='per_kg'?'kg':'pcs'}</td><td class="p-2 text-right"><button class="text-rose-600 font-bold" onclick="hppDeleteRule('${r.cost_rule_id}')">Hapus</button></td></tr>`).join('') || '<tr><td colspan="5" class="p-3 text-center text-slate-400">Belum ada tarif biaya produksi.</td></tr>';
+    $('hpp-rule-rows').innerHTML = rules.map(r=>{
+      const scope = [
+        r.material_group ? 'Bahan: '+materialLabel(r.material_group) : '',
+        r.category,r.size,r.sleeve
+      ].filter(Boolean).join(' / ') || 'Semua ukuran';
+      return `<tr class="border-t"><td class="p-2">${esc(r.application_type || 'Semua')}</td><td class="p-2">${esc(r.cost_component)}</td><td class="p-2">${esc(scope)}</td><td class="p-2 text-right">${money(r.rate_amount)} / ${r.rate_basis==='per_kg'?'kg':'pcs'}</td><td class="p-2 text-right"><button class="text-rose-600 font-bold" onclick="hppDeleteRule('${r.cost_rule_id}')">Hapus</button></td></tr>`;
+    }).join('') || '<tr><td colspan="5" class="p-3 text-center text-slate-400">Belum ada tarif biaya produksi.</td></tr>';
     $('hpp-cons-material').value=materials.find(m=>m.active)?.material_id || '';
     $('hpp-preview-material').value=materials.find(m=>m.active)?.material_id || '';
     preview();
@@ -67,9 +83,15 @@
   async function addRule(e) {
     e.preventDefault(); if(!ownerOnly()) return;
     const component=$('hpp-rule-component').value;
-    const data={product_group:'Kaos',application_type:component==='aplikasi' && $('hpp-rule-app').value!=='*' ? $('hpp-rule-app').value : null,cost_component:component,category:$('hpp-rule-category').value||null,size:$('hpp-rule-size').value||null,sleeve:$('hpp-rule-sleeve').value||null,rate_basis:'per_piece',rate_amount:Number($('hpp-rule-amount').value||0),notes:$('hpp-rule-notes').value.trim(),updated_at:new Date().toISOString()};
+    const materialGroup=component==='jahit' ? $('hpp-rule-material').value : null;
+    const data={product_group:'Kaos',application_type:component==='aplikasi' && $('hpp-rule-app').value!=='*' ? $('hpp-rule-app').value : null,cost_component:component,material_group:materialGroup,category:component==='jahit'?null:($('hpp-rule-category').value||null),size:component==='jahit'?null:($('hpp-rule-size').value||null),sleeve:component==='jahit'?null:($('hpp-rule-sleeve').value||null),rate_basis:'per_piece',rate_amount:Number($('hpp-rule-amount').value||0),notes:$('hpp-rule-notes').value.trim(),updated_at:new Date().toISOString()};
     if(data.rate_amount<0) return status('Tarif tidak boleh negatif.',true);
-    const {error}=await supabaseClient.from('hpp_cost_rules').insert(data);
+    if(component==='jahit' && !materialGroup) return status('Pilih bahan untuk menetapkan tarif jahit.',true);
+    const existing=rules.find(r=>r.active && r.product_group===data.product_group && r.cost_component===data.cost_component && (r.application_type||null)===data.application_type && (r.material_group||null)===data.material_group && (r.category||null)===data.category && (r.size||null)===data.size && (r.sleeve||null)===data.sleeve);
+    const query=existing
+      ?supabaseClient.from('hpp_cost_rules').update({...data,updated_at:new Date().toISOString()}).eq('cost_rule_id',existing.cost_rule_id)
+      :supabaseClient.from('hpp_cost_rules').insert(data);
+    const {error}=await query;
     if(error) throw error;
     $('hpp-rule-amount').value=''; $('hpp-rule-notes').value=''; await load();
   }
@@ -88,24 +110,29 @@
     const {error}=await supabaseClient.from('hpp_cost_rules').delete().eq('cost_rule_id',id);
     if(error) throw error; await load();
   }
-  function findRule(component, app, category, size, sleeve) {
+  function findRule(component, app, category, size, sleeve, materialGroup) {
     const matches=rules.filter(r=>r.active && r.cost_component===component &&
       (!r.application_type || r.application_type===app) &&
+      (!r.material_group || r.material_group===materialGroup) &&
       (!r.category || r.category===category) && (!r.size || r.size===size) &&
       (!r.sleeve || r.sleeve===sleeve));
-    matches.sort((a,b)=>[b.application_type,b.category,b.size,b.sleeve].filter(Boolean).length-[a.application_type,a.category,a.size,a.sleeve].filter(Boolean).length);
+    matches.sort((a,b)=>{
+      const score=r=>[r.application_type,r.material_group,r.category,r.size,r.sleeve].filter(Boolean).length;
+      return score(b)-score(a);
+    });
     return matches[0] || null;
   }
   function preview() {
     if(!$('hpp-preview-result')) return;
     const material=materials.find(m=>m.material_id===$('hpp-preview-material').value);
+    const materialGroup=normalizeMaterialGroup(material?.material_group || material?.material_name);
     const category=$('hpp-preview-category').value, size=$('hpp-preview-size').value, sleeve=$('hpp-preview-sleeve').value, app=$('hpp-preview-app').value;
     const c=consumptions.find(x=>x.active && x.material_id===material?.material_id && x.category===category && x.size===size && x.sleeve===sleeve);
     if(!material || !c) {
       $('hpp-preview-result').innerHTML='<p class="text-amber-700">Data konsumsi kain untuk kombinasi bahan, kategori, ukuran, dan lengan ini belum diatur.</p>'; return;
     }
     const fabric=Number(c.kg_per_piece)*Number(material.price_per_kg)*(1+Number(material.waste_percent||0)/100);
-    const parts=['potong','jahit','aplikasi','packing','overhead','finishing','aksesoris'].map(k=>({key:k,rule:findRule(k,app,category,size,sleeve)}));
+    const parts=['potong','jahit','aplikasi','packing','overhead','finishing','aksesoris'].map(k=>({key:k,rule:findRule(k,app,category,size,sleeve,materialGroup)}));
     const values=parts.map(x=>({label:x.key,amount:Number(x.rule?.rate_amount||0)}));
     const total=fabric+values.reduce((s,x)=>s+x.amount,0);
     $('hpp-preview-result').innerHTML=`<div class="grid grid-cols-2 gap-2 text-sm"><div class="text-slate-500">Kebutuhan kain</div><b class="text-right">${Number(c.kg_per_piece).toFixed(5)} kg</b><div class="text-slate-500">Biaya kain + waste</div><b class="text-right">${money(fabric)}</b>${values.map(x=>`<div class="text-slate-500 capitalize">${esc(x.label)}</div><b class="text-right">${money(x.amount)}</b>`).join('')}<div class="col-span-2 border-t pt-2 flex justify-between font-black text-base"><span>HPP per pcs</span><span class="text-emerald-700">${money(total)}</span></div></div>`;
