@@ -7,9 +7,23 @@
   const appTypes = ['Sablon DTF','Sablon Plastisol','Jersey','Bordir'];
   const sizes = ['XS','S','M','L','XL','XXL','3XL','4XL'];
   const components = [
-    ['potong','Potong'],['jahit','Jahit'],['aplikasi','Sablon / Aplikasi'],
-    ['packing','Packing'],['overhead','Overhead'],['finishing','Finishing'],['aksesoris','Aksesori']
+    ['jahit','Potong + Jahit'],['aplikasi','Sablon / Aplikasi'],
+    ['bahan_tambahan','Bahan Tambahan'],['overhead','Overhead'],['finishing','Finishing'],['aksesoris','Aksesori']
   ];
+  const materialGroups = [
+    ['cotton','Cotton'],['poliester','Poliester'],['jersey','Jersey']
+  ];
+  const normalizeMaterialGroup = (raw) => {
+    const value = String(raw || '').toLowerCase();
+    if (/polyester|poliester|(^|[^a-z])pe([^a-z]|$)/.test(value)) return 'poliester';
+    if (/jersey|dry\s*-?\s*fit|drifit/.test(value)) return 'jersey';
+    if (/cotton|katun|combed|carded/.test(value)) return 'cotton';
+    return '';
+  };
+  const materialLabel = (value) => materialGroups.find(x => x[0] === value)?.[1] || value || 'Semua bahan';
+  const masterMaterialLabel = (value) => ({
+    cotton: 'Cotton', polyester: 'Poliester', jersey: 'Jersey', other: 'Lainnya'
+  }[String(value || '').toLowerCase()] || value || 'Belum diatur');
   function ownerOnly() {
     if (String(appData?.role || '').toLowerCase() !== 'owner') {
       showToast('Menu HPP hanya dapat diakses Owner.','error'); return false;
@@ -37,24 +51,111 @@
   function render() {
     if(!$('hpp-material-rows')) return;
     $('hpp-material-rows').innerHTML = materials.map(m => `
-      <tr class="border-t"><td class="p-2 font-semibold">${esc(m.material_name)}</td><td class="p-2">${esc(m.material_group)}</td><td class="p-2 text-right">${money(m.price_per_kg)}</td><td class="p-2 text-right">${Number(m.waste_percent||0)}%</td><td class="p-2">${m.active?'Aktif':'Nonaktif'}</td><td class="p-2 text-right"><button class="text-rose-600 font-bold" onclick="hppToggleMaterial('${m.material_id}',${!m.active})">${m.active?'Nonaktifkan':'Aktifkan'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="p-3 text-center text-slate-400">Belum ada bahan. Tambahkan harga kain per kg.</td></tr>';
+      <tr class="border-t"><td class="p-2 font-semibold">${esc(m.material_name)}</td><td class="p-2">${esc(masterMaterialLabel(m.material_group))}</td><td class="p-2 text-right">${money(m.price_per_kg)}</td><td class="p-2 text-right">${Number(m.waste_percent||0)}%</td><td class="p-2">${m.active?'Aktif':'Nonaktif'}</td><td class="p-2 text-right"><div class="flex flex-wrap justify-end gap-2"><button class="text-sky-700 font-bold" onclick="hppEditMaterial('${m.material_id}')">Edit</button><button class="text-slate-700 font-bold" onclick="hppToggleMaterial('${m.material_id}',${!m.active})">${m.active?'Nonaktifkan':'Aktifkan'}</button><button class="text-rose-600 font-bold" onclick="hppDeleteMaterial('${m.material_id}')">Hapus</button></div></td></tr>`).join('') || '<tr><td colspan="6" class="p-3 text-center text-slate-400">Belum ada bahan. Tambahkan harga kain per kg.</td></tr>';
     const opts = materials.filter(m=>m.active).map(m=>`<option value="${m.material_id}">${esc(m.material_name)} — ${money(m.price_per_kg)}/kg</option>`).join('');
     ['hpp-cons-material','hpp-preview-material'].forEach(id=>{if($(id)) $(id).innerHTML=opts || '<option value="">Tambahkan bahan terlebih dahulu</option>';});
     $('hpp-consumption-rows').innerHTML = consumptions.map(c=>`
       <tr class="border-t"><td class="p-2">${esc(c.hpp_material_rates?.material_name || materials.find(m=>m.material_id===c.material_id)?.material_name || '-')}</td><td class="p-2">${esc(c.category)}</td><td class="p-2">${esc(c.size)}</td><td class="p-2">${esc(c.sleeve)}</td><td class="p-2 text-right">${Number(c.kg_per_piece).toFixed(5)} kg</td><td class="p-2 text-right"><button class="text-rose-600 font-bold" onclick="hppDeleteConsumption('${c.consumption_id}')">Hapus</button></td></tr>`).join('') || '<tr><td colspan="6" class="p-3 text-center text-slate-400">Belum ada data konsumsi ukuran.</td></tr>';
-    $('hpp-rule-rows').innerHTML = rules.map(r=>`
-      <tr class="border-t"><td class="p-2">${esc(r.application_type || 'Semua')}</td><td class="p-2">${esc(r.cost_component)}</td><td class="p-2">${esc([r.category,r.size,r.sleeve].filter(Boolean).join(' / ') || 'Semua ukuran')}</td><td class="p-2 text-right">${money(r.rate_amount)} / ${r.rate_basis==='per_kg'?'kg':'pcs'}</td><td class="p-2 text-right"><button class="text-rose-600 font-bold" onclick="hppDeleteRule('${r.cost_rule_id}')">Hapus</button></td></tr>`).join('') || '<tr><td colspan="5" class="p-3 text-center text-slate-400">Belum ada tarif biaya produksi.</td></tr>';
+    $('hpp-rule-rows').innerHTML = rules.map(r=>{
+      const scope = [
+        r.material_group ? 'Bahan: '+materialLabel(r.material_group) : '',
+        r.category,r.size,r.sleeve
+      ].filter(Boolean).join(' / ') || 'Semua ukuran';
+      const title = r.cost_label || r.application_type || 'Semua';
+      const basis = r.rate_basis==='per_order'?'order':r.rate_basis==='per_kg'?'kg':'pcs';
+      const componentLabel = r.cost_component==='jahit'?'Potong + Jahit':r.cost_component==='bahan_tambahan'?'Bahan Tambahan':r.cost_component;
+      return `<tr class="border-t"><td class="p-2">${esc(title)}</td><td class="p-2">${esc(componentLabel)}</td><td class="p-2">${esc(scope)}</td><td class="p-2 text-right">${money(r.rate_amount)} / ${basis}</td><td class="p-2 text-right"><button class="text-rose-600 font-bold" onclick="hppDeleteRule('${r.cost_rule_id}')">Hapus</button></td></tr>`;
+    }).join('') || '<tr><td colspan="5" class="p-3 text-center text-slate-400">Belum ada tarif biaya produksi.</td></tr>';
     $('hpp-cons-material').value=materials.find(m=>m.active)?.material_id || '';
     $('hpp-preview-material').value=materials.find(m=>m.active)?.material_id || '';
     preview();
   }
+  function setMaterialFormMode(editing) {
+    const submit=$('hpp-material-submit');
+    const cancel=$('hpp-material-cancel');
+    if(submit) {
+      submit.textContent=editing?'Simpan Perubahan':'Simpan Bahan';
+      submit.classList.toggle('col-span-2',!editing);
+    }
+    if(cancel) cancel.classList.toggle('hidden',!editing);
+  }
+  function resetMaterialForm() {
+    $('hpp-material-form')?.reset();
+    if($('hpp-material-id')) $('hpp-material-id').value='';
+    setMaterialFormMode(false);
+  }
+  function editMaterial(id) {
+    if(!ownerOnly()) return;
+    const material=materials.find(m=>String(m.material_id)===String(id));
+    if(!material) return status('Bahan tidak ditemukan. Muat ulang Master Harga Bahan.',true);
+    $('hpp-material-id').value=material.material_id;
+    $('hpp-material-name').value=material.material_name||'';
+    $('hpp-material-group').value=material.material_group||'other';
+    $('hpp-material-price').value=Number(material.price_per_kg||0);
+    $('hpp-material-waste').value=Number(material.waste_percent||0);
+    setMaterialFormMode(true);
+    status('Mode edit: perbarui data bahan, lalu pilih Simpan Perubahan. Snapshot order lama tidak akan diubah.');
+    $('hpp-material-form')?.scrollIntoView({behavior:'smooth',block:'center'});
+    $('hpp-material-name')?.focus({preventScroll:true});
+  }
+  function cancelMaterialEdit() {
+    resetMaterialForm();
+    status('Edit bahan dibatalkan. Form siap untuk menambahkan bahan baru.');
+  }
   async function addMaterial(e) {
     e.preventDefault(); if(!ownerOnly()) return;
-    const data={material_name:$('hpp-material-name').value.trim(),material_group:$('hpp-material-group').value,price_per_kg:Number($('hpp-material-price').value||0),waste_percent:Number($('hpp-material-waste').value||0),updated_at:new Date().toISOString()};
+    const editingId=String($('hpp-material-id')?.value||'').trim();
+    const data={
+      material_name:$('hpp-material-name').value.trim(),
+      material_group:$('hpp-material-group').value,
+      price_per_kg:Number($('hpp-material-price').value||0),
+      waste_percent:Number($('hpp-material-waste').value||0),
+      updated_at:new Date().toISOString()
+    };
     if(!data.material_name) return status('Nama bahan wajib diisi.',true);
+    if(!Number.isFinite(data.price_per_kg)||data.price_per_kg<0) return status('Harga bahan harus berupa angka nol atau lebih.',true);
+    if(!Number.isFinite(data.waste_percent)||data.waste_percent<0||data.waste_percent>100) return status('Waste harus berada di antara 0 sampai 100 persen.',true);
+
+    if(editingId) {
+      const current=materials.find(m=>String(m.material_id)===editingId);
+      if(!current) return status('Bahan yang akan diedit tidak ditemukan. Muat ulang Master Harga Bahan.',true);
+      const changes=[];
+      if(current.material_name!==data.material_name) changes.push('Nama: '+current.material_name+' → '+data.material_name);
+      if(current.material_group!==data.material_group) changes.push('Kelompok: '+masterMaterialLabel(current.material_group)+' → '+masterMaterialLabel(data.material_group));
+      if(Number(current.price_per_kg)!==data.price_per_kg) changes.push('Harga/kg: '+money(current.price_per_kg)+' → '+money(data.price_per_kg));
+      if(Number(current.waste_percent||0)!==data.waste_percent) changes.push('Waste: '+Number(current.waste_percent||0)+'% → '+data.waste_percent+'%');
+      if(!changes.length) {
+        resetMaterialForm();
+        status('Tidak ada perubahan pada bahan.');
+        return;
+      }
+      const message=[
+        'Simpan perubahan bahan "'+current.material_name+'"?',
+        '',
+        ...changes,
+        '',
+        'Perubahan ini digunakan untuk perhitungan HPP berikutnya.',
+        'Order lama tetap mempertahankan nama bahan, kelompok, harga/kg, waste, dan snapshot HPP yang sudah tersimpan.',
+        '',
+        'Lanjutkan?'
+      ].join('\\n');
+      if(!confirm(message)) {
+        status('Perubahan bahan dibatalkan.');
+        return;
+      }
+      const {error}=await supabaseClient.from('hpp_material_rates').update(data).eq('material_id',editingId);
+      if(error) throw error;
+      resetMaterialForm();
+      await load();
+      status('Master bahan berhasil diperbarui. Snapshot order lama tetap tidak berubah.');
+      return;
+    }
+
     const {error}=await supabaseClient.from('hpp_material_rates').insert(data);
     if(error) throw error;
-    $('hpp-material-form').reset(); await load();
+    resetMaterialForm();
+    await load();
+    status('Bahan baru berhasil ditambahkan.');
   }
   async function addConsumption(e) {
     e.preventDefault(); if(!ownerOnly()) return;
@@ -67,17 +168,122 @@
   async function addRule(e) {
     e.preventDefault(); if(!ownerOnly()) return;
     const component=$('hpp-rule-component').value;
-    const data={product_group:'Kaos',application_type:component==='aplikasi' && $('hpp-rule-app').value!=='*' ? $('hpp-rule-app').value : null,cost_component:component,category:$('hpp-rule-category').value||null,size:$('hpp-rule-size').value||null,sleeve:$('hpp-rule-sleeve').value||null,rate_basis:'per_piece',rate_amount:Number($('hpp-rule-amount').value||0),notes:$('hpp-rule-notes').value.trim(),updated_at:new Date().toISOString()};
-    if(data.rate_amount<0) return status('Tarif tidak boleh negatif.',true);
-    const {error}=await supabaseClient.from('hpp_cost_rules').insert(data);
+    const isExtra=component==='bahan_tambahan';
+    const costLabel=isExtra?$('hpp-rule-extra-label').value.trim():null;
+    const rateBasis=isExtra?$('hpp-rule-extra-basis').value:'per_piece';
+    const materialGroup=component==='jahit' ? $('hpp-rule-material').value : null;
+    const data={
+      product_group:'Kaos',
+      cost_label:costLabel,
+      application_type:component==='aplikasi' && $('hpp-rule-app').value!=='*' ? $('hpp-rule-app').value : null,
+      cost_component:component,
+      material_group:materialGroup,
+      category:(component==='jahit'||isExtra)?null:($('hpp-rule-category').value||null),
+      size:(component==='jahit'||isExtra)?null:($('hpp-rule-size').value||null),
+      sleeve:(component==='jahit'||isExtra)?null:($('hpp-rule-sleeve').value||null),
+      rate_basis:rateBasis,
+      rate_amount:Number($('hpp-rule-amount').value||0),
+      notes:$('hpp-rule-notes').value.trim(),
+      updated_at:new Date().toISOString()
+    };
+    if(!Number.isFinite(data.rate_amount) || data.rate_amount<0) return status('Tarif tidak boleh negatif.',true);
+    if(component==='jahit' && !materialGroup) return status('Pilih bahan untuk menetapkan tarif jahit.',true);
+    if(isExtra && !costLabel) return status('Nama bahan tambahan wajib diisi.',true);
+    if(isExtra && !['per_piece','per_order'].includes(rateBasis)) return status('Pilih dasar hitung bahan tambahan.',true);
+    const existing=rules.find(r=>r.active &&
+      r.product_group===data.product_group &&
+      r.cost_component===data.cost_component &&
+      (r.cost_label||null)===data.cost_label &&
+      (r.rate_basis||'per_piece')===data.rate_basis &&
+      (r.application_type||null)===data.application_type &&
+      (r.material_group||null)===data.material_group &&
+      (r.category||null)===data.category &&
+      (r.size||null)===data.size &&
+      (r.sleeve||null)===data.sleeve);
+    const query=existing
+      ?supabaseClient.from('hpp_cost_rules').update({...data,updated_at:new Date().toISOString()}).eq('cost_rule_id',existing.cost_rule_id)
+      :supabaseClient.from('hpp_cost_rules').insert(data);
+    const {error}=await query;
     if(error) throw error;
-    $('hpp-rule-amount').value=''; $('hpp-rule-notes').value=''; await load();
+    $('hpp-rule-amount').value='';
+    $('hpp-rule-notes').value='';
+    if(isExtra) $('hpp-rule-extra-label').value='';
+    refreshRuleForm();
+    await load();
+  }
+  function refreshRuleForm() {
+    const component=$('hpp-rule-component')?.value;
+    const isExtra=component==='bahan_tambahan';
+    const isSewing=component==='jahit';
+    const isApplication=component==='aplikasi';
+    const extraWrap=$('hpp-rule-extra-wrap');
+    const extraLabel=$('hpp-rule-extra-label');
+    const extraBasis=$('hpp-rule-extra-basis');
+    const materialWrap=$('hpp-rule-material-wrap');
+    const materialSelect=$('hpp-rule-material');
+    const appWrap=$('hpp-rule-app-wrap');
+    const specificityWrap=$('hpp-rule-specificity-wrap');
+    const amount=$('hpp-rule-amount');
+    if(extraWrap) extraWrap.classList.toggle('hidden',!isExtra);
+    if(extraLabel) extraLabel.required=isExtra;
+    if(extraBasis) extraBasis.required=isExtra;
+    if(materialWrap) materialWrap.classList.toggle('hidden',!isSewing);
+    if(materialSelect) materialSelect.required=isSewing;
+    if(appWrap) appWrap.classList.toggle('hidden',!isApplication);
+    if(specificityWrap) specificityWrap.classList.toggle('hidden',isSewing||isExtra);
+    if(amount) {
+      amount.placeholder=isExtra && extraBasis?.value==='per_order'
+        ?'Tarif / order (Rp)'
+        :'Tarif / pcs (Rp)';
+    }
   }
   async function toggleMaterial(id,active) {
     if(!ownerOnly()) return;
     const {error}=await supabaseClient.from('hpp_material_rates').update({active,updated_at:new Date().toISOString()}).eq('material_id',id);
     if(error) throw error; await load();
   }
+  async function deleteMaterial(id) {
+    if(!ownerOnly()) return;
+    const material=materials.find(m=>String(m.material_id)===String(id));
+    if(!material) return status('Bahan tidak ditemukan. Muat ulang Master Harga Bahan.',true);
+
+    status('Memeriksa penggunaan bahan sebelum dihapus...');
+    const [consumption,orders,snapshots]=await Promise.all([
+      supabaseClient.from('hpp_size_consumption').select('consumption_id',{count:'exact',head:true}).eq('material_id',id),
+      supabaseClient.from('orders').select('order_id',{count:'exact',head:true}).eq('material_id',id),
+      supabaseClient.from('order_item_hpp_snapshots').select('snapshot_id',{count:'exact',head:true}).eq('material_id',id)
+    ]);
+    const checkError=consumption.error||orders.error||snapshots.error;
+    if(checkError) throw checkError;
+
+    const consumptionCount=Number(consumption.count||0);
+    const orderCount=Number(orders.count||0);
+    const snapshotCount=Number(snapshots.count||0);
+    const confirmMessage=[
+      'Hapus bahan "'+material.material_name+'"?',
+      '',
+      'Data yang terdampak:',
+      '• Konsumsi kain per ukuran yang dihapus: '+consumptionCount,
+      '• Order lama yang dilepas dari Master Bahan: '+orderCount,
+      '• Snapshot HPP item yang dilepas dari Master Bahan: '+snapshotCount,
+      '',
+      'Nama bahan, harga/waste snapshot, dan nilai HPP historis order tetap dipertahankan. Data konsumsi ukuran khusus bahan ini akan dihapus.',
+      '',
+      'Penghapusan tidak dapat dibatalkan.'
+    ].join('\\n');
+    if(!confirm(confirmMessage)) {
+      status('Penghapusan bahan dibatalkan.');
+      return;
+    }
+
+    status('Menghapus bahan dari Master Harga Bahan...');
+    const {data,error}=await supabaseClient.rpc('hpp_delete_material',{p_material_id:id});
+    if(error) throw error;
+    const result=Array.isArray(data)?data[0]:(data||{});
+    await load();
+    status('Bahan "'+(result.material_name||material.material_name)+'" berhasil dihapus. Konsumsi dihapus: '+Number(result.deleted_consumption_rows||0)+'. Order lama tetap tersimpan.');
+  }
+
   async function deleteConsumption(id) {
     if(!ownerOnly() || !confirm('Hapus data konsumsi ukuran ini?')) return;
     const {error}=await supabaseClient.from('hpp_size_consumption').delete().eq('consumption_id',id);
@@ -88,37 +294,86 @@
     const {error}=await supabaseClient.from('hpp_cost_rules').delete().eq('cost_rule_id',id);
     if(error) throw error; await load();
   }
-  function findRule(component, app, category, size, sleeve) {
+  function findRule(component, app, category, size, sleeve, materialGroup) {
     const matches=rules.filter(r=>r.active && r.cost_component===component &&
+      (r.rate_basis||'per_piece')==='per_piece' &&
       (!r.application_type || r.application_type===app) &&
+      (!r.material_group || r.material_group===materialGroup) &&
       (!r.category || r.category===category) && (!r.size || r.size===size) &&
       (!r.sleeve || r.sleeve===sleeve));
-    matches.sort((a,b)=>[b.application_type,b.category,b.size,b.sleeve].filter(Boolean).length-[a.application_type,a.category,a.size,a.sleeve].filter(Boolean).length);
+    matches.sort((a,b)=>{
+      const score=r=>[r.application_type,r.material_group,r.category,r.size,r.sleeve].filter(Boolean).length;
+      return score(b)-score(a);
+    });
     return matches[0] || null;
   }
   function preview() {
     if(!$('hpp-preview-result')) return;
     const material=materials.find(m=>m.material_id===$('hpp-preview-material').value);
+    const materialGroup=normalizeMaterialGroup(material?.material_group || material?.material_name);
     const category=$('hpp-preview-category').value, size=$('hpp-preview-size').value, sleeve=$('hpp-preview-sleeve').value, app=$('hpp-preview-app').value;
+    const orderQty=Math.max(1,Math.floor(Number($('hpp-preview-qty')?.value||1)));
+    const qtyInput=$('hpp-preview-qty');
+    if(qtyInput && String(qtyInput.value)!==String(orderQty)) qtyInput.value=orderQty;
     const c=consumptions.find(x=>x.active && x.material_id===material?.material_id && x.category===category && x.size===size && x.sleeve===sleeve);
     if(!material || !c) {
-      $('hpp-preview-result').innerHTML='<p class="text-amber-700">Data konsumsi kain untuk kombinasi bahan, kategori, ukuran, dan lengan ini belum diatur.</p>'; return;
+      $('hpp-preview-result').innerHTML='<p class="text-amber-700">Data konsumsi kain untuk kombinasi bahan, kategori, ukuran, dan lengan ini belum diatur.</p>';
+      return;
     }
     const fabric=Number(c.kg_per_piece)*Number(material.price_per_kg)*(1+Number(material.waste_percent||0)/100);
-    const parts=['potong','jahit','aplikasi','packing','overhead','finishing','aksesoris'].map(k=>({key:k,rule:findRule(k,app,category,size,sleeve)}));
-    const values=parts.map(x=>({label:x.key,amount:Number(x.rule?.rate_amount||0)}));
-    const total=fabric+values.reduce((s,x)=>s+x.amount,0);
-    $('hpp-preview-result').innerHTML=`<div class="grid grid-cols-2 gap-2 text-sm"><div class="text-slate-500">Kebutuhan kain</div><b class="text-right">${Number(c.kg_per_piece).toFixed(5)} kg</b><div class="text-slate-500">Biaya kain + waste</div><b class="text-right">${money(fabric)}</b>${values.map(x=>`<div class="text-slate-500 capitalize">${esc(x.label)}</div><b class="text-right">${money(x.amount)}</b>`).join('')}<div class="col-span-2 border-t pt-2 flex justify-between font-black text-base"><span>HPP per pcs</span><span class="text-emerald-700">${money(total)}</span></div></div>`;
+    const pieceParts=['jahit','aplikasi','overhead','finishing','aksesoris'].map(k=>({key:k,rule:findRule(k,app,category,size,sleeve,materialGroup)}));
+    const pieceValues=pieceParts.map(x=>({
+      label:x.key==='jahit'?'Potong + Jahit':x.key==='aplikasi'?'Sablon / Aplikasi':x.key==='aksesoris'?'Aksesori':x.key[0].toUpperCase()+x.key.slice(1),
+      amount:Number(x.rule?.rate_amount||0)
+    }));
+    const extraMaterials=rules.filter(r=>r.active && r.cost_component==='bahan_tambahan' &&
+      r.product_group==='Kaos' && String(r.cost_label||'').trim() &&
+      !r.application_type && !r.material_group && !r.category && !r.size && !r.sleeve);
+    const extraPieceValues=extraMaterials
+      .filter(r=>(r.rate_basis||'per_piece')==='per_piece')
+      .map(r=>({label:r.cost_label,amount:Number(r.rate_amount||0)}));
+    const extraOrderValues=extraMaterials
+      .filter(r=>r.rate_basis==='per_order')
+      .map(r=>({label:r.cost_label,amount:Number(r.rate_amount||0)}));
+    const perPieceCosts=pieceValues.concat(extraPieceValues);
+    const perPieceSubtotal=fabric+perPieceCosts.reduce((sum,x)=>sum+x.amount,0);
+    const perOrderSubtotal=extraOrderValues.reduce((sum,x)=>sum+x.amount,0);
+    const perPieceAllocation=perOrderSubtotal/orderQty;
+    const totalPerPiece=perPieceSubtotal+perPieceAllocation;
+    const totalOrder=perPieceSubtotal*orderQty+perOrderSubtotal;
+    const rows=perPieceCosts.map(x=>'<div class="text-slate-500">'+esc(x.label)+'</div><b class="text-right">'+money(x.amount)+'</b>').join('');
+    const orderRows=extraOrderValues.map(x=>'<div class="text-slate-500">'+esc(x.label)+' / order</div><b class="text-right">'+money(x.amount)+'</b>').join('');
+    $('hpp-preview-result').innerHTML=`<div class="space-y-3 text-sm">
+      <div class="flex justify-between"><span class="text-slate-500">Jumlah produk dalam order</span><b>${orderQty} pcs</b></div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="text-slate-500">Kebutuhan kain / pcs</div><b class="text-right">${Number(c.kg_per_piece).toFixed(5)} kg</b>
+        <div class="text-slate-500">Biaya kain + waste / pcs</div><b class="text-right">${money(fabric)}</b>
+        ${rows}
+        ${orderRows}
+        ${perOrderSubtotal>0?'<div class="text-slate-500">Alokasi biaya per order / pcs</div><b class="text-right">'+money(perPieceAllocation)+'</b>':''}
+      </div>
+      <div class="border-t pt-3 space-y-1">
+        <div class="flex justify-between font-black text-base"><span>HPP per pcs</span><span class="text-emerald-700">${money(totalPerPiece)}</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Estimasi total untuk ukuran terpilih</span><b>${money(totalOrder)}</b></div>
+      </div>
+    </div>`;
   }
+  window.hppEditMaterial=(...a)=>editMaterial(...a);
+  window.hppCancelMaterialEdit=cancelMaterialEdit;
   window.hppToggleMaterial=(...a)=>toggleMaterial(...a).catch(e=>status(e.message,true));
+  window.hppDeleteMaterial=(...a)=>deleteMaterial(...a).catch(e=>status(e.message,true));
   window.hppDeleteConsumption=(...a)=>deleteConsumption(...a).catch(e=>status(e.message,true));
   window.hppDeleteRule=(...a)=>deleteRule(...a).catch(e=>status(e.message,true));
   window.loadHppSettings=()=>load().catch(e=>status(e.message,true));
   window.hppPreview=preview;
   document.addEventListener('DOMContentLoaded',()=>{
     $('hpp-material-form')?.addEventListener('submit',e=>addMaterial(e).catch(err=>status(err.message,true)));
+    $('hpp-material-cancel')?.addEventListener('click',cancelMaterialEdit);
     $('hpp-consumption-form')?.addEventListener('submit',e=>addConsumption(e).catch(err=>status(err.message,true)));
     $('hpp-rule-form')?.addEventListener('submit',e=>addRule(e).catch(err=>status(err.message,true)));
-    ['hpp-preview-material','hpp-preview-category','hpp-preview-size','hpp-preview-sleeve','hpp-preview-app'].forEach(id=>$(id)?.addEventListener('change',preview));
+    $('hpp-rule-component')?.addEventListener('change',refreshRuleForm);
+    $('hpp-rule-extra-basis')?.addEventListener('change',refreshRuleForm);
+    refreshRuleForm();
+    ['hpp-preview-material','hpp-preview-category','hpp-preview-size','hpp-preview-sleeve','hpp-preview-app','hpp-preview-qty'].forEach(id=>$(id)?.addEventListener('change',preview));
   });
 })();

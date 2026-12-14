@@ -42,8 +42,36 @@ required_project_order_contracts = {
     "sewing payroll reads unified payroll sources": "from('v_onpoint_piecework_payroll_sources')",
     "sewing workspace mirrors the rendered component list without an undefined variable": "workBody.innerHTML=componentBody?.innerHTML",
     "sewing employee directory errors are surfaced": "Gagal memuat daftar penjahit aktif.",
-    "missing sewing rate table explains required database migration": "Tabel Master Tarif belum tersedia di database. Skema Project Order perlu dimigrasikan terlebih dahulu.",
+    "Project Order sewing rates come from shared HPP master": "from('v_onpoint_shared_production_rates')",
+    "production screen reads tariff availability without exposing rate amount": "from('v_production_shared_rate_options')",
+    "Project Order snapshots the shared HPP material group": "material_group_snapshot:productGroup",
+    "Project Order does not use an independent rate catalog": "Tarif Jahit hanya dapat diubah dari menu HPP",
+    "regular payroll reads shared HPP material tariffs": "eq('cost_component','jahit')",
+    "regular payroll records the selected material group": "material_group: materialGroup",
+    "manual Sablon payroll reads the shared HPP application tariff": "eq('cost_component','aplikasi')",
+    "manual Sablon rate is read-only": 'id="sablon-rate" type="number" min="0" readonly',
+    "HPP rate editor supports material-specific sewing rates": 'id="hpp-rule-material"',
+    "HPP editor exposes a free-form additional material name": 'id="hpp-rule-extra-label"',
+    "HPP editor exposes per-piece or per-order basis": 'id="hpp-rule-extra-basis"',
+    "additional HPP materials are a separate component": 'value="bahan_tambahan">Bahan Tambahan',
+    "HPP form can hide irrelevant material and application fields": 'id="hpp-rule-material-wrap"',
+    "HPP form hides size filters for generic additional materials": 'id="hpp-rule-specificity-wrap"',
+    "HPP simulation accepts order quantity": 'id="hpp-preview-qty"',
+    "manual sablon payroll is restricted to Plastisol": '<option>Sablon Plastisol</option></select><p class="text-[10px] text-slate-500 mt-1">Upah sablon hanya berlaku untuk Plastisol.',
     "sewing component insert sends paid and bonus quantities": "paid_qty:paid,bonus_qty:bonus",
+    "regular order form loads material choices from HPP master": ".from('hpp_material_rates')",
+    "regular order saves the selected HPP material ID": "materialId: orderMaterialSelection.materialId",
+    "regular order keeps the material name for legacy compatibility": "kain: orderMaterialSelection.kain",
+    "regular order loads Master Bahan when opened from navigation": "if (tabId === 'order-baru' && !options.skipMaterialLoad)",
+    "order form preserves the selected Master Bahan on refresh": "preserveCurrentSelection",
+    "order option displays the master material group": "getOrderMaterialGroupLabel(m.material_group)",
+    "regular order maps material ID into database row": "material_id: o.materialId || o.material_id || null",
+    "regular order snapshots material group": "material_group_snapshot: o.materialGroupSnapshot",
+    "regular order captures material group from Master Bahan": "materialGroupSnapshot: sameMaterial && oldOrder?.materialGroupSnapshot",
+    "regular order snapshots current material price": "fabric_price_per_kg_snapshot: o.fabricPricePerKgSnapshot",
+    "regular order snapshots material waste percentage": "fabric_waste_percent_snapshot: o.fabricWastePercentSnapshot",
+    "regular order explains its link to HPP master": 'id="ord-kain-master-hint"',
+    "HPP master supports Jersey material group": '<option value="jersey">Jersey</option>',
 }
 save_start = source.index("async function handleSaveProjectSewingComponent")
 save_end = source.index("function openProjectSewingAssignmentModal", save_start)
@@ -54,7 +82,142 @@ if "sewing_target_qty:" in sewing_component_insert:
 for description, needle in required_project_order_contracts.items():
     if needle not in source:
         sys.exit(f"FAIL: missing Project Order integration contract: {description}")
-print(f"PASS: {len(required_project_order_contracts)} Project Order integration contracts")
+print(f"PASS: {len(required_project_order_contracts)} shared production tariff and Project Order integration contracts")
+
+migration_path = Path("supabase/migrations/20261214150000_shared_production_rates.sql")
+if not migration_path.exists():
+    sys.exit("FAIL: shared production tariff migration not found")
+migration = migration_path.read_text(encoding="utf-8")
+migration_contracts = {
+    "shared lookup function": "onpoint_get_shared_production_rate",
+    "Cotton rate seed": "'cotton'::text, 4000::numeric",
+    "Polyester rate seed": "'poliester'::text, 4000::numeric",
+    "Jersey rate seed": "'jersey'::text, 7000::numeric",
+    "plastic packing per-piece seed": "'Plastik Packing'::text, 'per_piece'::text, 220::numeric",
+    "plastic bag per-order seed": "'Plastik Kresek'::text, 'per_order'::text, 400::numeric",
+    "additional material component is allowed": "'bahan_tambahan','overhead'",
+    "legacy packing rows migrate to named additional materials": "set cost_component='bahan_tambahan',",
+    "additional material has editable label column": "add column if not exists cost_label text",
+    "Plastisol wage seed": "'Sablon Plastisol','aplikasi',null,null,null,null,\n       'per_piece',4000,true",
+    "per-order rate basis is allowed": "check (rate_basis in ('per_piece','per_kg','per_order'))",
+    "cutting is included in sewing": "Potong sudah termasuk dalam tarif Jahit ONPOINT",
+    "DTF is excluded from sablon wages": "new.application_type is distinct from 'Sablon Plastisol'",
+    "regular payroll calls the shared lookup": "new.division,\n    case when new.division='Jahit' then v_material_group else v_material end,",
+    "unknown fabrics require explicit classification": "Bahan order belum terklasifikasi. Pilih Cotton, Poliester, atau Jersey",
+    "material class is snapshotted on regular completion": "new.material_group := v_material_group;",
+    "Community assignment calls the shared lookup": "p_division, v_fabric_name, v_application_type",
+    "Project Order calls the shared lookup": "'Jahit', v_fabric, null",
+    "shared Owner/CS rate view": "v_onpoint_shared_production_rates",
+    "Production-safe rate options view": "v_production_shared_rate_options",
+}
+for description, needle in migration_contracts.items():
+    if needle not in migration:
+        sys.exit(f"FAIL: missing shared tariff migration contract: {description}")
+if migration.count("public.onpoint_get_shared_production_rate(") < 3:
+    sys.exit("FAIL: expected all three production workflows to call the shared tariff lookup")
+print(f"PASS: {len(migration_contracts)} shared tariff migration contracts")
+
+hpp_module = Path("hpp-management.js").read_text(encoding="utf-8")
+material_delete_contracts = {
+    "HPP master row exposes a delete button": """hppDeleteMaterial('${m.material_id}')""",
+    "delete is restricted to Owner": "if(!ownerOnly()) return;",
+    "delete checks child size-consumption rows": "select('consumption_id',{count:'exact',head:true})",
+    "delete checks linked regular orders": "select('order_id',{count:'exact',head:true})",
+    "delete checks linked HPP item snapshots": "select('snapshot_id',{count:'exact',head:true})",
+    "delete calls the transactional server-side function": "rpc('hpp_delete_material',{p_material_id:id})",
+    "delete confirmation explains historical snapshots are retained": "Nama bahan, harga/waste snapshot, dan nilai HPP historis order tetap dipertahankan.",
+}
+for description, needle in material_delete_contracts.items():
+    if needle not in hpp_module:
+        sys.exit(f"FAIL: missing safe material delete behavior: {description}")
+print(f"PASS: {len(material_delete_contracts)} safe HPP master material delete contracts")
+
+material_edit_contracts = {
+    "HPP master row exposes an Edit action": """hppEditMaterial('${m.material_id}')""",
+    "edit action loads the existing material into the form": "function editMaterial(id)",
+    "material update writes to the existing master row": ".update(data).eq('material_id',editingId)",
+    "editing confirms the future HPP impact": "Perubahan ini digunakan untuk perhitungan HPP berikutnya.",
+    "editing explicitly preserves historical order snapshots": "Order lama tetap mempertahankan nama bahan, kelompok, harga/kg, waste, dan snapshot HPP yang sudah tersimpan.",
+    "edit form can be cancelled": "window.hppCancelMaterialEdit=cancelMaterialEdit;",
+}
+for description, needle in material_edit_contracts.items():
+    if needle not in hpp_module:
+        sys.exit(f"FAIL: missing safe HPP material edit behavior: {description}")
+print(f"PASS: {len(material_edit_contracts)} safe HPP master material edit contracts")
+
+material_edit_html_contracts = {
+    "material edit form has a dedicated cancel control": 'id="hpp-material-cancel"',
+    "material edit form stores the selected material ID": 'id="hpp-material-id"',
+    "material edit form has a distinct submit control": 'id="hpp-material-submit"',
+}
+for description, needle in material_edit_html_contracts.items():
+    if needle not in source:
+        sys.exit(f"FAIL: missing HPP material edit form: {description}")
+print(f"PASS: {len(material_edit_html_contracts)} HPP material edit form contracts")
+
+material_delete_migration_path = Path("supabase/migrations/20261214135000_hpp_safe_material_delete.sql")
+if not material_delete_migration_path.exists():
+    sys.exit("FAIL: safe HPP material deletion migration not found")
+material_delete_migration = material_delete_migration_path.read_text(encoding="utf-8")
+material_delete_migration_contracts = {
+    "delete function requires an active Owner": "lower(u.role) = 'owner'",
+    "delete function checks the active user": "u.active = true",
+    "delete function removes child size consumption": "delete from public.hpp_size_consumption",
+    "delete function preserves old order links as null": "ON DELETE SET NULL",
+    "delete function is executable by authenticated users": "to authenticated",
+    "delete function revokes anonymous access": "from public, anon",
+}
+for description, needle in material_delete_migration_contracts.items():
+    if needle not in material_delete_migration:
+        sys.exit(f"FAIL: missing safe material delete database contract: {description}")
+print(f"PASS: {len(material_delete_migration_contracts)} safe HPP delete database contracts")
+
+hpp_cost_contracts = {
+    "per-order additional material is allocated by order quantity": "const perPieceAllocation=perOrderSubtotal/orderQty;",
+    "total HPP counts each per-order cost only once": "const totalOrder=perPieceSubtotal*orderQty+perOrderSubtotal;",
+    "separate cutting cost is excluded from HPP calculation": "pieceParts=['jahit','aplikasi','overhead','finishing','aksesoris']",
+    "additional materials support per-order basis": "r.rate_basis==='per_order'",
+    "additional materials are selected by name and cost basis": "r.cost_component==='bahan_tambahan'",
+    "additional materials include all active named entries": "String(r.cost_label||'').trim()",
+    "form dynamically hides unneeded tariff inputs": "specificityWrap.classList.toggle('hidden',isSewing||isExtra)",
+}
+for description, needle in hpp_cost_contracts.items():
+    if needle not in hpp_module:
+        sys.exit(f"FAIL: missing HPP packaging calculation: {description}")
+print(f"PASS: {len(hpp_cost_contracts)} packaging and HPP calculation contracts")
+
+material_link_migration_path = Path("supabase/migrations/20261214133000_link_orders_to_hpp_material_master.sql")
+if not material_link_migration_path.exists():
+    sys.exit("FAIL: regular order material-master migration not found")
+material_link_migration = material_link_migration_path.read_text(encoding="utf-8")
+material_link_contracts = {
+    "Jersey is a supported master material group": "check (material_group in ('cotton','polyester','jersey','other'))",
+    "regular orders store a material foreign key": "add column if not exists material_id uuid",
+    "regular orders keep price/kg snapshots": "add column if not exists fabric_price_per_kg_snapshot numeric(14,2)",
+    "regular orders keep waste snapshots": "add column if not exists fabric_waste_percent_snapshot numeric(6,2)",
+    "orders link back to the HPP master": "references public.hpp_material_rates(material_id)",
+    "CS can read material master without write access": "public.onpoint_piecework_current_role() in ('owner','cs')",
+    "material catalog read grant is present": "grant select on public.hpp_material_rates to authenticated",
+}
+for description, needle in material_link_contracts.items():
+    if needle not in material_link_migration:
+        sys.exit(f"FAIL: missing order/material master migration contract: {description}")
+print(f"PASS: {len(material_link_contracts)} order/material master migration contracts")
+
+material_group_snapshot_path = Path("supabase/migrations/20261214134000_order_material_group_snapshot.sql")
+if not material_group_snapshot_path.exists():
+    sys.exit("FAIL: regular order material group snapshot migration not found")
+material_group_snapshot_migration = material_group_snapshot_path.read_text(encoding="utf-8")
+material_group_snapshot_contracts = {
+    "regular order snapshots the material group": "add column if not exists material_group_snapshot text",
+    "group snapshot accepts canonical material groups": "material_group_snapshot in ('cotton','polyester','jersey','other')",
+    "historical order matching is conservative": "lower(trim(coalesce(o.kain,''))) = lower(trim(m.material_name))",
+    "orders retain material reference and cost snapshots": "fabric_price_per_kg_snapshot = coalesce(o.fabric_price_per_kg_snapshot, m.price_per_kg)",
+}
+for description, needle in material_group_snapshot_contracts.items():
+    if needle not in material_group_snapshot_migration:
+        sys.exit(f"FAIL: missing material group snapshot contract: {description}")
+print(f"PASS: {len(material_group_snapshot_contracts)} order material snapshot migration contracts")
 
 with tempfile.TemporaryDirectory() as tmp:
     for i, code in enumerate(parser.items, 1):
@@ -66,3 +229,19 @@ with tempfile.TemporaryDirectory() as tmp:
             print(result.stderr)
             sys.exit(result.returncode)
 print(f"PASS: {len(parser.items)} inline JavaScript blocks parsed by Node.js")
+
+sync_start = source.index("async function syncJahitPayroll()")
+sync_end = source.index("async function syncSablonCommunityPayroll()", sync_start)
+legacy_payroll_sync = source[sync_start:sync_end]
+if "v_onpoint_shared_production_rates" not in legacy_payroll_sync:
+    sys.exit("FAIL: legacy sewing payroll must use shared HPP material tariffs")
+if "employee.rate" in legacy_payroll_sync:
+    sys.exit("FAIL: legacy sewing payroll must not fall back to an employee-specific rate")
+if "unclassifiedOrders" not in legacy_payroll_sync:
+    sys.exit("FAIL: legacy sewing payroll must stop on unknown material classifications")
+if "employee.rate" in legacy_payroll_sync:
+    sys.exit("FAIL: legacy sewing payroll must not use employee-specific tariffs")
+if "item?.rate || e.rate" in source:
+    sys.exit("FAIL: payroll UI must not display employee-specific tariff as fallback")
+print("PASS: legacy sewing payroll uses shared material tariffs and fails closed on unknown fabric")
+print("PASS: employee-specific tariffs are not exposed as current payroll rates")
