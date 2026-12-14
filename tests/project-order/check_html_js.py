@@ -59,6 +59,14 @@ required_project_order_contracts = {
     "HPP simulation accepts order quantity": 'id="hpp-preview-qty"',
     "manual sablon payroll is restricted to Plastisol": '<option>Sablon Plastisol</option></select><p class="text-[10px] text-slate-500 mt-1">Upah sablon hanya berlaku untuk Plastisol.',
     "sewing component insert sends paid and bonus quantities": "paid_qty:paid,bonus_qty:bonus",
+    "regular order form loads material choices from HPP master": ".from('hpp_material_rates')",
+    "regular order saves the selected HPP material ID": "materialId: orderMaterialSelection.materialId",
+    "regular order keeps the material name for legacy compatibility": "kain: orderMaterialSelection.kain",
+    "regular order maps material ID into database row": "material_id: o.materialId || o.material_id || null",
+    "regular order snapshots current material price": "fabric_price_per_kg_snapshot: o.fabricPricePerKgSnapshot",
+    "regular order snapshots material waste percentage": "fabric_waste_percent_snapshot: o.fabricWastePercentSnapshot",
+    "regular order explains its link to HPP master": 'id="ord-kain-master-hint"',
+    "HPP master supports Jersey material group": '<option value="jersey">Jersey</option>',
 }
 save_start = source.index("async function handleSaveProjectSewingComponent")
 save_end = source.index("function openProjectSewingAssignmentModal", save_start)
@@ -118,6 +126,24 @@ for description, needle in hpp_cost_contracts.items():
     if needle not in hpp_module:
         sys.exit(f"FAIL: missing HPP packaging calculation: {description}")
 print(f"PASS: {len(hpp_cost_contracts)} packaging and HPP calculation contracts")
+
+material_link_migration_path = Path("supabase/migrations/20261214133000_link_orders_to_hpp_material_master.sql")
+if not material_link_migration_path.exists():
+    sys.exit("FAIL: regular order material-master migration not found")
+material_link_migration = material_link_migration_path.read_text(encoding="utf-8")
+material_link_contracts = {
+    "Jersey is a supported master material group": "check (material_group in ('cotton','polyester','jersey','other'))",
+    "regular orders store a material foreign key": "add column if not exists material_id uuid",
+    "regular orders keep price/kg snapshots": "add column if not exists fabric_price_per_kg_snapshot numeric(14,2)",
+    "regular orders keep waste snapshots": "add column if not exists fabric_waste_percent_snapshot numeric(6,2)",
+    "orders link back to the HPP master": "references public.hpp_material_rates(material_id)",
+    "CS can read material master without write access": "public.onpoint_piecework_current_role() in ('owner','cs')",
+    "material catalog read grant is present": "grant select on public.hpp_material_rates to authenticated",
+}
+for description, needle in material_link_contracts.items():
+    if needle not in material_link_migration:
+        sys.exit(f"FAIL: missing order/material master migration contract: {description}")
+print(f"PASS: {len(material_link_contracts)} order/material master migration contracts")
 
 with tempfile.TemporaryDirectory() as tmp:
     for i, code in enumerate(parser.items, 1):
