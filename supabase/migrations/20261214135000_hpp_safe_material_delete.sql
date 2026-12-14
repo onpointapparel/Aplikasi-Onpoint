@@ -75,4 +75,6 @@ $$;
 revoke all on function public.hpp_delete_material(uuid) from public, anon;
 grant execute on function public.hpp_delete_material(uuid) to authenticated;
 
+notify pgrst, 'reload schema';
+
 commit;
