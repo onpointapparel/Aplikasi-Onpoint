@@ -1,0 +1,27 @@
+name: ONPOINT Unified Release Checks
+on:
+  push:
+    branches:
+      - main
+      - release/onpoint-unified-2026-12-14
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check inline JavaScript in application HTML
+        run: python3 tests/project-order/check_html_js.py
+      - name: Check HPP module JavaScript
+        run: node --check hpp-management.js
