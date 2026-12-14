@@ -51,6 +51,9 @@ required_project_order_contracts = {
     "manual Sablon payroll reads the shared HPP application tariff": "eq('cost_component','aplikasi')",
     "manual Sablon rate is read-only": 'id="sablon-rate" type="number" min="0" readonly',
     "HPP rate editor supports material-specific sewing rates": 'id="hpp-rule-material"',
+    "HPP editor exposes separate packaging labels": 'id="hpp-rule-packing-type"',
+    "HPP simulation accepts order quantity": 'id="hpp-preview-qty"',
+    "manual sablon payroll is restricted to Plastisol": '<option>Sablon Plastisol</option></select><p class="text-[10px] text-slate-500 mt-1">Upah sablon hanya berlaku untuk Plastisol.',
     "sewing component insert sends paid and bonus quantities": "paid_qty:paid,bonus_qty:bonus",
 }
 save_start = source.index("async function handleSaveProjectSewingComponent")
@@ -73,6 +76,12 @@ migration_contracts = {
     "Cotton rate seed": "'cotton'::text, 4000::numeric",
     "Polyester rate seed": "'poliester'::text, 4000::numeric",
     "Jersey rate seed": "'jersey'::text, 7000::numeric",
+    "plastic packing per-piece seed": "'Plastik Packing'::text, 'per_piece'::text, 220::numeric",
+    "plastic bag per-order seed": "'Plastik Kresek'::text, 'per_order'::text, 400::numeric",
+    "Plastisol wage seed": "'Sablon Plastisol','aplikasi',null,null,null,null,\n       'per_piece',4000,true",
+    "per-order rate basis is allowed": "check (rate_basis in ('per_piece','per_kg','per_order'))",
+    "cutting is included in sewing": "Potong sudah termasuk dalam tarif Jahit ONPOINT",
+    "DTF is excluded from sablon wages": "new.application_type is distinct from 'Sablon Plastisol'",
     "regular payroll calls the shared lookup": "new.division,\n    case when new.division='Jahit' then v_material_group else v_material end,",
     "unknown fabrics require explicit classification": "Bahan order belum terklasifikasi. Pilih Cotton, Poliester, atau Jersey",
     "material class is snapshotted on regular completion": "new.material_group := v_material_group;",
@@ -87,6 +96,18 @@ for description, needle in migration_contracts.items():
 if migration.count("public.onpoint_get_shared_production_rate(") < 3:
     sys.exit("FAIL: expected all three production workflows to call the shared tariff lookup")
 print(f"PASS: {len(migration_contracts)} shared tariff migration contracts")
+
+hpp_module = Path("hpp-management.js").read_text(encoding="utf-8")
+hpp_cost_contracts = {
+    "per-order packaging cost is allocated by order quantity": "const perPieceAllocation=perOrderSubtotal/orderQty;",
+    "total order HPP counts fixed cost only once": "const totalOrder=perPieceSubtotal*orderQty+perOrderSubtotal;",
+    "separate cutting cost is excluded from HPP calculation": "pieceParts=['jahit','aplikasi','overhead','finishing','aksesoris']",
+    "packaging rules distinguish per-piece and per-order basis": "r.rate_basis==='per_order'",
+}
+for description, needle in hpp_cost_contracts.items():
+    if needle not in hpp_module:
+        sys.exit(f"FAIL: missing HPP packaging calculation: {description}")
+print(f"PASS: {len(hpp_cost_contracts)} packaging and HPP calculation contracts")
 
 with tempfile.TemporaryDirectory() as tmp:
     for i, code in enumerate(parser.items, 1):
