@@ -132,15 +132,25 @@
   function refreshRuleForm() {
     const component=$('hpp-rule-component')?.value;
     const isExtra=component==='bahan_tambahan';
-    const wrap=$('hpp-rule-extra-wrap');
-    const label=$('hpp-rule-extra-label');
-    const basis=$('hpp-rule-extra-basis');
+    const isSewing=component==='jahit';
+    const isApplication=component==='aplikasi';
+    const extraWrap=$('hpp-rule-extra-wrap');
+    const extraLabel=$('hpp-rule-extra-label');
+    const extraBasis=$('hpp-rule-extra-basis');
+    const materialWrap=$('hpp-rule-material-wrap');
+    const materialSelect=$('hpp-rule-material');
+    const appWrap=$('hpp-rule-app-wrap');
+    const specificityWrap=$('hpp-rule-specificity-wrap');
     const amount=$('hpp-rule-amount');
-    if(wrap) wrap.classList.toggle('hidden',!isExtra);
-    if(label) label.required=isExtra;
-    if(basis) basis.required=isExtra;
+    if(extraWrap) extraWrap.classList.toggle('hidden',!isExtra);
+    if(extraLabel) extraLabel.required=isExtra;
+    if(extraBasis) extraBasis.required=isExtra;
+    if(materialWrap) materialWrap.classList.toggle('hidden',!isSewing);
+    if(materialSelect) materialSelect.required=isSewing;
+    if(appWrap) appWrap.classList.toggle('hidden',!isApplication);
+    if(specificityWrap) specificityWrap.classList.toggle('hidden',isSewing||isExtra);
     if(amount) {
-      amount.placeholder=isExtra && basis?.value==='per_order'
+      amount.placeholder=isExtra && extraBasis?.value==='per_order'
         ?'Tarif / order (Rp)'
         :'Tarif / pcs (Rp)';
     }
