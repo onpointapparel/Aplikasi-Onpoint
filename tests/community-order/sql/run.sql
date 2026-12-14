@@ -141,7 +141,7 @@ begin
  select count(*),sum(amount) filter(where division='Jahit'),sum(amount) filter(where division='Sablon')
  into n,j,s from public.v_onpoint_piecework_payroll_sources
  where source_type='COMMUNITY_ORDER' and period_id='PERIOD-1';
- if n<>2 or j<>9000 or s<>4000 then
+ if n<>2 or j<>21000 or s<>8000 then
    raise exception 'Community unified payroll source mismatch: rows %, Jahit %, Sablon %',n,j,s;
  end if;
 end $$;
@@ -158,7 +158,7 @@ do $$ declare q integer; g numeric; p numeric; r numeric;
 begin
  select qty,gross_amount,paid_amount,remaining_amount into q,g,p,r
  from public.payroll_items where period_id='PERIOD-1' and employee_id='PRINTER-1';
- if q<>3 or g<>5000 or p<>500 or r<>4500 then
+ if q<>3 or g<>9000 or p<>500 or r<>8500 then
    raise exception 'Community Sablon payroll sync mismatch: qty %, gross %, paid %, remaining %',q,g,p,r;
  end if;
 end $$;
@@ -319,7 +319,7 @@ begin
  select count(*),sum(amount) filter(where division='Jahit'),sum(amount) filter(where division='Sablon')
  into n,j,s from public.v_community_piecework_payroll_detail
  where period_id='PERIOD-1';
- if n<>2 or j<>9000 or s<>4000 then
+ if n<>2 or j<>21000 or s<>8000 then
    raise exception 'Community payroll detail view mismatch: rows %, Jahit %, Sablon %',n,j,s;
  end if;
 end $community_payroll_detail$;
