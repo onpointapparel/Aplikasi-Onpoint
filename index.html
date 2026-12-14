@@ -6242,6 +6242,7 @@ async function openPieceworkCompletionModal() {
         function openOrderFormForCustomer() {
             if(!selectedCrmCustomer) return;
             switchTab('order-baru');
+            loadOrderMaterialOptions().catch(err => showToast('Gagal memuat Master Bahan: ' + err.message, 'error'));
             document.getElementById('ord-customer').value = selectedCrmCustomer.name;
             document.getElementById('ord-wa').value = selectedCrmCustomer.phone;
         }
