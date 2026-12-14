@@ -146,6 +146,13 @@ where r.cost_component = 'jahit'
     and r.rate_basis = 'per_piece'
   );
 
+create index if not exists idx_hpp_cost_rules_shared_material_rate
+  on public.hpp_cost_rules (product_group, cost_component, material_group, application_type)
+  where active = true and rate_basis = 'per_piece';
+
+revoke all on function public.onpoint_normalize_material_group(text)
+  from public, anon, authenticated;
+
 create or replace function public.onpoint_get_shared_production_rate(
   p_division text,
   p_material text,
