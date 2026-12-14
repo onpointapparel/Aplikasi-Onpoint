@@ -589,15 +589,10 @@
 
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Jenis Kain / Bahan <span class="text-red-500">*</span></label>
-                                <select id="ord-kain" required class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" onchange="calculateOrderTotal()">
-                                    <option value="Cotton Combed 30s">Cotton Combed 30s</option>
-                                    <option value="Cotton Combed 24s">Cotton Combed 24s</option>
-                                    <option value="Cotton Combed 20s">Cotton Combed 20s</option>
-                                    <option value="Pique Cotton (Polo)">Pique Cotton (Polo)</option>
-                                    <option value="Fleece Cotton (Hoodie)">Fleece Cotton (Hoodie)</option>
-                                    <option value="Poliester">Poliester</option>
-                                    <option value="Tanpa Kain (Bawa Sendiri)">Tanpa Kain (Bawa Sendiri)</option>
+                                <select id="ord-kain" required class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" onchange="calculateOrderTotal();updateOrderMaterialMasterHint()">
+                                    <option value="">Memuat Master Bahan...</option>
                                 </select>
+                                <p id="ord-kain-master-hint" class="mt-1 text-[10px] text-slate-500">Pilihan bahan terhubung ke Pengaturan HPP → Master Harga Bahan.</p>
                             </div>
 
                             <div>
@@ -1833,6 +1828,9 @@
         });
 
         let cloudSessionToken = '';
+        let orderMaterialMaster = [];
+        const ORDER_NO_FABRIC_VALUE = '__ONPOINT_NO_FABRIC__';
+        const ORDER_LEGACY_MATERIAL_VALUE = '__ONPOINT_LEGACY_MATERIAL__';
         let csNotifications = [];
         let csNotificationPollTimer = null;
         let csNotificationInitialized = false;
@@ -1905,6 +1903,9 @@
             return {
                 ...o,
                 id: o.order_id,
+                materialId: o.material_id || null,
+                fabricPricePerKgSnapshot: o.fabric_price_per_kg_snapshot == null ? null : Number(o.fabric_price_per_kg_snapshot),
+                fabricWastePercentSnapshot: o.fabric_waste_percent_snapshot == null ? null : Number(o.fabric_waste_percent_snapshot),
                 orderType: String(o.order_type || 'REGULAR').toUpperCase(),
                 createdAt: o.created_at,
                 updatedAt: o.updated_at,
@@ -2068,6 +2069,9 @@
         function orderToRow(o) {
             return {
                 order_id: o.id || o.order_id,
+                material_id: o.materialId || o.material_id || null,
+                fabric_price_per_kg_snapshot: o.fabricPricePerKgSnapshot ?? o.fabric_price_per_kg_snapshot ?? null,
+                fabric_waste_percent_snapshot: o.fabricWastePercentSnapshot ?? o.fabric_waste_percent_snapshot ?? null,
                 created_at: o.created_at || o.createdAt || new Date().toISOString(),
                 updated_at: new Date().toISOString(),
                 customer: o.customer || '', phone: o.phone || '', sablon: o.sablon || '', kain: o.kain || '',
@@ -2924,6 +2928,7 @@
             switchTab('order-baru');
             resetOrderForm();
             populateCustomerDatalist();
+            loadOrderMaterialOptions().catch(err => showToast('Gagal memuat Master Bahan: ' + err.message, 'error'));
         }
 
         function switchTab(tabId) {
@@ -3744,7 +3749,110 @@
             });
         }
 
+        async function loadOrderMaterialOptions(preferredMaterialId = null, preferredMaterialName = '') {
+            const select = document.getElementById('ord-kain');
+            if (!select) return [];
+            const previousName = String(preferredMaterialName || select.selectedOptions?.[0]?.dataset?.materialName || '').trim();
+            select.disabled = true;
+            const hint = document.getElementById('ord-kain-master-hint');
+            if (hint) hint.textContent = 'Mengambil bahan aktif dari Master Harga Bahan...';
+            const { data, error } = await supabaseClient
+                .from('hpp_material_rates')
+                .select('material_id,material_name,material_group,price_per_kg,waste_percent,active')
+                .order('material_name', { ascending: true });
+            if (error) throw sbError(error, 'Tidak dapat membaca Master Bahan. Pastikan akses baca Owner/CS sudah diterapkan.');
+            orderMaterialMaster = Array.isArray(data) ? data : [];
+            select.replaceChildren();
+            const addOption = (value, label) => {
+                const option = document.createElement('option');
+                option.value = value;
+                option.textContent = label;
+                select.appendChild(option);
+            };
+            addOption('', orderMaterialMaster.some(m => m.active) ? 'Pilih bahan dari Master Bahan' : 'Belum ada bahan aktif di Master Bahan');
+            orderMaterialMaster.filter(m => m.active).forEach(m => {
+                addOption(m.material_id, m.material_name + ' — ' + formatRp(Number(m.price_per_kg || 0)) + '/kg');
+            });
+            addOption(ORDER_NO_FABRIC_VALUE, 'Tanpa Kain (Bawa Sendiri)');
+            let selectedValue = '';
+            const preferredId = String(preferredMaterialId || '');
+            const selectedMaster = orderMaterialMaster.find(m => String(m.material_id) === preferredId);
+            if (selectedMaster) {
+                selectedValue = selectedMaster.material_id;
+                if (!selectedMaster.active) addOption(selectedMaster.material_id, selectedMaster.material_name + ' — NONAKTIF (dipakai pada order lama)');
+            } else if (preferredId) {
+                addOption(ORDER_LEGACY_MATERIAL_VALUE, 'Bahan lama: ' + (previousName || 'tidak ditemukan di Master Bahan'));
+                selectedValue = ORDER_LEGACY_MATERIAL_VALUE;
+            } else if (previousName) {
+                const exact = orderMaterialMaster.find(m => String(m.material_name || '').trim().toLowerCase() === previousName.toLowerCase());
+                if (exact) selectedValue = exact.material_id;
+                else if (previousName.toLowerCase() === 'tanpa kain (bawa sendiri)') selectedValue = ORDER_NO_FABRIC_VALUE;
+                else {
+                    addOption(ORDER_LEGACY_MATERIAL_VALUE, 'Bahan lama: ' + previousName);
+                    selectedValue = ORDER_LEGACY_MATERIAL_VALUE;
+                }
+            }
+            select.value = selectedValue;
+            select.disabled = false;
+            updateOrderMaterialMasterHint();
+            return orderMaterialMaster;
+        }
+
+        function getOrderMaterialSelection(oldOrder = null) {
+            const select = document.getElementById('ord-kain');
+            const value = select?.value || '';
+            if (value === ORDER_NO_FABRIC_VALUE) {
+                return { materialId: null, kain: 'Tanpa Kain (Bawa Sendiri)', fabricPricePerKgSnapshot: 0, fabricWastePercentSnapshot: 0 };
+            }
+            const selected = orderMaterialMaster.find(m => String(m.material_id) === String(value));
+            if (selected) {
+                const oldMaterialId = oldOrder?.materialId || oldOrder?.material_id || null;
+                const sameMaterial = String(oldMaterialId || '') === String(selected.material_id);
+                return {
+                    materialId: selected.material_id,
+                    kain: selected.material_name,
+                    fabricPricePerKgSnapshot: sameMaterial && oldOrder?.fabricPricePerKgSnapshot != null
+                        ? Number(oldOrder.fabricPricePerKgSnapshot) : Number(selected.price_per_kg || 0),
+                    fabricWastePercentSnapshot: sameMaterial && oldOrder?.fabricWastePercentSnapshot != null
+                        ? Number(oldOrder.fabricWastePercentSnapshot) : Number(selected.waste_percent || 0)
+                };
+            }
+            if (value === ORDER_LEGACY_MATERIAL_VALUE && oldOrder) {
+                return {
+                    materialId: oldOrder.materialId || oldOrder.material_id || null,
+                    kain: oldOrder.kain || '',
+                    fabricPricePerKgSnapshot: oldOrder.fabricPricePerKgSnapshot ?? null,
+                    fabricWastePercentSnapshot: oldOrder.fabricWastePercentSnapshot ?? null
+                };
+            }
+            throw new Error('Pilih bahan dari Master Bahan atau pilih Tanpa Kain (Bawa Sendiri).');
+        }
+
+        function updateOrderMaterialMasterHint() {
+            const select = document.getElementById('ord-kain');
+            const hint = document.getElementById('ord-kain-master-hint');
+            if (!select || !hint) return;
+            const value = select.value;
+            if (value === ORDER_NO_FABRIC_VALUE) {
+                hint.textContent = 'Order ini tidak memakai kain dari master. Biaya kain tidak mengambil harga/kg Master Bahan.';
+                return;
+            }
+            if (value === ORDER_LEGACY_MATERIAL_VALUE) {
+                hint.textContent = 'Bahan order lama dipertahankan sebagai teks historis. Pilih bahan dari Master Bahan untuk mengaktifkan relasi HPP.';
+                return;
+            }
+            const material = orderMaterialMaster.find(m => String(m.material_id) === String(value));
+            if (!material) {
+                hint.textContent = 'Pilih bahan aktif dari Master Harga Bahan. Harga/kg dan waste disimpan sebagai snapshot saat order dibuat.';
+                return;
+            }
+            hint.textContent = 'Terhubung ke Master Bahan: ' + material.material_name + ' • ' +
+                formatRp(Number(material.price_per_kg || 0)) + '/kg • waste ' +
+                Number(material.waste_percent || 0) + '%. Konsumsi kain per ukuran menggunakan material yang sama.';
+        }
+
         // Auto-fill phone if customer selected from datalist
+        document.getElementById('ord-kain')?.addEventListener('change', updateOrderMaterialMasterHint);
         document.getElementById('ord-customer')?.addEventListener('input', function(e) {
             const val = e.target.value;
             const found = appData.orders.find(o => o.customer === val);
@@ -3883,13 +3991,17 @@
                 }
             }
 
+            const orderMaterialSelection = getOrderMaterialSelection(oldOrder);
             const orderObj = {
                 id: newId,
                 orderType: isNew ? 'REGULAR' : (appData.orders.find(o => o.id === existingId)?.orderType || 'REGULAR'),
                 customer: document.getElementById('ord-customer').value.toUpperCase(),
                 phone: document.getElementById('ord-wa').value,
                 sablon: document.getElementById('ord-sablon').value,
-                kain: document.getElementById('ord-kain').value,
+                kain: orderMaterialSelection.kain,
+                materialId: orderMaterialSelection.materialId,
+                fabricPricePerKgSnapshot: orderMaterialSelection.fabricPricePerKgSnapshot,
+                fabricWastePercentSnapshot: orderMaterialSelection.fabricWastePercentSnapshot,
                 deadline: document.getElementById('ord-deadline').value,
                 dp: Number(document.getElementById('ord-dp').value || 0),
                 notes: document.getElementById('ord-notes').value,
@@ -4148,7 +4260,8 @@
             setValue('ord-customer', order.customer || '');
             setValue('ord-wa', order.phone || order.wa || '');
             setValue('ord-sablon', order.sablon || '');
-            setValue('ord-kain', order.kain || '');
+            loadOrderMaterialOptions(order.materialId || order.material_id || null, order.kain || '')
+                .catch(err => showToast('Gagal memuat Master Bahan: ' + err.message, 'error'));
             setValue('ord-deadline', order.deadline ? String(order.deadline).slice(0,10) : '');
             setValue('ord-dp', order.dp || 0);
             const dpInput = document.getElementById('ord-dp');
@@ -7339,6 +7452,7 @@ async function openPieceworkCompletionModal() {
             }
 
             const manualCloudUrl = document.getElementById('ord-mockup-url')?.value || '';
+            const orderMaterialSelection = getOrderMaterialSelection(oldOrder);
             const orderObj = {
                 id: orderId,
                 customer: document.getElementById('ord-customer').value.toUpperCase(),
