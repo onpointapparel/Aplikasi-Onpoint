@@ -7458,7 +7458,10 @@ async function openPieceworkCompletionModal() {
                 customer: document.getElementById('ord-customer').value.toUpperCase(),
                 phone: document.getElementById('ord-wa').value,
                 sablon: document.getElementById('ord-sablon').value,
-                kain: document.getElementById('ord-kain').value,
+                kain: orderMaterialSelection.kain,
+                materialId: orderMaterialSelection.materialId,
+                fabricPricePerKgSnapshot: orderMaterialSelection.fabricPricePerKgSnapshot,
+                fabricWastePercentSnapshot: orderMaterialSelection.fabricWastePercentSnapshot,
                 deadline: document.getElementById('ord-deadline').value,
                 // DP order lama dipertahankan; input DP hanya berlaku untuk order baru.
                 dp: isNew ? Math.max(0, Number(document.getElementById('ord-dp').value || 0)) : Number(oldOrder.dp || 0),
