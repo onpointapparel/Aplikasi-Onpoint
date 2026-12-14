@@ -4605,7 +4605,7 @@
                         <td class="p-3 font-bold">${e.name}</td>
                         <td class="p-3">${e.type}</td>
                         <td class="p-3">${qty} pcs</td>
-                        <td class="p-3">${formatRp(Number(item?.rate || e.rate || 0))}</td>
+                        <td class="p-3">${item ? formatRp(Number(item.rate || 0)) : '—'}</td>
                         <td class="p-3 font-black">${formatRp(t)}</td>
                         <td class="p-3 font-bold text-emerald-600">${formatRp(p)}</td>
                         <td class="p-3"><span class="px-2 py-1 rounded-full text-[9px] font-black ${st==='LUNAS'?'bg-emerald-100 text-emerald-700':st==='SEBAGIAN'?'bg-amber-100 text-amber-700':'bg-rose-100 text-rose-700'}">${st}</span></td>
