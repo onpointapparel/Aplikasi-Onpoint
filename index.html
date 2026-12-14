@@ -1139,6 +1139,22 @@
                 </div>
             </section>
 
+<section id="view-hpp-management" class="space-y-5 hidden">
+  <div class="bg-slate-900 text-white rounded-2xl p-5"><h2 class="text-2xl font-extrabold"><i class="fa-solid fa-calculator text-sky-300 mr-2"></i>Pengaturan HPP</h2><p class="text-slate-300 text-xs mt-1">HPP standar per bahan, ukuran, lengan, dan jenis aplikasi. Harga jual customer tetap terpisah.</p></div>
+  <p id="hpp-status" class="text-xs text-slate-500">Konfigurasi HPP belum dimuat.</p>
+  <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+    <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">1. Master Harga Bahan</h3><p class="text-xs text-slate-500">Masukkan harga beli kain per kilogram dan waste.</p>
+      <form id="hpp-material-form" class="grid grid-cols-2 gap-2"><input id="hpp-material-name" required placeholder="Nama bahan, contoh Cotton Combed 24S" class="col-span-2 border rounded-lg p-2 text-sm"><select id="hpp-material-group" class="border rounded-lg p-2 text-sm"><option value="cotton">Cotton</option><option value="polyester">Polyester / PE</option><option value="other">Lainnya</option></select><input id="hpp-material-price" type="number" min="0" required placeholder="Harga / kg (Rp)" class="border rounded-lg p-2 text-sm"><input id="hpp-material-waste" type="number" min="0" max="100" step="0.1" value="0" placeholder="Waste %" class="border rounded-lg p-2 text-sm"><button class="col-span-2 bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Bahan</button></form>
+      <div class="overflow-x-auto"><table class="w-full text-xs min-w-[480px]"><thead><tr class="bg-slate-50"><th class="p-2 text-left">Bahan</th><th class="p-2">Grup</th><th class="p-2 text-right">Harga/kg</th><th class="p-2">Waste</th><th></th></tr></thead><tbody id="hpp-material-rows"></tbody></table></div></div>
+    <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">2. Konsumsi Kain per Ukuran</h3><p class="text-xs text-slate-500">Masukkan kilogram kain aktual untuk satu pcs, sesuai bahan, ukuran, dan lengan.</p>
+      <form id="hpp-consumption-form" class="grid grid-cols-2 gap-2"><select id="hpp-cons-material" required class="col-span-2 border rounded-lg p-2 text-sm"></select><select id="hpp-cons-category" class="border rounded-lg p-2 text-sm"><option>Bayi</option><option>Anak-anak</option><option>Dewasa</option></select><select id="hpp-cons-size" class="border rounded-lg p-2 text-sm"><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>3XL</option><option>4XL</option></select><select id="hpp-cons-sleeve" class="border rounded-lg p-2 text-sm"><option>Pendek</option><option>3/4</option><option>Panjang</option></select><input id="hpp-cons-kg" type="number" min="0.00001" step="0.00001" required placeholder="Kg kain / pcs" class="border rounded-lg p-2 text-sm"><button class="col-span-2 bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Konsumsi</button></form>
+      <div class="overflow-x-auto max-h-72"><table class="w-full text-xs min-w-[500px]"><thead><tr class="bg-slate-50"><th class="p-2">Bahan</th><th class="p-2">Kategori</th><th class="p-2">Ukuran</th><th class="p-2">Lengan</th><th class="p-2 text-right">Kg/pcs</th><th></th></tr></thead><tbody id="hpp-consumption-rows"></tbody></table></div></div>
+  </div>
+  <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">3. Tarif Biaya Produksi</h3><p class="text-xs text-slate-500">Tarif borongan jahit, potong, DTF, Plastisol, Jersey, Bordir, packing, dan overhead.</p>
+    <form id="hpp-rule-form" class="grid grid-cols-2 md:grid-cols-4 gap-2"><select id="hpp-rule-component" class="border rounded-lg p-2 text-sm"><option value="potong">Potong</option><option value="jahit">Jahit</option><option value="aplikasi">Sablon / Aplikasi</option><option value="packing">Packing</option><option value="overhead">Overhead</option><option value="finishing">Finishing</option><option value="aksesoris">Aksesori</option></select><select id="hpp-rule-app" class="border rounded-lg p-2 text-sm"><option value="*">Semua / Umum</option><option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option></select><select id="hpp-rule-category" class="border rounded-lg p-2 text-sm"><option value="">Semua kategori</option><option>Bayi</option><option>Anak-anak</option><option>Dewasa</option></select><select id="hpp-rule-size" class="border rounded-lg p-2 text-sm"><option value="">Semua ukuran</option><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>3XL</option><option>4XL</option></select><select id="hpp-rule-sleeve" class="border rounded-lg p-2 text-sm"><option value="">Semua lengan</option><option>Pendek</option><option>3/4</option><option>Panjang</option></select><input id="hpp-rule-amount" type="number" min="0" required placeholder="Tarif / pcs (Rp)" class="border rounded-lg p-2 text-sm"><input id="hpp-rule-notes" placeholder="Catatan" class="border rounded-lg p-2 text-sm"><button class="bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Tarif</button></form>
+    <div class="overflow-x-auto"><table class="w-full text-xs min-w-[520px]"><thead><tr class="bg-slate-50"><th class="p-2">Aplikasi</th><th class="p-2">Komponen</th><th class="p-2">Berlaku untuk</th><th class="p-2 text-right">Tarif</th><th></th></tr></thead><tbody id="hpp-rule-rows"></tbody></table></div></div>
+  <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">4. Simulasi HPP per Ukuran</h3><div class="grid grid-cols-2 md:grid-cols-5 gap-2"><select id="hpp-preview-material" class="border rounded-lg p-2 text-sm"></select><select id="hpp-preview-category" class="border rounded-lg p-2 text-sm"><option>Bayi</option><option>Anak-anak</option><option>Dewasa</option></select><select id="hpp-preview-size" class="border rounded-lg p-2 text-sm"><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>3XL</option><option>4XL</option></select><select id="hpp-preview-sleeve" class="border rounded-lg p-2 text-sm"><option>Pendek</option><option>3/4</option><option>Panjang</option></select><select id="hpp-preview-app" class="border rounded-lg p-2 text-sm"><option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option></select></div><div id="hpp-preview-result" class="bg-slate-50 border rounded-xl p-4 text-sm">Pilih bahan dan ukuran untuk simulasi.</div></div>
+</section>
         </main>
     </div>
 </div>
@@ -2768,7 +2784,8 @@
                     { id: 'pengeluaran', label: 'Keuangan', icon: 'fa-wallet' },
                     { id: 'gaji-karyawan', label: 'Gaji Karyawan', icon: 'fa-users-gear' },
                     { id: 'stok', label: 'Stok & PO', icon: 'fa-boxes-stacked' },
-                    { id: 'total-produksi', label: 'Laporan Produksi', icon: 'fa-chart-column' }
+                    { id: 'total-produksi', label: 'Laporan Produksi', icon: 'fa-chart-column' },
+                    { id: 'hpp-management', label: 'Pengaturan HPP', icon: 'fa-calculator' }
                 ];
                 // Tombol Buat Order hanya tersedia pada sistem Owner Management.
                 document.querySelectorAll('.owner-only').forEach(el => el.classList.remove('hidden'));
@@ -2843,6 +2860,7 @@
             if (tabId === 'design-center') renderDesignCenter();
             if (tabId === 'total-produksi') renderProductionSummary();
             if (tabId === 'gaji-karyawan') { loadPayrollData().catch(err => showToast('Gagal memuat payroll: ' + err.message, 'error')); }
+            if (tabId === 'hpp-management') loadHppSettings();
         }
 
         function getDeadlineBadge(deadlineStr, orderStatus = '') {
@@ -7042,6 +7060,7 @@
   catch(e){window.applyAppTheme('light');}
 })();
 </script>
+    <script src="hpp-management.js"></script>
 </body>
 </html>
 
