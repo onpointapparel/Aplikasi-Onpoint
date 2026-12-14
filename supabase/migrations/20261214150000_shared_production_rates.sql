@@ -87,6 +87,65 @@ where not exists (
     and r.active = true
 );
 
+-- Enforce the requested fixed sewing rates even if older material-specific
+-- entries already existed with different values.
+update public.hpp_cost_rules r
+set rate_amount = seed.rate_amount,
+    rate_basis = 'per_piece',
+    active = true,
+    updated_at = now()
+from (values ('cotton'::text, 4000::numeric),
+             ('poliester'::text, 4000::numeric),
+             ('jersey'::text, 7000::numeric)) as seed(material_group, rate_amount)
+where r.product_group = 'Kaos'
+  and r.cost_component = 'jahit'
+  and r.material_group = seed.material_group
+  and r.application_type is null
+  and r.category is null
+  and r.size is null
+  and r.sleeve is null;
+
+-- Keep one active canonical row per material; retain historical rows but
+-- deactivate duplicate or workflow/size-specific sewing tariffs.
+with ranked as (
+  select r.cost_rule_id,
+         row_number() over (
+           partition by r.material_group
+           order by r.created_at asc, r.cost_rule_id
+         ) as row_number
+  from public.hpp_cost_rules r
+  where r.product_group = 'Kaos'
+    and r.cost_component = 'jahit'
+    and r.material_group in ('cotton','poliester','jersey')
+    and r.application_type is null
+    and r.category is null
+    and r.size is null
+    and r.sleeve is null
+    and r.rate_basis = 'per_piece'
+    and r.active = true
+)
+update public.hpp_cost_rules r
+set active = false,
+    updated_at = now(),
+    notes = concat_ws(' · ', nullif(r.notes,''), 'Tarif duplikat dinonaktifkan oleh master tarif bersama ONPOINT')
+where r.cost_rule_id in (select cost_rule_id from ranked where row_number > 1);
+
+update public.hpp_cost_rules r
+set active = false,
+    updated_at = now(),
+    notes = concat_ws(' · ', nullif(r.notes,''), 'Tarif jahit lama dinonaktifkan; gunakan tarif berdasarkan bahan')
+where r.cost_component = 'jahit'
+  and r.active = true
+  and not (
+    r.product_group = 'Kaos'
+    and r.material_group in ('cotton','poliester','jersey')
+    and r.application_type is null
+    and r.category is null
+    and r.size is null
+    and r.sleeve is null
+    and r.rate_basis = 'per_piece'
+  );
+
 create or replace function public.onpoint_get_shared_production_rate(
   p_division text,
   p_material text,
