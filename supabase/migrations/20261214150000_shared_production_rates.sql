@@ -8,6 +8,16 @@ begin;
 alter table public.hpp_cost_rules
   add column if not exists material_group text;
 
+alter table public.hpp_cost_rules
+  add column if not exists cost_label text;
+
+alter table public.hpp_cost_rules
+  drop constraint if exists hpp_cost_rules_rate_basis_check;
+
+alter table public.hpp_cost_rules
+  add constraint hpp_cost_rules_rate_basis_check
+  check (rate_basis in ('per_piece','per_kg','per_order'));
+
 alter table public.project_order_sewing_components
   add column if not exists material_group_snapshot text;
 
@@ -146,9 +156,98 @@ where r.cost_component = 'jahit'
     and r.rate_basis = 'per_piece'
   );
 
+-- Potong is included in the shared Jahit tariff and must never be counted twice.
+update public.hpp_cost_rules
+set active = false,
+    updated_at = now(),
+    notes = concat_ws(' · ', nullif(notes,''), 'Potong sudah termasuk dalam tarif Jahit ONPOINT')
+where cost_component = 'potong' and active = true;
+
+-- One-off packaging costs are stored separately from per-piece costs.
+update public.hpp_cost_rules
+set product_group='Kaos', application_type=null, material_group=null,
+    category=null, size=null, sleeve=null, rate_basis='per_piece',
+    rate_amount=220, active=true, updated_at=now(),
+    notes='Plastik packing satuan; dibebankan Rp220 untuk setiap pcs.'
+where cost_component='packing' and cost_label='Plastik Packing';
+
+update public.hpp_cost_rules
+set product_group='Kaos', application_type=null, material_group=null,
+    category=null, size=null, sleeve=null, rate_basis='per_order',
+    rate_amount=400, active=true, updated_at=now(),
+    notes='Plastik kantong kresek; dibebankan satu kali untuk setiap order.'
+where cost_component='packing' and cost_label='Plastik Kresek';
+
+insert into public.hpp_cost_rules
+  (product_group, application_type, cost_component, cost_label, material_group,
+   category, size, sleeve, rate_basis, rate_amount, active, notes, updated_at)
+select 'Kaos', null, 'packing', seed.cost_label, null,
+       null, null, null, seed.rate_basis, seed.rate_amount, true,
+       seed.notes, now()
+from (values
+  ('Plastik Packing'::text, 'per_piece'::text, 220::numeric,
+   'Plastik packing satuan; dibebankan Rp220 untuk setiap pcs.'::text),
+  ('Plastik Kresek'::text, 'per_order'::text, 400::numeric,
+   'Plastik kantong kresek; dibebankan satu kali untuk setiap order.'::text)
+) as seed(cost_label, rate_basis, rate_amount, notes)
+where not exists (
+  select 1 from public.hpp_cost_rules r
+  where r.product_group='Kaos' and r.cost_component='packing'
+    and r.cost_label=seed.cost_label
+    and r.application_type is null and r.material_group is null
+    and r.category is null and r.size is null and r.sleeve is null
+    and r.active=true
+);
+
+-- Preserve one active canonical row per packaging type.
+with ranked as (
+  select r.cost_rule_id,
+         row_number() over (
+           partition by r.product_group, r.cost_label
+           order by r.created_at, r.cost_rule_id
+         ) as rn
+  from public.hpp_cost_rules r
+  where r.product_group='Kaos'
+    and r.cost_component='packing'
+    and r.cost_label in ('Plastik Packing','Plastik Kresek')
+    and r.active=true
+    and r.application_type is null and r.material_group is null
+    and r.category is null and r.size is null and r.sleeve is null
+)
+update public.hpp_cost_rules r
+set active=false, updated_at=now(),
+    notes=concat_ws(' · ',nullif(r.notes,''),'Duplikat tarif kemasan dinonaktifkan')
+where r.cost_rule_id in (select cost_rule_id from ranked where rn>1);
+
+-- The confirmed Plastisol worker rate is one shared Rp4.000/pcs rule.
+update public.hpp_cost_rules
+set product_group='Kaos', material_group=null, category=null, size=null,
+    sleeve=null, rate_basis='per_piece', rate_amount=4000, active=true,
+    updated_at=now(), notes='Upah sablon Plastisol ONPOINT; berlaku sama untuk semua jenis order.'
+where cost_component='aplikasi' and application_type='Sablon Plastisol'
+  and category is null and size is null and sleeve is null;
+
+insert into public.hpp_cost_rules
+  (product_group, application_type, cost_component, material_group,
+   category, size, sleeve, rate_basis, rate_amount, active, notes, updated_at)
+select 'Kaos','Sablon Plastisol','aplikasi',null,null,null,null,
+       'per_piece',4000,true,
+       'Upah sablon Plastisol ONPOINT; berlaku sama untuk semua jenis order.',now()
+where not exists (
+  select 1 from public.hpp_cost_rules r
+  where r.product_group='Kaos' and r.cost_component='aplikasi'
+    and r.application_type='Sablon Plastisol'
+    and r.material_group is null and r.category is null
+    and r.size is null and r.sleeve is null and r.active=true
+);
+
 create index if not exists idx_hpp_cost_rules_shared_material_rate
   on public.hpp_cost_rules (product_group, cost_component, material_group, application_type)
   where active = true and rate_basis = 'per_piece';
+
+create index if not exists idx_hpp_cost_rules_packaging_basis
+  on public.hpp_cost_rules (product_group, cost_label, rate_basis)
+  where active = true and cost_component = 'packing';
 
 revoke all on function public.onpoint_normalize_material_group(text)
   from public, anon, authenticated;
@@ -199,8 +298,8 @@ begin
     end if;
     return;
   elsif v_division = 'sablon' then
-    if p_application_type not in ('Sablon DTF', 'Sablon Plastisol') then
-      raise exception 'Tarif sablon hanya berlaku untuk aplikasi Sablon DTF atau Sablon Plastisol.';
+    if p_application_type is distinct from 'Sablon Plastisol' then
+      raise exception 'Upah sablon hanya berlaku untuk Sablon Plastisol. DTF dan Jersey tidak memiliki upah sablon.';
     end if;
 
     return query
@@ -288,8 +387,8 @@ begin
   end if;
 
   if new.division = 'Sablon'
-     and new.application_type not in ('Sablon DTF', 'Sablon Plastisol') then
-    raise exception 'Upah Sablon hanya berlaku untuk Sablon DTF atau Sablon Plastisol';
+     and new.application_type is distinct from 'Sablon Plastisol' then
+    raise exception 'Upah sablon hanya berlaku untuk Sablon Plastisol. DTF dan Jersey tidak memiliki upah sablon.';
   end if;
 
   select division into v_employee_division
@@ -401,8 +500,8 @@ begin
     raise exception 'Jenis aplikasi pada setoran lama belum dipilih. Perbarui klasifikasi setoran terlebih dahulu.';
   end if;
   if p_division = 'Sablon'
-     and v_application_type not in ('Sablon DTF','Sablon Plastisol') then
-    raise exception 'Divisi Sablon hanya berlaku untuk DTF atau Plastisol.';
+     and v_application_type is distinct from 'Sablon Plastisol' then
+    raise exception 'Upah sablon hanya berlaku untuk Plastisol. DTF dan Jersey tidak memiliki upah sablon.';
   end if;
 
   select division, active into v_employee_division, v_employee_active
