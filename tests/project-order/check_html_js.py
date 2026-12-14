@@ -62,7 +62,12 @@ required_project_order_contracts = {
     "regular order form loads material choices from HPP master": ".from('hpp_material_rates')",
     "regular order saves the selected HPP material ID": "materialId: orderMaterialSelection.materialId",
     "regular order keeps the material name for legacy compatibility": "kain: orderMaterialSelection.kain",
+    "regular order loads Master Bahan when opened from navigation": "if (tabId === 'order-baru' && !options.skipMaterialLoad)",
+    "order form preserves the selected Master Bahan on refresh": "preserveCurrentSelection",
+    "order option displays the master material group": "getOrderMaterialGroupLabel(m.material_group)",
     "regular order maps material ID into database row": "material_id: o.materialId || o.material_id || null",
+    "regular order snapshots material group": "material_group_snapshot: o.materialGroupSnapshot",
+    "regular order captures material group from Master Bahan": "materialGroupSnapshot: sameMaterial && oldOrder?.materialGroupSnapshot",
     "regular order snapshots current material price": "fabric_price_per_kg_snapshot: o.fabricPricePerKgSnapshot",
     "regular order snapshots material waste percentage": "fabric_waste_percent_snapshot: o.fabricWastePercentSnapshot",
     "regular order explains its link to HPP master": 'id="ord-kain-master-hint"',
@@ -144,6 +149,21 @@ for description, needle in material_link_contracts.items():
     if needle not in material_link_migration:
         sys.exit(f"FAIL: missing order/material master migration contract: {description}")
 print(f"PASS: {len(material_link_contracts)} order/material master migration contracts")
+
+material_group_snapshot_path = Path("supabase/migrations/20261214134000_order_material_group_snapshot.sql")
+if not material_group_snapshot_path.exists():
+    sys.exit("FAIL: regular order material group snapshot migration not found")
+material_group_snapshot_migration = material_group_snapshot_path.read_text(encoding="utf-8")
+material_group_snapshot_contracts = {
+    "regular order snapshots the material group": "add column if not exists material_group_snapshot text",
+    "group snapshot accepts canonical material groups": "material_group_snapshot in ('cotton','polyester','jersey','other')",
+    "historical order matching is conservative": "lower(trim(coalesce(o.kain,''))) = lower(trim(m.material_name))",
+    "orders retain material reference and cost snapshots": "fabric_price_per_kg_snapshot = coalesce(o.fabric_price_per_kg_snapshot, m.price_per_kg)",
+}
+for description, needle in material_group_snapshot_contracts.items():
+    if needle not in material_group_snapshot_migration:
+        sys.exit(f"FAIL: missing material group snapshot contract: {description}")
+print(f"PASS: {len(material_group_snapshot_contracts)} order material snapshot migration contracts")
 
 with tempfile.TemporaryDirectory() as tmp:
     for i, code in enumerate(parser.items, 1):
