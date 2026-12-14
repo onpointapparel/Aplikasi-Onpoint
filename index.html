@@ -1179,18 +1179,24 @@
                 
                 <!-- Password Management (Owner Only) -->
                 <div id="config-pwd-section" class="space-y-4 text-xs hidden">
-                    <p class="text-[10px] text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200">Ganti password akun Owner yang sedang digunakan. Masukkan password lama untuk verifikasi. Password akun Customer Service dan Produksi dikelola terpisah melalui Supabase Auth.</p>
+                    <p class="text-[10px] text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200">Owner dapat mengatur ulang password akun Customer Service, Divisi Produksi, dan akun Owner yang sedang digunakan. Pilih akun tujuan, lalu masukkan password baru. Password tidak disimpan di browser.</p>
                     <div>
-                        <label for="pwd-owner-current" class="font-semibold text-slate-700 block mb-1">Password Owner saat ini:</label>
-                        <input type="password" id="pwd-owner-current" autocomplete="current-password" required class="w-full border p-2.5 rounded-lg text-xs">
+                        <label for="pwd-target-user" class="font-semibold text-slate-700 block mb-1">Akun yang akan diubah:</label>
+                        <select id="pwd-target-user" required class="w-full border p-2.5 rounded-lg text-xs bg-white">
+                            <option value="">Pilih akun...</option>
+                            <option value="USR-CS">Customer Service (CS)</option>
+                            <option value="USR-PROD">Divisi Produksi</option>
+                            <option value="USR-OWNER">Owner Management (akun sendiri)</option>
+                        </select>
+                        <p class="text-[10px] text-slate-500 mt-1">Akun Owner hanya dapat mengubah password miliknya sendiri.</p>
                     </div>
                     <div>
-                        <label for="pwd-owner-new" class="font-semibold text-slate-700 block mb-1">Password baru:</label>
-                        <input type="password" id="pwd-owner-new" autocomplete="new-password" minlength="8" required class="w-full border p-2.5 rounded-lg text-xs">
+                        <label for="pwd-owner-new" class="font-semibold text-slate-700 block mb-1">Password baru (minimal 8 karakter):</label>
+                        <input type="password" id="pwd-owner-new" autocomplete="new-password" minlength="8" maxlength="128" required class="w-full border p-2.5 rounded-lg text-xs">
                     </div>
                     <div>
                         <label for="pwd-owner-confirm" class="font-semibold text-slate-700 block mb-1">Ulangi password baru:</label>
-                        <input type="password" id="pwd-owner-confirm" autocomplete="new-password" minlength="8" required class="w-full border p-2.5 rounded-lg text-xs">
+                        <input type="password" id="pwd-owner-confirm" autocomplete="new-password" minlength="8" maxlength="128" required class="w-full border p-2.5 rounded-lg text-xs">
                     </div>
                     <div class="flex justify-end pt-2 border-t">
                         <button onclick="savePasswords()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg font-semibold w-full">Simpan Password Baru</button>
@@ -5642,7 +5648,7 @@
             }
 
             // Kosongkan field sensitif setiap kali form dibuka.
-            ['pwd-owner-current','pwd-owner-new','pwd-owner-confirm'].forEach(id => { const input = document.getElementById(id); if (input) input.value = ''; });
+            ['pwd-target-user','pwd-owner-new','pwd-owner-confirm'].forEach(id => { const input = document.getElementById(id); if (input) input.value = ''; });
             
             
 
@@ -5660,7 +5666,7 @@
             
             // Pada Mode Cloud password tidak diambil dari localStorage.
             // Field dibiarkan kosong untuk mencegah password tersimpan di browser.
-            ['pwd-owner-current','pwd-owner-new','pwd-owner-confirm'].forEach(id => { const input = document.getElementById(id); if (input) input.value = ''; });
+            ['pwd-target-user','pwd-owner-new','pwd-owner-confirm'].forEach(id => { const input = document.getElementById(id); if (input) input.value = ''; });
             
             
 
@@ -5800,60 +5806,91 @@
         }
 
         async function savePasswords() {
-            if (appData.role !== 'owner') {
+            if (String(appData.role || '').toLowerCase() !== 'owner') {
                 showToast('Akses hanya untuk Owner Management.', 'error');
                 return;
             }
 
-            const currentPassword = document.getElementById('pwd-owner-current')?.value || '';
+            const targetUserId = document.getElementById('pwd-target-user')?.value || '';
             const newPassword = document.getElementById('pwd-owner-new')?.value || '';
             const confirmPassword = document.getElementById('pwd-owner-confirm')?.value || '';
 
-            if (!currentPassword || !newPassword || !confirmPassword) {
-                showToast('Lengkapi password saat ini dan password baru.', 'error');
+            if (!targetUserId) {
+                showToast('Pilih akun yang akan diubah terlebih dahulu.', 'error');
                 return;
             }
-            if (newPassword.length < 8) {
-                showToast('Password baru minimal 8 karakter.', 'error');
+            if (newPassword.length < 8 || newPassword.length > 128) {
+                showToast('Password baru harus terdiri dari 8–128 karakter.', 'error');
                 return;
             }
             if (newPassword !== confirmPassword) {
                 showToast('Ulangan password baru tidak cocok.', 'error');
                 return;
             }
-            if (newPassword === currentPassword) {
-                showToast('Password baru harus berbeda dari password saat ini.', 'error');
-                return;
-            }
 
             const button = document.querySelector('#config-pwd-section button[onclick="savePasswords()"]');
             const originalLabel = button?.innerHTML || 'Simpan Password Baru';
-            if (button) { button.disabled = true; button.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Menyimpan...'; }
+            if (button) {
+                button.disabled = true;
+                button.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Menyimpan...';
+            }
 
             try {
-                const { error: verifyError } = await supabaseClient.auth.signInWithPassword({
-                    email: ROLE_AUTH_EMAIL.owner,
-                    password: currentPassword
+                const session = await getAuthSession();
+                if (!session?.access_token) {
+                    throw new Error('Sesi Owner tidak ditemukan. Silakan login kembali.');
+                }
+
+                // Supabase Functions SDK sends the current user JWT and publishable key.
+                // The Edge Function verifies the JWT and enforces Owner-only authorization.
+                const { data, error } = await supabaseClient.functions.invoke('owner-manage-password', {
+                    body: {
+                        target_user_id: targetUserId,
+                        new_password: newPassword
+                    }
                 });
-                if (verifyError) throw sbError(verifyError, 'Password saat ini tidak cocok.');
 
-                const { error: updateError } = await supabaseClient.auth.updateUser({ password: newPassword });
-                if (updateError) throw sbError(updateError, 'Password baru gagal disimpan.');
+                if (error) {
+                    let message = error.message || 'Permintaan perubahan password gagal.';
+                    try {
+                        const response = error.context;
+                        if (response && typeof response.clone === 'function') {
+                            const responseBody = await response.clone().json();
+                            if (responseBody?.message) message = responseBody.message;
+                        }
+                    } catch (_) {
+                        // Keep the SDK error message when the response is not JSON.
+                    }
+                    throw new Error(message);
+                }
+                if (!data?.ok) {
+                    throw new Error(data?.message || 'Password gagal diperbarui.');
+                }
 
-                ['pwd-owner-current','pwd-owner-new','pwd-owner-confirm'].forEach(id => {
+                ['pwd-target-user','pwd-owner-new','pwd-owner-confirm'].forEach(id => {
                     const input = document.getElementById(id);
                     if (input) input.value = '';
                 });
                 closeModal('modalCloudSync');
-                await handleLogout();
-                showToast('Password Owner berhasil diubah. Silakan masuk kembali dengan password baru.', 'success');
+
+                if (data.target?.role === 'owner') {
+                    await handleLogout();
+                    showToast('Password Owner berhasil diubah. Silakan login kembali dengan password baru.', 'success');
+                } else {
+                    const targetLabel = data.target?.role === 'cs' ? 'Customer Service' : 'Divisi Produksi';
+                    showToast('Password ' + targetLabel + ' berhasil diperbarui.', 'success');
+                }
             } catch (err) {
                 showToast('Gagal mengubah password: ' + (err?.message || err), 'error');
             } finally {
-                if (button) { button.disabled = false; button.innerHTML = originalLabel; }
+                if (button) {
+                    button.disabled = false;
+                    button.innerHTML = originalLabel;
+                }
             }
         }
         /* =========================================================
+         * PRINT ENGINE V2 - FIX        /* =========================================================
          * PRINT ENGINE V2 - FIX
          * Mencetak hanya dokumen yang sedang aktif di printable-area.
          * Tidak mengubah layout/fungsi dokumen aplikasi.
