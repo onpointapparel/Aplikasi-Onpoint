@@ -1904,6 +1904,7 @@
                 ...o,
                 id: o.order_id,
                 materialId: o.material_id || null,
+                materialGroupSnapshot: o.material_group_snapshot || null,
                 fabricPricePerKgSnapshot: o.fabric_price_per_kg_snapshot == null ? null : Number(o.fabric_price_per_kg_snapshot),
                 fabricWastePercentSnapshot: o.fabric_waste_percent_snapshot == null ? null : Number(o.fabric_waste_percent_snapshot),
                 orderType: String(o.order_type || 'REGULAR').toUpperCase(),
@@ -2070,6 +2071,7 @@
             return {
                 order_id: o.id || o.order_id,
                 material_id: o.materialId || o.material_id || null,
+                material_group_snapshot: o.materialGroupSnapshot ?? o.material_group_snapshot ?? null,
                 fabric_price_per_kg_snapshot: o.fabricPricePerKgSnapshot ?? o.fabric_price_per_kg_snapshot ?? null,
                 fabric_waste_percent_snapshot: o.fabricWastePercentSnapshot ?? o.fabric_waste_percent_snapshot ?? null,
                 created_at: o.created_at || o.createdAt || new Date().toISOString(),
@@ -3776,7 +3778,11 @@
             };
             addOption('', orderMaterialMaster.some(m => m.active) ? 'Pilih bahan dari Master Bahan' : 'Belum ada bahan aktif di Master Bahan');
             orderMaterialMaster.filter(m => m.active).forEach(m => {
-                addOption(m.material_id, m.material_name + ' — ' + formatRp(Number(m.price_per_kg || 0)) + '/kg');
+                addOption(
+                    m.material_id,
+                    m.material_name + ' — ' + getOrderMaterialGroupLabel(m.material_group) +
+                    ' — ' + formatRp(Number(m.price_per_kg || 0)) + '/kg'
+                );
             });
             addOption(ORDER_NO_FABRIC_VALUE, 'Tanpa Kain (Bawa Sendiri)');
             let selectedValue = '';
@@ -3808,11 +3814,27 @@
             return orderMaterialMaster;
         }
 
+        function getOrderMaterialGroupLabel(group) {
+            const labels = {
+                cotton: 'Cotton',
+                polyester: 'Poliester',
+                jersey: 'Jersey',
+                other: 'Lainnya'
+            };
+            return labels[String(group || '').toLowerCase()] || 'Grup belum diatur';
+        }
+
         function getOrderMaterialSelection(oldOrder = null) {
             const select = document.getElementById('ord-kain');
             const value = select?.value || '';
             if (value === ORDER_NO_FABRIC_VALUE) {
-                return { materialId: null, kain: 'Tanpa Kain (Bawa Sendiri)', fabricPricePerKgSnapshot: 0, fabricWastePercentSnapshot: 0 };
+                return {
+                    materialId: null,
+                    kain: 'Tanpa Kain (Bawa Sendiri)',
+                    materialGroupSnapshot: null,
+                    fabricPricePerKgSnapshot: 0,
+                    fabricWastePercentSnapshot: 0
+                };
             }
             const selected = orderMaterialMaster.find(m => String(m.material_id) === String(value));
             if (selected) {
@@ -3821,6 +3843,8 @@
                 return {
                     materialId: selected.material_id,
                     kain: selected.material_name,
+                    materialGroupSnapshot: sameMaterial && oldOrder?.materialGroupSnapshot
+                        ? oldOrder.materialGroupSnapshot : (selected.material_group || null),
                     fabricPricePerKgSnapshot: sameMaterial && oldOrder?.fabricPricePerKgSnapshot != null
                         ? Number(oldOrder.fabricPricePerKgSnapshot) : Number(selected.price_per_kg || 0),
                     fabricWastePercentSnapshot: sameMaterial && oldOrder?.fabricWastePercentSnapshot != null
@@ -3831,6 +3855,7 @@
                 return {
                     materialId: oldOrder.materialId || oldOrder.material_id || null,
                     kain: oldOrder.kain || '',
+                    materialGroupSnapshot: oldOrder.materialGroupSnapshot ?? oldOrder.material_group_snapshot ?? null,
                     fabricPricePerKgSnapshot: oldOrder.fabricPricePerKgSnapshot ?? null,
                     fabricWastePercentSnapshot: oldOrder.fabricWastePercentSnapshot ?? null
                 };
@@ -3857,8 +3882,9 @@
                 return;
             }
             hint.textContent = 'Terhubung ke Master Bahan: ' + material.material_name + ' • ' +
+                getOrderMaterialGroupLabel(material.material_group) + ' • ' +
                 formatRp(Number(material.price_per_kg || 0)) + '/kg • waste ' +
-                Number(material.waste_percent || 0) + '%. Konsumsi kain per ukuran menggunakan material yang sama.';
+                Number(material.waste_percent || 0) + '%. ID, kelompok, harga, dan waste bahan disimpan pada order.';
         }
 
         // Auto-fill phone if customer selected from datalist
@@ -4010,6 +4036,7 @@
                 sablon: document.getElementById('ord-sablon').value,
                 kain: orderMaterialSelection.kain,
                 materialId: orderMaterialSelection.materialId,
+                materialGroupSnapshot: orderMaterialSelection.materialGroupSnapshot,
                 fabricPricePerKgSnapshot: orderMaterialSelection.fabricPricePerKgSnapshot,
                 fabricWastePercentSnapshot: orderMaterialSelection.fabricWastePercentSnapshot,
                 deadline: document.getElementById('ord-deadline').value,
@@ -7471,6 +7498,7 @@ async function openPieceworkCompletionModal() {
                 sablon: document.getElementById('ord-sablon').value,
                 kain: orderMaterialSelection.kain,
                 materialId: orderMaterialSelection.materialId,
+                materialGroupSnapshot: orderMaterialSelection.materialGroupSnapshot,
                 fabricPricePerKgSnapshot: orderMaterialSelection.fabricPricePerKgSnapshot,
                 fabricWastePercentSnapshot: orderMaterialSelection.fabricWastePercentSnapshot,
                 deadline: document.getElementById('ord-deadline').value,
