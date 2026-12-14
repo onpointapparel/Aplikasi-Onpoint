@@ -12,6 +12,13 @@ alter table public.hpp_cost_rules
   add column if not exists cost_label text;
 
 alter table public.hpp_cost_rules
+  drop constraint if exists hpp_cost_rules_cost_component_check;
+
+alter table public.hpp_cost_rules
+  add constraint hpp_cost_rules_cost_component_check
+  check (cost_component in ('potong','jahit','aplikasi','packing','bahan_tambahan','overhead','finishing','aksesoris'));
+
+alter table public.hpp_cost_rules
   drop constraint if exists hpp_cost_rules_rate_basis_check;
 
 alter table public.hpp_cost_rules
@@ -163,25 +170,38 @@ set active = false,
     notes = concat_ws(' · ', nullif(notes,''), 'Potong sudah termasuk dalam tarif Jahit ONPOINT')
 where cost_component = 'potong' and active = true;
 
--- One-off packaging costs are stored separately from per-piece costs.
+-- Additional HPP materials have their own name and calculation basis.
+-- Migrate any older packing rows into the generic additional-material component.
 update public.hpp_cost_rules
-set product_group='Kaos', application_type=null, material_group=null,
+set cost_component='bahan_tambahan',
+    cost_label=coalesce(nullif(trim(cost_label),''),'Kemasan tambahan'),
+    application_type=null, material_group=null,
+    category=null, size=null, sleeve=null,
+    rate_basis=case when rate_basis='per_order' then 'per_order' else 'per_piece' end,
+    updated_at=now()
+where cost_component='packing';
+
+-- Seed the two confirmed ONPOINT packaging costs. These remain editable by Owner.
+update public.hpp_cost_rules
+set product_group='Kaos', cost_component='bahan_tambahan',
+    cost_label='Plastik Packing', application_type=null, material_group=null,
     category=null, size=null, sleeve=null, rate_basis='per_piece',
     rate_amount=220, active=true, updated_at=now(),
     notes='Plastik packing satuan; dibebankan Rp220 untuk setiap pcs.'
-where cost_component='packing' and cost_label='Plastik Packing';
+where cost_component='bahan_tambahan' and cost_label='Plastik Packing';
 
 update public.hpp_cost_rules
-set product_group='Kaos', application_type=null, material_group=null,
+set product_group='Kaos', cost_component='bahan_tambahan',
+    cost_label='Plastik Kresek', application_type=null, material_group=null,
     category=null, size=null, sleeve=null, rate_basis='per_order',
     rate_amount=400, active=true, updated_at=now(),
     notes='Plastik kantong kresek; dibebankan satu kali untuk setiap order.'
-where cost_component='packing' and cost_label='Plastik Kresek';
+where cost_component='bahan_tambahan' and cost_label='Plastik Kresek';
 
 insert into public.hpp_cost_rules
   (product_group, application_type, cost_component, cost_label, material_group,
    category, size, sleeve, rate_basis, rate_amount, active, notes, updated_at)
-select 'Kaos', null, 'packing', seed.cost_label, null,
+select 'Kaos', null, 'bahan_tambahan', seed.cost_label, null,
        null, null, null, seed.rate_basis, seed.rate_amount, true,
        seed.notes, now()
 from (values
@@ -192,23 +212,23 @@ from (values
 ) as seed(cost_label, rate_basis, rate_amount, notes)
 where not exists (
   select 1 from public.hpp_cost_rules r
-  where r.product_group='Kaos' and r.cost_component='packing'
+  where r.product_group='Kaos' and r.cost_component='bahan_tambahan'
     and r.cost_label=seed.cost_label
     and r.application_type is null and r.material_group is null
     and r.category is null and r.size is null and r.sleeve is null
     and r.active=true
 );
 
--- Preserve one active canonical row per packaging type.
+-- Preserve one active canonical row per additional material name.
 with ranked as (
   select r.cost_rule_id,
          row_number() over (
-           partition by r.product_group, r.cost_label
+           partition by r.product_group, r.cost_label, r.rate_basis
            order by r.created_at, r.cost_rule_id
          ) as rn
   from public.hpp_cost_rules r
   where r.product_group='Kaos'
-    and r.cost_component='packing'
+    and r.cost_component='bahan_tambahan'
     and r.cost_label in ('Plastik Packing','Plastik Kresek')
     and r.active=true
     and r.application_type is null and r.material_group is null
@@ -216,7 +236,7 @@ with ranked as (
 )
 update public.hpp_cost_rules r
 set active=false, updated_at=now(),
-    notes=concat_ws(' · ',nullif(r.notes,''),'Duplikat tarif kemasan dinonaktifkan')
+    notes=concat_ws(' · ',nullif(r.notes,''),'Duplikat bahan tambahan dinonaktifkan')
 where r.cost_rule_id in (select cost_rule_id from ranked where rn>1);
 
 -- The confirmed Plastisol worker rate is one shared Rp4.000/pcs rule.
