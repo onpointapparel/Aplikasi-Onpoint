@@ -51,7 +51,7 @@
   function render() {
     if(!$('hpp-material-rows')) return;
     $('hpp-material-rows').innerHTML = materials.map(m => `
-      <tr class="border-t"><td class="p-2 font-semibold">${esc(m.material_name)}</td><td class="p-2">${esc(masterMaterialLabel(m.material_group))}</td><td class="p-2 text-right">${money(m.price_per_kg)}</td><td class="p-2 text-right">${Number(m.waste_percent||0)}%</td><td class="p-2">${m.active?'Aktif':'Nonaktif'}</td><td class="p-2 text-right"><button class="text-rose-600 font-bold" onclick="hppToggleMaterial('${m.material_id}',${!m.active})">${m.active?'Nonaktifkan':'Aktifkan'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="p-3 text-center text-slate-400">Belum ada bahan. Tambahkan harga kain per kg.</td></tr>';
+      <tr class="border-t"><td class="p-2 font-semibold">${esc(m.material_name)}</td><td class="p-2">${esc(masterMaterialLabel(m.material_group))}</td><td class="p-2 text-right">${money(m.price_per_kg)}</td><td class="p-2 text-right">${Number(m.waste_percent||0)}%</td><td class="p-2">${m.active?'Aktif':'Nonaktif'}</td><td class="p-2 text-right"><div class="flex flex-wrap justify-end gap-2"><button class="text-slate-700 font-bold" onclick="hppToggleMaterial('${m.material_id}',${!m.active})">${m.active?'Nonaktifkan':'Aktifkan'}</button><button class="text-rose-600 font-bold" onclick="hppDeleteMaterial('${m.material_id}')">Hapus</button></div></td></tr>`).join('') || '<tr><td colspan="6" class="p-3 text-center text-slate-400">Belum ada bahan. Tambahkan harga kain per kg.</td></tr>';
     const opts = materials.filter(m=>m.active).map(m=>`<option value="${m.material_id}">${esc(m.material_name)} — ${money(m.price_per_kg)}/kg</option>`).join('');
     ['hpp-cons-material','hpp-preview-material'].forEach(id=>{if($(id)) $(id).innerHTML=opts || '<option value="">Tambahkan bahan terlebih dahulu</option>';});
     $('hpp-consumption-rows').innerHTML = consumptions.map(c=>`
@@ -163,6 +163,48 @@
     const {error}=await supabaseClient.from('hpp_material_rates').update({active,updated_at:new Date().toISOString()}).eq('material_id',id);
     if(error) throw error; await load();
   }
+  async function deleteMaterial(id) {
+    if(!ownerOnly()) return;
+    const material=materials.find(m=>String(m.material_id)===String(id));
+    if(!material) return status('Bahan tidak ditemukan. Muat ulang Master Harga Bahan.',true);
+
+    status('Memeriksa penggunaan bahan sebelum dihapus...');
+    const [consumption,orders,snapshots]=await Promise.all([
+      supabaseClient.from('hpp_size_consumption').select('consumption_id',{count:'exact',head:true}).eq('material_id',id),
+      supabaseClient.from('orders').select('order_id',{count:'exact',head:true}).eq('material_id',id),
+      supabaseClient.from('order_item_hpp_snapshots').select('snapshot_id',{count:'exact',head:true}).eq('material_id',id)
+    ]);
+    const checkError=consumption.error||orders.error||snapshots.error;
+    if(checkError) throw checkError;
+
+    const consumptionCount=Number(consumption.count||0);
+    const orderCount=Number(orders.count||0);
+    const snapshotCount=Number(snapshots.count||0);
+    const confirmMessage=[
+      'Hapus bahan "'+material.material_name+'"?',
+      '',
+      'Data yang terdampak:',
+      '• Konsumsi kain per ukuran yang dihapus: '+consumptionCount,
+      '• Order lama yang dilepas dari Master Bahan: '+orderCount,
+      '• Snapshot HPP item yang dilepas dari Master Bahan: '+snapshotCount,
+      '',
+      'Nama bahan, harga/waste snapshot, dan nilai HPP historis order tetap dipertahankan. Data konsumsi ukuran khusus bahan ini akan dihapus.',
+      '',
+      'Penghapusan tidak dapat dibatalkan.'
+    ].join('\\n');
+    if(!confirm(confirmMessage)) {
+      status('Penghapusan bahan dibatalkan.');
+      return;
+    }
+
+    status('Menghapus bahan dari Master Harga Bahan...');
+    const {data,error}=await supabaseClient.rpc('hpp_delete_material',{p_material_id:id});
+    if(error) throw error;
+    const result=Array.isArray(data)?data[0]:(data||{});
+    await load();
+    status('Bahan "'+(result.material_name||material.material_name)+'" berhasil dihapus. Konsumsi dihapus: '+Number(result.deleted_consumption_rows||0)+'. Order lama tetap tersimpan.');
+  }
+
   async function deleteConsumption(id) {
     if(!ownerOnly() || !confirm('Hapus data konsumsi ukuran ini?')) return;
     const {error}=await supabaseClient.from('hpp_size_consumption').delete().eq('consumption_id',id);
@@ -238,6 +280,7 @@
     </div>`;
   }
   window.hppToggleMaterial=(...a)=>toggleMaterial(...a).catch(e=>status(e.message,true));
+  window.hppDeleteMaterial=(...a)=>deleteMaterial(...a).catch(e=>status(e.message,true));
   window.hppDeleteConsumption=(...a)=>deleteConsumption(...a).catch(e=>status(e.message,true));
   window.hppDeleteRule=(...a)=>deleteRule(...a).catch(e=>status(e.message,true));
   window.loadHppSettings=()=>load().catch(e=>status(e.message,true));
