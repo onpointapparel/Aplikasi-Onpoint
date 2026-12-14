@@ -1168,7 +1168,7 @@
       <div class="overflow-x-auto max-h-72"><table class="w-full text-xs min-w-[500px]"><thead><tr class="bg-slate-50"><th class="p-2">Bahan</th><th class="p-2">Kategori</th><th class="p-2">Ukuran</th><th class="p-2">Lengan</th><th class="p-2 text-right">Kg/pcs</th><th></th></tr></thead><tbody id="hpp-consumption-rows"></tbody></table></div></div>
   </div>
   <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">3. Tarif Biaya Produksi</h3><p class="text-xs text-slate-500">Tarif borongan jahit, potong, DTF, Plastisol, Jersey, Bordir, packing, dan overhead.</p>
-    <form id="hpp-rule-form" class="grid grid-cols-2 md:grid-cols-4 gap-2"><select id="hpp-rule-component" class="border rounded-lg p-2 text-sm"><option value="potong">Potong</option><option value="jahit">Jahit</option><option value="aplikasi">Sablon / Aplikasi</option><option value="packing">Packing</option><option value="overhead">Overhead</option><option value="finishing">Finishing</option><option value="aksesoris">Aksesori</option></select><select id="hpp-rule-app" class="border rounded-lg p-2 text-sm"><option value="*">Semua / Umum</option><option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option></select><select id="hpp-rule-category" class="border rounded-lg p-2 text-sm"><option value="">Semua kategori</option><option>Bayi</option><option>Anak-anak</option><option>Dewasa</option></select><select id="hpp-rule-size" class="border rounded-lg p-2 text-sm"><option value="">Semua ukuran</option><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>3XL</option><option>4XL</option></select><select id="hpp-rule-sleeve" class="border rounded-lg p-2 text-sm"><option value="">Semua lengan</option><option>Pendek</option><option>3/4</option><option>Panjang</option></select><input id="hpp-rule-amount" type="number" min="0" required placeholder="Tarif / pcs (Rp)" class="border rounded-lg p-2 text-sm"><input id="hpp-rule-notes" placeholder="Catatan" class="border rounded-lg p-2 text-sm"><button class="bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Tarif</button></form>
+    <form id="hpp-rule-form" class="grid grid-cols-2 md:grid-cols-4 gap-2"><select id="hpp-rule-component" class="border rounded-lg p-2 text-sm"><option value="potong">Potong</option><option value="jahit">Jahit</option><option value="aplikasi">Sablon / Aplikasi</option><option value="packing">Packing</option><option value="overhead">Overhead</option><option value="finishing">Finishing</option><option value="aksesoris">Aksesori</option></select><select id="hpp-rule-material" class="border rounded-lg p-2 text-sm"><option value="">Pilih bahan (untuk tarif Jahit)</option><option value="cotton">Cotton</option><option value="poliester">Poliester</option><option value="jersey">Jersey</option></select><select id="hpp-rule-app" class="border rounded-lg p-2 text-sm"><option value="*">Semua / Umum</option><option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option></select><select id="hpp-rule-category" class="border rounded-lg p-2 text-sm"><option value="">Semua kategori</option><option>Bayi</option><option>Anak-anak</option><option>Dewasa</option></select><select id="hpp-rule-size" class="border rounded-lg p-2 text-sm"><option value="">Semua ukuran</option><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>3XL</option><option>4XL</option></select><select id="hpp-rule-sleeve" class="border rounded-lg p-2 text-sm"><option value="">Semua lengan</option><option>Pendek</option><option>3/4</option><option>Panjang</option></select><input id="hpp-rule-amount" type="number" min="0" required placeholder="Tarif / pcs (Rp)" class="border rounded-lg p-2 text-sm"><input id="hpp-rule-notes" placeholder="Catatan" class="border rounded-lg p-2 text-sm"><button class="bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Tarif</button></form>
     <div class="overflow-x-auto"><table class="w-full text-xs min-w-[520px]"><thead><tr class="bg-slate-50"><th class="p-2">Aplikasi</th><th class="p-2">Komponen</th><th class="p-2">Berlaku untuk</th><th class="p-2 text-right">Tarif</th><th></th></tr></thead><tbody id="hpp-rule-rows"></tbody></table></div></div>
   <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">4. Simulasi HPP per Ukuran</h3><div class="grid grid-cols-2 md:grid-cols-5 gap-2"><select id="hpp-preview-material" class="border rounded-lg p-2 text-sm"></select><select id="hpp-preview-category" class="border rounded-lg p-2 text-sm"><option>Bayi</option><option>Anak-anak</option><option>Dewasa</option></select><select id="hpp-preview-size" class="border rounded-lg p-2 text-sm"><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>3XL</option><option>4XL</option></select><select id="hpp-preview-sleeve" class="border rounded-lg p-2 text-sm"><option>Pendek</option><option>3/4</option><option>Panjang</option></select><select id="hpp-preview-app" class="border rounded-lg p-2 text-sm"><option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option></select></div><div id="hpp-preview-result" class="bg-slate-50 border rounded-xl p-4 text-sm">Pilih bahan dan ukuran untuk simulasi.</div></div>
 </section>
@@ -1616,27 +1616,26 @@
     </div>
 
     
-<div id="modalProjectSewingRate" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-xl rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Master Tarif Jahit per Komponen</b><button type="button" onclick="closeModal('modalProjectSewingRate')">✕</button></div><form onsubmit="handleSaveProjectSewingRate(event)" class="space-y-3 text-xs"><div class="grid grid-cols-2 gap-3"><label>Kategori Produk<input id="psr-category" required placeholder="Jersey / Kaos / Kemeja" class="w-full border rounded-lg p-2 mt-1"></label><label>Tipe Komponen<input id="psr-type" required placeholder="Atasan / Celana / Utuh" class="w-full border rounded-lg p-2 mt-1"></label><label class="col-span-2">Nama Komponen<input id="psr-name" required placeholder="Atasan Jersey" class="w-full border rounded-lg p-2 mt-1"></label><label class="col-span-2">Tarif Jahit / Pcs<input id="psr-rate" type="number" min="0" step="100" required class="w-full border rounded-lg p-2 mt-1"></label></div><p class="text-[10px] text-slate-500">Tarif baru tidak mengubah tarif snapshot komponen yang sudah dibuat.</p><div class="flex justify-end"><button class="bg-violet-600 text-white rounded-lg px-4 py-2 font-bold">Simpan Tarif</button></div></form><div id="project-sewing-rates-list" class="mt-4 border-t pt-3 space-y-2 text-xs"></div></div></div>
+<div id="modalProjectSewingRate" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-xl rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Tarif Jahit Bersama</b><button type="button" onclick="closeModal('modalProjectSewingRate')">✕</button></div><p class="text-xs text-slate-500">Tarif Project Order mengikuti master HPP yang sama dengan Reguler dan Order Komunitas. Tidak ada tarif khusus Project Order.</p><div id="project-sewing-rates-list" class="mt-4 border-t pt-3 space-y-2 text-xs"></div><div class="flex justify-end mt-4"><button type="button" onclick="closeModal('modalProjectSewingRate')" class="bg-slate-800 text-white rounded-lg px-4 py-2 font-bold">Tutup</button></div></div></div>
 <div id="modalProjectSewingComponent" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-xl rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Atur Komponen Jahit Project Order</b><button type="button" onclick="closeModal('modalProjectSewingComponent')">✕</button></div><form onsubmit="handleSaveProjectSewingComponent(event)" class="space-y-3 text-xs"><label class="block">Project Order / Produk<select id="psc-product" required class="w-full border rounded-lg p-2 mt-1"></select></label><label class="block">Tarif Komponen<select id="psc-rate" required onchange="previewProjectSewingRate()" class="w-full border rounded-lg p-2 mt-1"></select></label><div class="grid grid-cols-2 gap-3"><label>Qty Berbayar<input id="psc-paid" type="number" min="0" value="0" required class="w-full border rounded-lg p-2 mt-1"></label><label>Qty Bonus<input id="psc-bonus" type="number" min="0" value="0" required class="w-full border rounded-lg p-2 mt-1"></label></div><div class="rounded-lg bg-violet-50 p-3 flex justify-between"><span>Tarif snapshot / pcs</span><b id="psc-rate-preview">Rp0</b></div><div class="flex justify-end"><button class="bg-violet-600 text-white rounded-lg px-4 py-2 font-bold">Simpan Komponen</button></div></form></div></div>
 <div id="modalProjectSewingAssignment" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-lg rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Pembagian Komponen ke Penjahit</b><button type="button" onclick="closeModal('modalProjectSewingAssignment')">✕</button></div><form onsubmit="handleSaveProjectSewingAssignment(event)" class="space-y-3 text-xs"><label class="block">Komponen<select id="psa-component" required class="w-full border rounded-lg p-2 mt-1"></select></label><label class="block">Penjahit<select id="psa-employee" required class="w-full border rounded-lg p-2 mt-1"></select></label><label class="block">Jumlah Dibagikan (pcs)<input id="psa-qty" type="number" min="1" required class="w-full border rounded-lg p-2 mt-1"></label><label class="block">Catatan<input id="psa-note" class="w-full border rounded-lg p-2 mt-1"></label><div class="flex justify-end"><button class="bg-blue-600 text-white rounded-lg px-4 py-2 font-bold">Simpan Pembagian</button></div></form></div></div>
 <div id="modalProjectSewingCompletion" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-lg rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Laporan Selesai Jahit Bertahap</b><button type="button" onclick="closeModal('modalProjectSewingCompletion')">✕</button></div><form onsubmit="handleSaveProjectSewingCompletion(event)" class="space-y-3 text-xs"><label class="block">Penugasan<select id="psd-assignment" required class="w-full border rounded-lg p-2 mt-1"></select></label><div class="grid grid-cols-2 gap-3"><label>Qty Selesai<input id="psd-qty" type="number" min="1" required class="w-full border rounded-lg p-2 mt-1"></label><label>Tanggal<input id="psd-date" type="date" required class="w-full border rounded-lg p-2 mt-1"></label></div><label class="block">Catatan<input id="psd-note" class="w-full border rounded-lg p-2 mt-1"></label><div class="flex justify-end"><button class="bg-emerald-600 text-white rounded-lg px-4 py-2 font-bold">Simpan Hasil Jahit</button></div></form></div></div>
 <div id="modalPieceworkRates" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4">
         <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
             <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
-                <div><h3 class="font-bold text-sm">Pengaturan Tarif Borongan Jahit</h3><p class="text-[10px] text-slate-300 mt-1">Tarif baru berlaku untuk catatan hasil kerja berikutnya.</p></div>
+                <div><h3 class="font-bold text-sm">Tarif Jahit Bersama</h3><p class="text-[10px] text-slate-300 mt-1">Berlaku untuk semua alur produksi.</p></div>
                 <button type="button" onclick="closeModal('modalPieceworkRates')" class="text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <form onsubmit="handleSavePieceworkRates(event)" class="p-5 space-y-4 overflow-y-auto">
+            <div class="p-5 space-y-4 overflow-y-auto">
                 <div class="overflow-x-auto"><table class="w-full text-xs">
-                    <thead class="bg-slate-50"><tr><th class="p-3 text-left">Jenis Aplikasi</th><th class="p-3 text-left">Divisi</th><th class="p-3">Tarif / Pcs (Rp)</th><th class="p-3">Aktif</th></tr></thead>
+                    <thead class="bg-slate-50"><tr><th class="p-3 text-left">Bahan</th><th class="p-3">Tarif / Pcs (Rp)</th><th class="p-3">Sumber Pengaturan</th></tr></thead>
                     <tbody id="piecework-rates-body"></tbody>
                 </table></div>
-                <p class="text-[10px] text-slate-500">Tarif awal Rp4.000/pcs sesuai tarif default Jahit ONPOINT. Sesuaikan masing-masing jenis pekerjaan sebelum pencatatan pertama.</p>
+                <p class="text-[10px] text-slate-500">Perubahan tarif hanya dilakukan satu kali melalui menu HPP. Tarif ini otomatis dipakai oleh Reguler, Project Order, dan Order Komunitas.</p>
                 <div class="flex justify-end gap-2 border-t pt-3">
-                    <button type="button" onclick="closeModal('modalPieceworkRates')" class="px-4 py-2 bg-slate-100 rounded-lg font-bold text-xs">Batal</button>
-                    <button class="px-4 py-2 bg-brand-600 text-white rounded-lg font-bold text-xs">Simpan Tarif</button>
+                    <button type="button" onclick="closeModal('modalPieceworkRates')" class="px-4 py-2 bg-slate-100 rounded-lg font-bold text-xs">Tutup</button>
                 </div>
-            </form>
+            </div>
         </div>
     </div>
     <div id="modalPieceworkCompletion" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4">
@@ -1646,7 +1645,7 @@
                 <button type="button" onclick="closeModal('modalPieceworkCompletion')" class="text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <form onsubmit="handleSavePieceworkCompletion(event)" class="p-5 space-y-3 text-xs overflow-y-auto">
-                <label class="block font-semibold">Order Reguler<select id="pw-order" required class="w-full border p-2.5 rounded-lg mt-1 bg-white"></select></label>
+                <label class="block font-semibold">Order Reguler<select id="pw-order" required onchange="refreshPieceworkForm()" class="w-full border p-2.5 rounded-lg mt-1 bg-white"></select></label>
                 <label class="block font-semibold">Produk / Referensi (opsional)<input id="pw-product" maxlength="120" class="w-full border p-2.5 rounded-lg mt-1" placeholder="Contoh: Kaos hitam, lengan pendek"></label>
                 <div class="grid grid-cols-2 gap-3">
                     <label class="block font-semibold">Jenis Aplikasi<select id="pw-app" onchange="refreshPieceworkForm()" class="w-full border p-2.5 rounded-lg mt-1 bg-white"><option>Sablon DTF</option><option>Jersey</option><option>Sablon Plastisol</option><option>Bordir</option></select></label>
@@ -5001,6 +5000,16 @@
             showToast('Borongan Sablon berhasil ditambahkan.', 'success');
         }
 
+        function onpointMaterialGroup(raw){
+          const value=String(raw||'').toLowerCase();
+          if(/polyester|poliester|(^|[^a-z])pe([^a-z]|$)/.test(value))return 'poliester';
+          if(/jersey|dry\s*-?\s*fit|drifit/.test(value))return 'jersey';
+          if(/cotton|katun|combed|carded/.test(value))return 'cotton';
+          return '';
+        }
+        function onpointMaterialLabel(group){
+          return ({cotton:'Cotton',poliester:'Poliester',jersey:'Jersey'})[group]||'Bahan tidak dikenali';
+        }
         let projectSewingRates=[], projectSewingComponents=[], projectSewingAssignments=[], projectSewingCompletions=[], projectSewingEmployees=[];
         const projectSewingMissing=e=>e&&(e.code==='42P01'||e.code==='PGRST205');
         const projectSewingId=(prefix)=>prefix+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
@@ -5014,8 +5023,8 @@
         async function loadProjectSewingData(){
           const role=String(appData.role||'').toLowerCase();
           const rateQuery=role==='produksi'
-            ?supabaseClient.from('sewing_rate_catalog').select('rate_id,product_category,component_type,component_name,is_active')
-            :supabaseClient.from('sewing_rate_catalog').select('*');
+            ?supabaseClient.from('v_production_shared_rate_options').select('cost_rule_id,material_group,active').eq('cost_component','jahit').order('material_group')
+            :supabaseClient.from('v_onpoint_shared_production_rates').select('cost_rule_id,material_group,rate_amount,active').eq('cost_component','jahit').order('material_group');
           const componentQuery=role==='produksi'
             ?supabaseClient.from('v_project_sewing_components_worklist').select('*')
             :supabaseClient.from('project_order_sewing_components').select('*');
@@ -5029,7 +5038,16 @@
           if(employeeResult.error&&!projectSewingMissing(employeeResult.error))throw sbError(employeeResult.error,'Gagal memuat daftar penjahit aktif.');
           if(!employeeResult.error)projectSewingEmployees=(employeeResult.data||[]).map(x=>({id:x.employee_id,name:x.name||'',type:x.division||'Jahit',active:x.active!==false}));
           for(let i=0;i<results.length;i++) if(results[i].error&&!projectSewingMissing(results[i].error)) throw sbError(results[i].error,'Gagal memuat '+names[i]+'.');
-          projectSewingRates=results[0].error?[]:(results[0].data||[]);
+          projectSewingRates=results[0].error?[]:(results[0].data||[]).map(r=>({
+            rate_id:r.material_group,
+            cost_rule_id:r.cost_rule_id,
+            material_group:r.material_group,
+            product_category:onpointMaterialLabel(r.material_group),
+            component_type:'Jahit',
+            component_name:'Jahit '+onpointMaterialLabel(r.material_group),
+            rate_per_piece:Number(r.rate_amount||0),
+            is_active:r.active!==false
+          }));
           projectSewingComponents=results[1].error?[]:(results[1].data||[]);
           projectSewingAssignments=results[2].error?[]:(results[2].data||[]);
           projectSewingCompletions=results[3].error?[]:(results[3].data||[]);
@@ -5065,46 +5083,61 @@
           }).join('');
         }
         function getActiveProjectSewingRates(){
-          const today=new Date().toISOString().slice(0,10);
-          return projectSewingRates.filter(r=>r.is_active!==false&&(!r.effective_from||String(r.effective_from).slice(0,10)<=today)&&(!r.effective_until||String(r.effective_until).slice(0,10)>=today));
+          return projectSewingRates.filter(r=>r.is_active!==false);
         }
         function openProjectSewingRateModal(){
-          if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat mengelola master tarif jahit.','error');
-          document.getElementById('psr-category').value='Jersey';document.getElementById('psr-type').value='Atasan';document.getElementById('psr-name').value='Atasan Jersey';document.getElementById('psr-rate').value='';
-          document.getElementById('project-sewing-rates-list').innerHTML=projectSewingRates.map(r=>'<div class="flex justify-between border-b pb-2"><span><b>'+pwEsc(r.component_name)+'</b><span class="text-slate-400"> · '+pwEsc(r.product_category)+' / '+pwEsc(r.component_type)+'</span></span><b>'+formatRp(r.rate_per_piece)+'</b></div>').join('')||'<p class="text-slate-400">Belum ada tarif komponen.</p>';
+          if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat melihat master tarif.','error');
+          const rows=projectSewingRates.map(r=>'<div class="flex justify-between border-b pb-2"><span><b>'+pwEsc(r.product_category)+'</b><span class="text-slate-400"> · tarif Jahit bersama</span></span><b>'+formatRp(r.rate_per_piece)+'</b></div>').join('');
+          document.getElementById('project-sewing-rates-list').innerHTML=rows||'<p class="text-slate-400">Tarif Jahit belum diatur. Buka menu HPP.</p>';
           openModal('modalProjectSewingRate');
         }
         async function handleSaveProjectSewingRate(ev){
-          ev.preventDefault();if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Akses ditolak.','error');
-          const category=document.getElementById('psr-category').value.trim(),type=document.getElementById('psr-type').value.trim(),name=document.getElementById('psr-name').value.trim(),rate=Number(document.getElementById('psr-rate').value);
-          if(!category||!type||!name||!Number.isFinite(rate)||rate<0)return showToast('Lengkapi data tarif dengan benar.','error');
-          const id='SR-'+[category,type,name].join('-').toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'');
-          const {error}=await supabaseClient.from('sewing_rate_catalog').upsert({rate_id:id,product_category:category,component_type:type,component_name:name,rate_per_piece:rate,effective_from:new Date().toISOString().slice(0,10),is_active:true,updated_at:new Date().toISOString()},{onConflict:'rate_id'});
-          if(error){
-            if(projectSewingMissing(error))return showToast('Tabel Master Tarif belum tersedia di database. Skema Project Order perlu dimigrasikan terlebih dahulu. Tidak ada tarif yang tersimpan.','error');
-            return showToast('Gagal menyimpan tarif: '+error.message,'error');
-          }
-          await loadProjectSewingData();openProjectSewingRateModal();showToast('Master tarif komponen tersimpan.','success');
+          ev?.preventDefault?.();
+          return showToast('Tarif Jahit hanya dapat diubah dari menu HPP. Tarif ini berlaku untuk semua jenis order.','info');
+        }
+        function refreshProjectSewingRateOptions(){
+          const product=projectSewingProductIndex().get(String(document.getElementById('psc-product')?.value||''));
+          const group=onpointMaterialGroup(product?.fabric||product?.material||product?.bahan);
+          const rate=projectSewingRates.find(r=>r.material_group===group&&r.is_active!==false);
+          const select=document.getElementById('psc-rate');
+          if(select)select.innerHTML=rate
+            ?'<option value="'+pwEsc(rate.material_group)+'">'+pwEsc(rate.product_category)+' — '+formatRp(rate.rate_per_piece)+'/pcs</option>'
+            :'<option value="">Tarif untuk bahan '+pwEsc(onpointMaterialLabel(group))+' belum diatur di HPP</option>';
+          previewProjectSewingRate();
         }
         function openProjectSewingComponentModal(){
           if(!['owner','cs'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Owner/CS yang dapat mengatur komponen.','error');
           const products=projectSewingProductIndex(),opts=[...products.entries()];
           if(!opts.length)return showToast('Belum ada produk Project Order. Simpan Project Order terlebih dahulu.','error');
-          if(!getActiveProjectSewingRates().length)return showToast('Buat Master Tarif Jahit terlebih dahulu.','error');
           document.getElementById('psc-product').innerHTML=opts.map(([id,p])=>'<option value="'+pwEsc(id)+'">'+pwEsc(p.orderId)+' · '+pwEsc(p.name)+' ('+Number(p.qtyTotal||0)+' pcs)</option>').join('');
-          document.getElementById('psc-rate').innerHTML=getActiveProjectSewingRates().map(r=>'<option value="'+pwEsc(r.rate_id)+'">'+pwEsc(r.product_category)+' · '+pwEsc(r.component_name)+' — '+formatRp(r.rate_per_piece)+'/pcs</option>').join('');
-          document.getElementById('psc-paid').value='0';document.getElementById('psc-bonus').value='0';previewProjectSewingRate();openModal('modalProjectSewingComponent');
+          document.getElementById('psc-product').onchange=refreshProjectSewingRateOptions;
+          refreshProjectSewingRateOptions();
+          document.getElementById('psc-paid').value='0';document.getElementById('psc-bonus').value='0';openModal('modalProjectSewingComponent');
         }
-        function previewProjectSewingRate(){const r=projectSewingRates.find(x=>String(x.rate_id)===String(document.getElementById('psc-rate')?.value));const el=document.getElementById('psc-rate-preview');if(el)el.textContent=r?formatRp(r.rate_per_piece):'Rp0';}
+        function previewProjectSewingRate(){
+          const group=document.getElementById('psc-rate')?.value;
+          const r=projectSewingRates.find(x=>String(x.material_group)===String(group));
+          const el=document.getElementById('psc-rate-preview');
+          if(el)el.textContent=r?formatRp(r.rate_per_piece):'Tarif belum tersedia';
+        }
         async function handleSaveProjectSewingComponent(ev){
-          ev.preventDefault();const productId=document.getElementById('psc-product').value,rate=projectSewingRates.find(x=>String(x.rate_id)===String(document.getElementById('psc-rate').value)),paid=Number(document.getElementById('psc-paid').value),bonus=Number(document.getElementById('psc-bonus').value),product=projectSewingProductIndex().get(String(productId));
-          if(!product||!rate||!Number.isInteger(paid)||!Number.isInteger(bonus)||paid<0||bonus<0||paid+bonus<1)return showToast('Periksa produk dan jumlah komponen.','error');
-          if(projectSewingComponents.some(x=>String(x.product_id)===String(productId)&&String(x.rate_id)===String(rate.rate_id)))return showToast('Komponen dengan tarif ini sudah dibuat untuk produk tersebut.','error');
+          ev.preventDefault();
+          const productId=document.getElementById('psc-product').value;
+          const group=document.getElementById('psc-rate').value;
+          const rate=projectSewingRates.find(x=>String(x.material_group)===String(group));
+          const paid=Number(document.getElementById('psc-paid').value);
+          const bonus=Number(document.getElementById('psc-bonus').value);
+          const product=projectSewingProductIndex().get(String(productId));
+          const productGroup=onpointMaterialGroup(product?.fabric||product?.material||product?.bahan);
+          if(!product||!rate||rate.material_group!==productGroup||!Number.isInteger(paid)||!Number.isInteger(bonus)||paid<0||bonus<0||paid+bonus<1)
+            return showToast('Bahan produk harus cocok dengan tarif HPP dan jumlah komponen harus valid.','error');
+          if(projectSewingComponents.some(x=>String(x.product_id)===String(productId)))
+            return showToast('Komponen jahit untuk produk ini sudah dibuat.','error');
           if(paid+bonus>Number(product.qtyTotal||0))return showToast('Qty komponen tidak boleh melebihi qty produk.','error');
-          const row={component_id:projectSewingId('PSC'),product_id:productId,component_name:rate.component_name,component_type:rate.component_type,paid_qty:paid,bonus_qty:bonus,rate_id:rate.rate_id,rate_snapshot:Number(rate.rate_per_piece),rate_snapshot_at:new Date().toISOString(),rate_source:'DEFAULT'};
+          const row={component_id:projectSewingId('PSC'),product_id:productId,component_name:'Jahit '+onpointMaterialLabel(productGroup),component_type:'Jahit',paid_qty:paid,bonus_qty:bonus,rate_id:null,rate_snapshot:Number(rate.rate_per_piece),material_group_snapshot:productGroup,rate_snapshot_at:new Date().toISOString(),rate_source:'DEFAULT'};
           const {error}=await supabaseClient.from('project_order_sewing_components').insert(row);
           if(error)return showToast('Gagal menyimpan komponen: '+error.message,'error');
-          closeModal('modalProjectSewingComponent');await loadProjectSewingData();showToast('Komponen jahit tersimpan dengan tarif snapshot.','success');
+          closeModal('modalProjectSewingComponent');await loadProjectSewingData();showToast('Komponen jahit tersimpan memakai tarif HPP bersama.','success');
         }
         function openProjectSewingAssignmentModal(){
           if(!['owner','cs'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Owner/CS yang dapat membagi pekerjaan.','error');
@@ -5172,8 +5205,8 @@ async function loadPieceworkData() {
             if (role !== 'owner' && role !== 'produksi') return;
 
             var rateQuery = role === 'owner'
-                ? supabaseClient.from('production_piecework_rates').select('*').order('application_type')
-                : supabaseClient.from('v_production_piecework_rate_options').select('application_type,division,active').order('application_type');
+                ? supabaseClient.from('v_onpoint_shared_production_rates').select('cost_rule_id,material_group,rate_amount,active').eq('cost_component','jahit').order('material_group')
+                : supabaseClient.from('v_production_shared_rate_options').select('cost_rule_id,material_group,active').eq('cost_component','jahit').order('material_group');
 
             var employeeQuery = role === 'owner'
                 ? supabaseClient.from('employees').select('employee_id,name,division,rate_per_piece,active').order('name')
@@ -5188,7 +5221,15 @@ async function loadPieceworkData() {
             if (results[1].error) throw sbError(results[1].error, 'Gagal membaca daftar karyawan aktif.');
             if (results[2].error) throw sbError(results[2].error, 'Gagal membaca periode gaji.');
 
-            pieceworkRates = results[0].data || [];
+            pieceworkRates = (results[0].data || []).map(function (rate) {
+                return {
+                    cost_rule_id: rate.cost_rule_id,
+                    material_group: rate.material_group,
+                    rate_per_piece: Number(rate.rate_amount || 0),
+                    active: rate.active !== false,
+                    division: 'Jahit'
+                };
+            });
             pieceworkEmployees = (results[1].data || []).map(function (employee) {
                 return {
                     id: employee.employee_id,
@@ -5261,52 +5302,27 @@ async function loadPieceworkData() {
             }).join('');
         }
         function openPieceworkRateModal() {
-            if (String(appData.role || '').toLowerCase() !== 'owner') return showToast('Hanya Owner yang dapat mengubah tarif borongan.', 'error');
+            if (String(appData.role || '').toLowerCase() !== 'owner') return showToast('Hanya Owner yang dapat melihat tarif bersama.', 'error');
             var body = document.getElementById('piecework-rates-body');
             if (!body) return;
-            body.innerHTML = PIECEWORK_MAP.map(function (entry, index) {
-                var application = entry[0];
-                var division = entry[1];
-                var existing = pieceworkRates.find(function (rate) {
-                    return rate.application_type === application && rate.division === division;
-                });
-                var value = existing ? Number(existing.rate_per_piece || 0) : 4000;
-                var active = !existing || existing.active !== false;
-                return '<tr class="border-t">' +
-                    '<td class="p-3 font-semibold">' + pwEsc(application) + '</td>' +
-                    '<td class="p-3">' + pwEsc(division) + '</td>' +
-                    '<td class="p-3"><input id="pw-rate-' + index + '" type="number" min="0" step="1" required value="' + value + '" class="w-full min-w-[120px] border rounded-lg p-2 text-right"></td>' +
-                    '<td class="p-3 text-center"><input id="pw-active-' + index + '" type="checkbox" ' + (active ? 'checked' : '') + '></td>' +
-                    '</tr>';
+            body.innerHTML = ['cotton','poliester','jersey'].map(function (group) {
+                var rate = pieceworkRates.find(function (item) { return item.material_group === group && item.active !== false; });
+                return '<tr class="border-t"><td class="p-3 font-semibold">' + pwEsc(onpointMaterialLabel(group)) + '</td>' +
+                    '<td class="p-3 text-right">' + (rate ? formatRp(rate.rate_per_piece) : 'Belum diatur') + '</td>' +
+                    '<td class="p-3">Bersumber dari HPP</td></tr>';
             }).join('');
             openModal('modalPieceworkRates');
         }
         async function handleSavePieceworkRates(event) {
-            event.preventDefault();
-            if (String(appData.role || '').toLowerCase() !== 'owner') return showToast('Akses ditolak.', 'error');
-            var rows = PIECEWORK_MAP.map(function (entry, index) {
-                var application = entry[0];
-                var division = entry[1];
-                return {
-                    rate_id: 'PWR-' + application.replace(/[^A-Za-z0-9]/g, '').toUpperCase() + '-' + division.toUpperCase(),
-                    application_type: application,
-                    division: division,
-                    rate_per_piece: Number(document.getElementById('pw-rate-' + index).value),
-                    active: !!document.getElementById('pw-active-' + index).checked,
-                    updated_at: new Date().toISOString()
-                };
-            });
-            if (rows.some(function (row) { return !Number.isFinite(row.rate_per_piece) || row.rate_per_piece < 0; })) {
-                return showToast('Tarif harus berupa angka nol atau lebih.', 'error');
-            }
-            var result = await supabaseClient.from('production_piecework_rates').upsert(rows, { onConflict: 'application_type,division' });
-            if (result.error) return showToast('Gagal menyimpan tarif: ' + result.error.message, 'error');
-            closeModal('modalPieceworkRates');
-            await loadPieceworkData();
-            showToast('Master tarif Jahit berhasil diperbarui.', 'success');
+            event?.preventDefault?.();
+            return showToast('Tarif Jahit tidak diubah dari menu Payroll. Silakan kelola satu kali melalui menu HPP.','info');
         }
         function refreshPieceworkForm() {
-            var application = document.getElementById('pw-app') ? document.getElementById('pw-app').value : '';
+            var orderId=document.getElementById('pw-order')?.value;
+            var order=(appData.orders||[]).find(function(item){
+                return String(item.id||item.orderId||item.order_id)===String(orderId);
+            });
+            var material=onpointMaterialGroup(order?.kain||order?.fabric||order?.material||order?.bahan);
             var employees = pieceworkEmployees.filter(function (employee) {
                 return employee.active !== false && String(employee.type || '').toLowerCase() === 'jahit';
             });
@@ -5317,15 +5333,14 @@ async function loadPieceworkData() {
                 }).join('') || '<option value="">Belum ada karyawan Jahit aktif</option>';
             }
             var rate = pieceworkRates.find(function (item) {
-                return item.application_type === application && item.division === 'Jahit' && item.active !== false;
+                return item.material_group === material && item.active !== false;
             });
             var preview = document.getElementById('pw-preview');
             if (preview) {
-                if (String(appData.role || '').toLowerCase() === 'produksi') {
-                    preview.innerText = rate ? 'Tarif tersedia · dikelola Owner' : 'Tarif belum diatur Owner';
-                } else {
-                    preview.innerText = rate ? formatRp(Number(rate.rate_per_piece || 0)) + ' / pcs' : 'Tarif belum diatur Owner';
-                }
+                if (!material) preview.innerText = 'Bahan order tidak dikenali. Periksa data bahan order.';
+                else if (!rate) preview.innerText = 'Tarif Jahit bahan ' + onpointMaterialLabel(material) + ' belum diatur di HPP.';
+                else if (String(appData.role || '').toLowerCase() === 'produksi') preview.innerText = 'Tarif tersedia · dikelola Owner';
+                else preview.innerText = formatRp(Number(rate.rate_per_piece || 0)) + ' / pcs · ' + onpointMaterialLabel(material);
             }
         }
         function refreshPieceworkPeriod() {
@@ -5388,8 +5403,9 @@ async function openPieceworkCompletionModal() {
                 return String(item.id || item.orderId || item.order_id) === String(orderId);
             });
             var period = completedDate ? getPieceworkPeriodForDate(completedDate) : null;
+            var materialGroup = onpointMaterialGroup(order?.kain || order?.fabric || order?.material || order?.bahan);
             var rate = pieceworkRates.find(function (item) {
-                return item.application_type === application && item.division === 'Jahit' && item.active !== false;
+                return item.material_group === materialGroup && item.active !== false;
             });
 
             if (!orderId || !order || String(order.orderType || order.order_type || 'REGULAR').toUpperCase() !== 'REGULAR') {
@@ -5397,7 +5413,7 @@ async function openPieceworkCompletionModal() {
             }
             // Re-check the authoritative database order type; do not rely only on the browser order cache.
             var orderCheck = await supabaseClient.from('orders')
-                .select('order_id,order_type')
+                .select('order_id,order_type,kain')
                 .eq('order_id', orderId)
                 .maybeSingle();
             if (orderCheck.error) return showToast('Gagal memverifikasi jenis order: ' + orderCheck.error.message, 'error');
@@ -5407,7 +5423,7 @@ async function openPieceworkCompletionModal() {
             if (!employee || employee.active === false || String(employee.type || '').toLowerCase() !== 'jahit') {
                 return showToast('Pilih karyawan Jahit aktif.', 'error');
             }
-            if (!rate) return showToast('Tarif aktif untuk jenis pekerjaan ini belum diatur Owner.', 'error');
+            if (!materialGroup || !rate) return showToast('Tarif Jahit untuk bahan order belum diatur di HPP.', 'error');
             if (!Number.isInteger(qty) || qty < 1) return showToast('Qty selesai harus berupa bilangan bulat minimal 1.', 'error');
             if (!period) return showToast('Tanggal selesai harus berada dalam periode payroll yang masih terbuka.', 'error');
 
