@@ -98,3 +98,14 @@ with tempfile.TemporaryDirectory() as tmp:
             print(result.stderr)
             sys.exit(result.returncode)
 print(f"PASS: {len(parser.items)} inline JavaScript blocks parsed by Node.js")
+
+sync_start = source.index("async function syncJahitPayroll()")
+sync_end = source.index("async function syncSablonCommunityPayroll()", sync_start)
+legacy_payroll_sync = source[sync_start:sync_end]
+if "v_onpoint_shared_production_rates" not in legacy_payroll_sync:
+    sys.exit("FAIL: legacy sewing payroll must use shared HPP material tariffs")
+if "employee.rate" in legacy_payroll_sync:
+    sys.exit("FAIL: legacy sewing payroll must not fall back to an employee-specific rate")
+if "unclassifiedOrders" not in legacy_payroll_sync:
+    sys.exit("FAIL: legacy sewing payroll must stop on unknown material classifications")
+print("PASS: legacy sewing payroll uses shared material tariffs and fails closed on unknown fabric")
