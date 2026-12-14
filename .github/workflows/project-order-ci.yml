@@ -4,6 +4,7 @@ on:
     branches:
       - main
       - release/onpoint-unified-2026-12-14
+      - feature/shared-production-rates
   pull_request:
     branches:
       - main
