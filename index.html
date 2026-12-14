@@ -2729,6 +2729,9 @@
             if (tabId === 'crm') renderCRM();
             if (tabId === 'design-center') renderDesignCenter();
             if (tabId === 'total-produksi') renderProductionSummary();
+            if (tabId === 'produksi-kanban' && ['owner', 'produksi'].includes(String(appData.role || '').toLowerCase())) {
+                loadPieceworkData().catch(err => showToast('Gagal memuat data borongan: ' + err.message, 'error'));
+            }
             if (tabId === 'gaji-karyawan') { loadPayrollData().catch(err => showToast('Gagal memuat payroll: ' + err.message, 'error')); }
         }
 
@@ -4187,6 +4190,17 @@
          * payroll_payments(payment_id,payroll_item_id,payment_date,payer_name,amount,method,note,created_by,created_at)
          * =======================================================*/
         let payrollLoaded = false;
+        const PIECEWORK_MAP = [
+            ['Sablon DTF', 'Jahit'],
+            ['Jersey', 'Jahit'],
+            ['Sablon Plastisol', 'Jahit'],
+            ['Bordir', 'Jahit']
+        ];
+        let pieceworkRates = [];
+        let pieceworkCompletions = [];
+        let pieceworkEmployees = [];
+        let pieceworkPeriods = [];
+        let pieceworkActivePeriodId = '';
 
         async function loadPayrollData() {
             if (String(appData.role || '').toLowerCase() !== 'owner') return;
@@ -4218,6 +4232,8 @@
             }
             payrollLoaded = true;
             renderPayroll();
+            try { await loadPieceworkData(); }
+            catch (err) { console.error('Gagal memuat ledger borongan:', err); }
         }
 
         function getActivePayrollPeriod() {
@@ -4288,9 +4304,10 @@
                     const p = getPayrollPaidFor(period.period_id, e.id);
                     const r = Math.max(0, t - p);
                     const st = payrollStatus(t, p);
-                    const action = r > 0 && periodOpen
-                        ? `<button onclick="openPayrollPaymentModal('${e.id}')" class="px-2 py-1.5 bg-emerald-100 text-emerald-700 rounded-lg font-bold">Bayar</button>`
-                        : '';
+                    const action = `<div class="flex justify-center gap-1 flex-wrap">
+                        <button onclick="openPayrollBreakdown('${e.id}')" class="px-2 py-1.5 bg-blue-100 text-blue-700 rounded-lg font-bold">Rincian</button>
+                        ${r > 0 && periodOpen ? `<button onclick="openPayrollPaymentModal('${e.id}')" class="px-2 py-1.5 bg-emerald-100 text-emerald-700 rounded-lg font-bold">Bayar</button>` : ''}
+                    </div>`;
                     return `<tr>
                         <td class="p-3 font-bold">${e.name}</td>
                         <td class="p-3">${e.type}</td>
@@ -4312,6 +4329,7 @@
         function selectPayrollPeriod(id) {
             appData.activePayrollPeriodId = id;
             renderPayroll();
+            loadPieceworkData().catch(err => console.error('Gagal memuat borongan periode:', err));
         }
 
         function openEmployeeModal() {
@@ -4423,80 +4441,506 @@
             showToast('Periode berhasil ditutup.', 'success');
         }
 
-        async function syncJahitPayroll() {
-            const p = getActivePayrollPeriod();
-            if (!p || String(p.status).toUpperCase() !== 'OPEN') return showToast('Pilih periode yang masih terbuka.', 'error');
+        function pwEsc(value) {
+            return String(value ?? '').replace(/[&<>"']/g, function (ch) {
+                return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch];
+            });
+        }
 
-            const jahit = appData.employees.filter(e => e.active !== false && String(e.type).toLowerCase() === 'jahit');
-            if (!jahit.length) return showToast('Tambahkan karyawan divisi Jahit terlebih dahulu.', 'error');
+        function pwLocalDateValue() {
+            var now = new Date();
+            return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        }
 
-            let emp = jahit[0];
-            if (jahit.length > 1) {
-                const list = jahit.map((e, i) => `${i + 1}. ${e.name}`).join('\n');
-                const answer = prompt('Pilih karyawan Jahit yang menerima borongan untuk periode ini:\n\n' + list, '1');
-                if (answer === null) return;
-                const idx = Number(answer) - 1;
-                if (!jahit[idx]) return showToast('Pilihan karyawan tidak valid.', 'error');
-                emp = jahit[idx];
+        function pwIsMissingRelation(error) {
+            return !!error && (error.code === '42P01' || error.code === 'PGRST205');
+        }
+
+        function getPieceworkPeriodForDate(dateValue) {
+            var role = String(appData.role || '').toLowerCase();
+            var periods = role === 'produksi' ? pieceworkPeriods : (appData.payrollPeriods || pieceworkPeriods);
+            return (periods || []).find(function (period) {
+                return String(period.status || '').toUpperCase() === 'OPEN' &&
+                    String(dateValue) >= String(period.start_date).slice(0, 10) &&
+                    String(dateValue) <= String(period.end_date).slice(0, 10);
+            }) || null;
+        }
+
+        async function loadPieceworkData() {
+            var role = String(appData.role || '').toLowerCase();
+            if (role !== 'owner' && role !== 'produksi') return;
+
+            var rateQuery = role === 'owner'
+                ? supabaseClient.from('production_piecework_rates').select('*').order('application_type')
+                : supabaseClient.from('v_production_piecework_rate_options').select('application_type,division,active').order('application_type');
+
+            var employeeQuery = role === 'owner'
+                ? supabaseClient.from('employees').select('employee_id,name,division,rate_per_piece,active').order('name')
+                : supabaseClient.from('v_project_sewing_active_employees').select('employee_id,name,division,active').eq('active', true).order('name');
+
+            var periodsQuery = role === 'owner' && Array.isArray(appData.payrollPeriods) && appData.payrollPeriods.length
+                ? Promise.resolve({ data: appData.payrollPeriods, error: null })
+                : supabaseClient.from('payroll_periods').select('period_id,period_name,start_date,end_date,status').order('start_date', { ascending: false });
+
+            var results = await Promise.all([rateQuery, employeeQuery, periodsQuery]);
+            if (results[0].error) throw sbError(results[0].error, 'Gagal membaca master tarif borongan.');
+            if (results[1].error) throw sbError(results[1].error, 'Gagal membaca daftar karyawan aktif.');
+            if (results[2].error) throw sbError(results[2].error, 'Gagal membaca periode gaji.');
+
+            pieceworkRates = results[0].data || [];
+            pieceworkEmployees = (results[1].data || []).map(function (employee) {
+                return {
+                    id: employee.employee_id,
+                    name: employee.name || '',
+                    type: employee.division || 'Jahit',
+                    rate: Number(employee.rate_per_piece || 0),
+                    active: employee.active !== false
+                };
+            });
+            pieceworkPeriods = results[2].data || [];
+
+            if (role === 'owner' && (!Array.isArray(appData.payrollPeriods) || !appData.payrollPeriods.length)) {
+                appData.payrollPeriods = pieceworkPeriods;
             }
 
-            // Pada workflow ONPOINT, selesai Jahit berarti order sudah melewati tahap "Proses Jahit".
-            // Tahap berikutnya adalah QC & Packing, dan order Selesai/Lunas juga dianggap sudah selesai Jahit.
-            const eligibleStatuses = new Set(['QC & Packing', 'Selesai / Lunas']);
-            const start = new Date(`${p.start_date}T00:00:00`);
-            const end = new Date(`${p.end_date}T23:59:59`);
-            const orders = appData.orders.filter(o => {
-                if (!eligibleStatuses.has(String(o.status || '').trim())) return false;
-                // Database order belum memiliki kolom khusus "tanggal selesai jahit".
-                // Untuk snapshot payroll, updatedAt dipakai sebagai tanggal perubahan status;
-                // jika tidak tersedia, gunakan createdAt sebagai fallback.
-                const rawDate = o.updatedAt || o.createdAt || o.created_at || '';
-                const d = new Date(rawDate);
-                return !Number.isNaN(d.getTime()) && d >= start && d <= end;
+            var selectedPeriod = null;
+            if (role === 'owner') {
+                selectedPeriod = getActivePayrollPeriod();
+            } else {
+                var today = pwLocalDateValue();
+                selectedPeriod = pieceworkPeriods.find(function (period) {
+                    return String(period.status || '').toUpperCase() === 'OPEN' &&
+                        today >= String(period.start_date).slice(0, 10) &&
+                        today <= String(period.end_date).slice(0, 10);
+                }) || pieceworkPeriods.find(function (period) {
+                    return String(period.status || '').toUpperCase() === 'OPEN';
+                }) || null;
+                appData.activePayrollPeriodId = selectedPeriod ? selectedPeriod.period_id : '';
+            }
+            pieceworkActivePeriodId = selectedPeriod ? selectedPeriod.period_id : '';
+
+            if (selectedPeriod) {
+                var completionQuery = role === 'owner'
+                    ? supabaseClient.from('production_piecework_completions')
+                        .select('completion_id,order_id,product_ref,application_type,division,employee_id,period_id,qty_completed,rate_per_piece,amount,completed_at,note,created_at')
+                        .eq('period_id', selectedPeriod.period_id).eq('division', 'Jahit').order('completed_at', { ascending: false })
+                    : supabaseClient.from('v_production_piecework_completion_operational')
+                        .select('completion_id,order_id,product_ref,application_type,division,employee_id,period_id,qty_completed,completed_at,note,created_at')
+                        .eq('period_id', selectedPeriod.period_id).eq('division', 'Jahit').order('completed_at', { ascending: false });
+                var completionResult = await completionQuery;
+                if (completionResult.error) throw sbError(completionResult.error, 'Gagal membaca catatan hasil borongan.');
+                pieceworkCompletions = completionResult.data || [];
+            } else {
+                pieceworkCompletions = [];
+            }
+            renderPieceworkCompletions();
+        }
+
+        function renderPieceworkCompletions() {
+            var body = document.getElementById('piecework-completion-body');
+            if (!body) return;
+            if (!pieceworkCompletions.length) {
+                body.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada catatan borongan pada periode ini.</td></tr>';
+                return;
+            }
+            var employeeMap = new Map(pieceworkEmployees.map(function (employee) {
+                return [String(employee.id), employee];
+            }));
+            body.innerHTML = pieceworkCompletions.map(function (row) {
+                var employee = employeeMap.get(String(row.employee_id));
+                return '<tr class="border-t">' +
+                    '<td class="p-3 whitespace-nowrap">' + (row.completed_at ? new Date(row.completed_at).toLocaleDateString('id-ID') : '-') + '</td>' +
+                    '<td class="p-3 font-semibold">' + pwEsc(row.order_id) + '</td>' +
+                    '<td class="p-3">' + pwEsc(row.application_type) + '</td>' +
+                    '<td class="p-3">' + pwEsc(employee ? employee.name : row.employee_id) + '</td>' +
+                    '<td class="p-3 font-bold">' + Number(row.qty_completed || 0) + ' pcs</td>' +
+                    '<td class="p-3">' + formatRp(Number(row.rate_per_piece || 0)) + '</td>' +
+                    '<td class="p-3 font-bold">' + formatRp(Number(row.amount || 0)) + '</td>' +
+                    '</tr>';
+            }).join('');
+        }
+
+        function openPieceworkRateModal() {
+            if (String(appData.role || '').toLowerCase() !== 'owner') return showToast('Hanya Owner yang dapat mengubah tarif borongan.', 'error');
+            var body = document.getElementById('piecework-rates-body');
+            if (!body) return;
+            body.innerHTML = PIECEWORK_MAP.map(function (entry, index) {
+                var application = entry[0];
+                var division = entry[1];
+                var existing = pieceworkRates.find(function (rate) {
+                    return rate.application_type === application && rate.division === division;
+                });
+                var value = existing ? Number(existing.rate_per_piece || 0) : 4000;
+                var active = !existing || existing.active !== false;
+                return '<tr class="border-t">' +
+                    '<td class="p-3 font-semibold">' + pwEsc(application) + '</td>' +
+                    '<td class="p-3">' + pwEsc(division) + '</td>' +
+                    '<td class="p-3"><input id="pw-rate-' + index + '" type="number" min="0" step="1" required value="' + value + '" class="w-full min-w-[120px] border rounded-lg p-2 text-right"></td>' +
+                    '<td class="p-3 text-center"><input id="pw-active-' + index + '" type="checkbox" ' + (active ? 'checked' : '') + '></td>' +
+                    '</tr>';
+            }).join('');
+            openModal('modalPieceworkRates');
+        }
+
+        async function handleSavePieceworkRates(event) {
+            event.preventDefault();
+            if (String(appData.role || '').toLowerCase() !== 'owner') return showToast('Akses ditolak.', 'error');
+            var rows = PIECEWORK_MAP.map(function (entry, index) {
+                var application = entry[0];
+                var division = entry[1];
+                return {
+                    rate_id: 'PWR-' + application.replace(/[^A-Za-z0-9]/g, '').toUpperCase() + '-' + division.toUpperCase(),
+                    application_type: application,
+                    division: division,
+                    rate_per_piece: Number(document.getElementById('pw-rate-' + index).value),
+                    active: !!document.getElementById('pw-active-' + index).checked,
+                    updated_at: new Date().toISOString()
+                };
             });
-            if (!orders.length) return showToast(`Belum ada order selesai Jahit pada periode ${p.period_name}. Status yang dibaca: QC & Packing / Selesai-Lunas.`, 'info');
+            if (rows.some(function (row) { return !Number.isFinite(row.rate_per_piece) || row.rate_per_piece < 0; })) {
+                return showToast('Tarif harus berupa angka nol atau lebih.', 'error');
+            }
+            var result = await supabaseClient.from('production_piecework_rates').upsert(rows, { onConflict: 'application_type,division' });
+            if (result.error) return showToast('Gagal menyimpan tarif: ' + result.error.message, 'error');
+            closeModal('modalPieceworkRates');
+            await loadPieceworkData();
+            showToast('Master tarif Jahit berhasil diperbarui.', 'success');
+        }
 
-            const qty = orders.reduce((sum, o) => {
-                const fallback = (Array.isArray(o.sizes) ? o.sizes : []).reduce((n, item) => n + Number(item.qty || 0), 0);
-                return sum + Number(o.totalQty || fallback || 0);
-            }, 0);
-            const bonusQty = orders.reduce((sum, o) => {
-                const fromField = Number(o.bonusQty || 0);
-                const fallback = (Array.isArray(o.sizes) ? o.sizes : []).reduce((n, item) => n + ((item.bonus === true || item.bonus === 'true') ? Number(item.qty || 0) : 0), 0);
-                return sum + (fromField || fallback);
-            }, 0);
-            if (qty <= 0) return showToast('Order yang ditemukan belum memiliki jumlah pcs.', 'error');
+        function refreshPieceworkForm() {
+            var application = document.getElementById('pw-app') ? document.getElementById('pw-app').value : '';
+            var employees = pieceworkEmployees.filter(function (employee) {
+                return employee.active !== false && String(employee.type || '').toLowerCase() === 'jahit';
+            });
+            var employeeSelect = document.getElementById('pw-employee');
+            if (employeeSelect) {
+                employeeSelect.innerHTML = employees.map(function (employee) {
+                    return '<option value="' + pwEsc(employee.id) + '">' + pwEsc(employee.name) + '</option>';
+                }).join('') || '<option value="">Belum ada karyawan Jahit aktif</option>';
+            }
+            var rate = pieceworkRates.find(function (item) {
+                return item.application_type === application && item.division === 'Jahit' && item.active !== false;
+            });
+            var preview = document.getElementById('pw-preview');
+            if (preview) {
+                if (String(appData.role || '').toLowerCase() === 'produksi') {
+                    preview.innerText = rate ? 'Tarif tersedia · dikelola Owner' : 'Tarif belum diatur Owner';
+                } else {
+                    preview.innerText = rate ? formatRp(Number(rate.rate_per_piece || 0)) + ' / pcs' : 'Tarif belum diatur Owner';
+                }
+            }
+        }
 
-            const rate = Number(emp.rate || 4000);
-            const existing = getPayrollEmployeeItem(p.period_id, emp.id);
-            const paid = existing ? getPayrollPaidFor(p.period_id, emp.id) : 0;
-            const gross = qty * rate;
-            const remaining = Math.max(0, gross - paid);
-            const row = {
-                payroll_item_id: existing?.payroll_item_id || ('PITEM-' + Date.now()),
-                period_id: p.period_id,
-                employee_id: emp.id,
-                employee_name: emp.name,
+        function refreshPieceworkPeriod() {
+            var dateValue = document.getElementById('pw-date') ? document.getElementById('pw-date').value : '';
+            var period = dateValue ? getPieceworkPeriodForDate(dateValue) : null;
+            var periodInput = document.getElementById('pw-period');
+            if (periodInput) periodInput.value = period ? period.period_name : 'Tidak ada periode terbuka';
+        }
+
+        async function openPieceworkCompletionModal() {
+            var role = String(appData.role || '').toLowerCase();
+            if (role !== 'owner' && role !== 'produksi') return showToast('Akses pencatatan borongan ditolak.', 'error');
+            if (!pieceworkEmployees.length || !pieceworkPeriods.length) {
+                try {
+                    await loadPieceworkData();
+                } catch (error) {
+                    return showToast('Gagal memuat data borongan: ' + error.message, 'error');
+                }
+            }
+
+            var regularOrders = (appData.orders || []).filter(function (order) {
+                return String(order.orderType || order.order_type || 'REGULAR').toUpperCase() === 'REGULAR';
+            });
+            var orderSelect = document.getElementById('pw-order');
+            if (orderSelect) {
+                orderSelect.innerHTML = regularOrders.map(function (order) {
+                    var id = order.id || order.orderId || order.order_id;
+                    var customer = order.customer || order.customer_name || '';
+                    var status = order.status || '';
+                    return '<option value="' + pwEsc(id) + '">' + pwEsc(id) +
+                        (customer ? ' · ' + pwEsc(customer) : '') +
+                        (status ? ' · ' + pwEsc(status) : '') + '</option>';
+                }).join('') || '<option value="">Tidak ada order reguler</option>';
+                orderSelect.disabled = !regularOrders.length;
+            }
+
+            var dateInput = document.getElementById('pw-date');
+            if (dateInput) dateInput.value = pwLocalDateValue();
+            document.getElementById('pw-product').value = '';
+            document.getElementById('pw-qty').value = '';
+            document.getElementById('pw-note').value = '';
+            document.getElementById('pw-app').value = 'Sablon DTF';
+            refreshPieceworkForm();
+            refreshPieceworkPeriod();
+            openModal('modalPieceworkCompletion');
+        }
+
+        async function handleSavePieceworkCompletion(event) {
+            event.preventDefault();
+            var role = String(appData.role || '').toLowerCase();
+            if (role !== 'owner' && role !== 'produksi') return showToast('Akses pencatatan borongan ditolak.', 'error');
+
+            var orderId = document.getElementById('pw-order').value;
+            var productRef = document.getElementById('pw-product').value.trim() || null;
+            var application = document.getElementById('pw-app').value;
+            var employeeId = document.getElementById('pw-employee').value;
+            var qty = Number(document.getElementById('pw-qty').value);
+            var completedDate = document.getElementById('pw-date').value;
+            var employee = pieceworkEmployees.find(function (item) { return String(item.id) === String(employeeId); });
+            var order = (appData.orders || []).find(function (item) {
+                return String(item.id || item.orderId || item.order_id) === String(orderId);
+            });
+            var period = completedDate ? getPieceworkPeriodForDate(completedDate) : null;
+            var rate = pieceworkRates.find(function (item) {
+                return item.application_type === application && item.division === 'Jahit' && item.active !== false;
+            });
+
+            if (!orderId || !order || String(order.orderType || order.order_type || 'REGULAR').toUpperCase() !== 'REGULAR') {
+                return showToast('Pilih order reguler yang valid. Project Order tidak dicatat melalui form borongan umum.', 'error');
+            }
+            if (!employee || employee.active === false || String(employee.type || '').toLowerCase() !== 'jahit') {
+                return showToast('Pilih karyawan Jahit aktif.', 'error');
+            }
+            if (!rate) return showToast('Tarif aktif untuk jenis pekerjaan ini belum diatur Owner.', 'error');
+            if (!Number.isInteger(qty) || qty < 1) return showToast('Qty selesai harus berupa bilangan bulat minimal 1.', 'error');
+            if (!period) return showToast('Tanggal selesai harus berada dalam periode payroll yang masih terbuka.', 'error');
+
+            var row = {
+                completion_id: 'PC-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+                order_id: orderId,
+                product_ref: productRef,
+                application_type: application,
                 division: 'Jahit',
-                qty,
-                rate,
-                gross_amount: gross,
-                paid_amount: paid,
-                remaining_amount: remaining,
-                status: payrollStatus(gross, paid),
-                notes: `Sinkron otomatis ${orders.length} order selesai Jahit: ${orders.map(o => o.id).join(', ')} • Total ${qty} pcs termasuk ${bonusQty} pcs Free Bonus Pembelian.`,
-                created_at: existing?.created_at || new Date().toISOString(),
-                updated_at: new Date().toISOString()
+                employee_id: employeeId,
+                period_id: period.period_id,
+                qty_completed: qty,
+                // Database trigger replaces the value with the active Owner tariff.
+                rate_per_piece: Number(rate.rate_per_piece || 0),
+                completed_at: new Date(completedDate + 'T12:00:00').toISOString(),
+                note: document.getElementById('pw-note').value.trim() || null
             };
 
+            var insertResult = await supabaseClient.from('production_piecework_completions').insert(row);
+            if (insertResult.error) return showToast('Gagal menyimpan hasil borongan: ' + insertResult.error.message, 'error');
+
+            closeModal('modalPieceworkCompletion');
+            await loadPieceworkData();
+            if (role === 'owner') {
+                showToast('Hasil Jahit tercatat. Tekan Sync Jahit Selesai untuk memperbarui rekap gaji.', 'success');
+            } else {
+                showToast('Hasil Jahit berhasil dicatat.', 'success');
+            }
+        }
+
+        function closePayrollBreakdown() {
+            var modal = document.getElementById('modalPayrollBreakdown');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function openPayrollBreakdown(employeeId) {
+            if (String(appData.role || '').toLowerCase() !== 'owner') return showToast('Rincian payroll hanya dapat dibuka Owner.', 'error');
+            var period = getActivePayrollPeriod();
+            var employee = appData.employees.find(function (item) { return String(item.id) === String(employeeId); });
+            if (!period || !employee) return showToast('Periode atau karyawan tidak ditemukan.', 'error');
+
+            var modal = document.getElementById('modalPayrollBreakdown');
+            var body = document.getElementById('payroll-breakdown-content');
+            document.getElementById('payroll-breakdown-subtitle').innerText = employee.name + ' · ' + period.period_name;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            body.innerHTML = '<div class="text-center text-slate-400 py-8"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Memuat rincian...</div>';
+
+            var item = getPayrollEmployeeItem(period.period_id, employee.id);
+            var paid = getPayrollPaidFor(period.period_id, employee.id);
+            var division = String(employee.type || '').toLowerCase() === 'sablon' ? 'Sablon' : 'Jahit';
+            var results = await Promise.all([
+                supabaseClient.from('v_onpoint_piecework_payroll_sources')
+                    .select('source_type,source_key,completion_id,order_id,product_ref,division,qty,rate_per_piece,amount,completed_at,note')
+                    .eq('period_id', period.period_id).eq('employee_id', employee.id).eq('division', division)
+                    .order('completed_at', { ascending: true }),
+                division === 'Jahit'
+                    ? supabaseClient.from('v_project_order_payroll_detail')
+                        .select('completion_id,order_id,product_name,component_name,component_type,qty,rate_per_piece,amount,completed_at')
+                        .eq('period_id', period.period_id).eq('employee_id', employee.id).eq('division', division)
+                    : Promise.resolve({ data: [], error: null }),
+                supabaseClient.from('v_community_piecework_payroll_detail')
+                    .select('completion_id,project_code,project_name,batch_code,deposit_code,product_name,size_label,application_type,qty,rate_per_piece,amount,completed_at')
+                    .eq('period_id', period.period_id).eq('employee_id', employee.id).eq('division', division)
+            ]);
+            var fatal = results.find(function (result) {
+                return result.error && !pwIsMissingRelation(result.error);
+            });
+            if (fatal) {
+                body.innerHTML = '<div class="p-3 rounded-lg bg-amber-50 text-amber-800">' + pwEsc(fatal.error.message) + '</div>';
+                return;
+            }
+
+            var projectMap = new Map((results[1].data || []).map(function (row) { return [String(row.completion_id), row]; }));
+            var communityMap = new Map((results[2].data || []).map(function (row) { return [String(row.completion_id), row]; }));
+            var rows = results[0].data || [];
+            var sourceLabels = {
+                REGULAR_PIECEWORK: 'Order Reguler',
+                PROJECT_ORDER: 'Project Order',
+                COMMUNITY_ORDER: 'Order Komunitas'
+            };
+            var rowsHtml = rows.length ? rows.map(function (row) {
+                var project = projectMap.get(String(row.completion_id));
+                var community = communityMap.get(String(row.completion_id));
+                var orderLabel = row.order_id || '-';
+                var productLabel = row.product_ref || '-';
+                if (project) {
+                    orderLabel = project.order_id || orderLabel;
+                    productLabel = (project.product_name || '-') + ' · ' + (project.component_name || project.component_type || 'Jahit');
+                } else if (community) {
+                    orderLabel = (community.project_code || '-') + ' · ' + (community.batch_code || '-');
+                    productLabel = (community.product_name || '-') + (community.size_label ? ' · ' + community.size_label : '');
+                }
+                return '<tr class="border-t">' +
+                    '<td class="p-2"><div class="font-bold">' + pwEsc(sourceLabels[row.source_type] || row.source_type) + '</div><div class="text-[10px] text-slate-400">' + pwEsc(row.source_key || row.completion_id) + '</div></td>' +
+                    '<td class="p-2"><div class="font-semibold">' + pwEsc(orderLabel) + '</div><div class="text-[10px] text-slate-500">' + pwEsc(productLabel) + '</div></td>' +
+                    '<td class="p-2 whitespace-nowrap">' + (row.completed_at ? new Date(row.completed_at).toLocaleDateString('id-ID') : '-') + '</td>' +
+                    '<td class="p-2 text-right">' + Number(row.qty || 0) + '</td>' +
+                    '<td class="p-2 text-right whitespace-nowrap">' + formatRp(row.rate_per_piece) + '</td>' +
+                    '<td class="p-2 text-right font-bold whitespace-nowrap">' + formatRp(row.amount) + '</td></tr>';
+            }).join('') : '<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada catatan hasil kerja pada periode ini.</td></tr>';
+
+            var total = Number(item && item.gross_amount || 0);
+            var notes = String(item && item.notes || '');
+            body.innerHTML =
+                '<div class="grid grid-cols-2 md:grid-cols-4 gap-2">' +
+                    '<div class="bg-slate-50 rounded-lg p-3"><div class="text-slate-500">Total qty</div><b class="text-lg">' + Number(item && item.qty || 0) + ' pcs</b></div>' +
+                    '<div class="bg-slate-50 rounded-lg p-3"><div class="text-slate-500">Total upah</div><b class="text-lg">' + formatRp(total) + '</b></div>' +
+                    '<div class="bg-emerald-50 rounded-lg p-3"><div class="text-emerald-700">Sudah dibayar</div><b class="text-lg text-emerald-700">' + formatRp(paid) + '</b></div>' +
+                    '<div class="bg-amber-50 rounded-lg p-3"><div class="text-amber-700">Sisa</div><b class="text-lg text-amber-700">' + formatRp(Math.max(0, total - paid)) + '</b></div>' +
+                '</div>' +
+                '<div class="border rounded-xl overflow-hidden"><div class="p-3 bg-slate-50 font-bold">Sumber hasil kerja per batch</div>' +
+                    '<div class="overflow-x-auto"><table class="w-full min-w-[720px] text-left"><thead class="bg-slate-50 text-slate-500"><tr><th class="p-2">Sumber</th><th class="p-2">Order / Produk</th><th class="p-2">Tanggal</th><th class="p-2 text-right">Qty</th><th class="p-2 text-right">Tarif</th><th class="p-2 text-right">Upah</th></tr></thead><tbody>' + rowsHtml + '</tbody></table></div></div>' +
+                '<div class="border rounded-xl p-3 space-y-1"><div class="font-bold">Catatan sinkronisasi / borongan manual</div><div class="whitespace-pre-wrap text-slate-600">' + pwEsc(notes || 'Belum ada catatan pada snapshot payroll.') + '</div></div>' +
+                '<p class="text-[10px] text-slate-400">Rincian bersumber dari catatan hasil kerja dan catatan sinkronisasi. Pembayaran tetap tercatat pada riwayat payroll.</p>';
+        }
+
+        async function syncJahitPayroll() {
+            if (String(appData.role || '').toLowerCase() !== 'owner') return showToast('Hanya Owner yang dapat melakukan sinkronisasi gaji.', 'error');
+            var period = getActivePayrollPeriod();
+            if (!period || String(period.status).toUpperCase() !== 'OPEN') return showToast('Pilih periode gaji yang masih terbuka.', 'error');
+
+            var employees = appData.employees.filter(function (employee) {
+                return employee.active !== false && String(employee.type || '').toLowerCase() === 'jahit';
+            });
+            if (!employees.length) return showToast('Belum ada karyawan divisi Jahit aktif.', 'error');
+
+            var employee = employees[0];
+            if (employees.length > 1) {
+                var choices = employees.map(function (item, index) { return (index + 1) + '. ' + item.name; }).join('\n');
+                var answer = prompt('Pilih karyawan Jahit yang akan disinkronkan:\n\n' + choices, '1');
+                if (answer === null) return;
+                var selectedIndex = Number(answer) - 1;
+                if (!employees[selectedIndex]) return showToast('Pilihan karyawan tidak valid.', 'error');
+                employee = employees[selectedIndex];
+            }
+
+            var eligibleStatuses = new Set(['QC & Packing', 'Selesai / Lunas']);
+            var startDate = new Date(String(period.start_date).slice(0, 10) + 'T00:00:00');
+            var endDate = new Date(String(period.end_date).slice(0, 10) + 'T23:59:59');
+            var regularOrders = (appData.orders || []).filter(function (order) {
+                if (!eligibleStatuses.has(String(order.status || '').trim())) return false;
+                if (String(order.orderType || order.order_type || 'REGULAR').toUpperCase() !== 'REGULAR') return false;
+                var rawDate = order.updatedAt || order.createdAt || order.created_at || '';
+                var date = new Date(rawDate);
+                return !Number.isNaN(date.getTime()) && date >= startDate && date <= endDate;
+            });
+
+            var completedRegularOrderIds = new Set();
+            var pieceworkQty = 0;
+            var pieceworkGross = 0;
             try {
-                const { error } = await supabaseClient.from('payroll_items').upsert(row, { onConflict: 'period_id,employee_id' });
-                if (error) throw sbError(error, 'Gagal menyimpan snapshot Jahit.');
+                var results = await Promise.all([
+                    supabaseClient.from('production_piecework_completions').select('order_id')
+                        .eq('period_id', period.period_id).eq('division', 'Jahit'),
+                    supabaseClient.from('v_onpoint_piecework_payroll_sources').select('qty,amount')
+                        .eq('period_id', period.period_id).eq('employee_id', employee.id).eq('division', 'Jahit')
+                ]);
+                if (results[0].error) throw sbError(results[0].error, 'Gagal membaca ledger borongan reguler.');
+                if (results[1].error) throw sbError(results[1].error, 'Gagal membaca sumber payroll gabungan.');
+                completedRegularOrderIds = new Set((results[0].data || []).map(function (row) { return String(row.order_id); }));
+                pieceworkQty = (results[1].data || []).reduce(function (sum, row) { return sum + Number(row.qty || 0); }, 0);
+                pieceworkGross = (results[1].data || []).reduce(function (sum, row) { return sum + Number(row.amount || 0); }, 0);
+            } catch (error) {
+                console.error('syncJahitPayroll unified source:', error);
+                return showToast('Sinkronisasi dihentikan karena sumber borongan tidak dapat dibaca: ' + error.message, 'error');
+            }
+
+            var legacyOrders = regularOrders.filter(function (order) {
+                return !completedRegularOrderIds.has(String(order.id || order.orderId || order.order_id));
+            });
+            var regularQty = legacyOrders.reduce(function (sum, order) {
+                var fallback = (Array.isArray(order.sizes) ? order.sizes : []).reduce(function (sub, size) {
+                    return sub + Number(size.qty || 0);
+                }, 0);
+                return sum + Number(order.totalQty || fallback || 0);
+            }, 0);
+            var bonusQty = legacyOrders.reduce(function (sum, order) {
+                var fromField = Number(order.bonusQty || 0);
+                var fallback = (Array.isArray(order.sizes) ? order.sizes : []).reduce(function (sub, size) {
+                    return sub + ((size.bonus === true || size.bonus === 'true') ? Number(size.qty || 0) : 0);
+                }, 0);
+                return sum + (fromField || fallback);
+            }, 0);
+
+            var regularRate = Number(employee.rate || 4000);
+            var regularGross = regularQty * regularRate;
+            var totalQty = regularQty + pieceworkQty;
+            var gross = regularGross + pieceworkGross;
+            if (totalQty <= 0 || gross < 0) return showToast('Belum ada borongan Jahit untuk ' + employee.name + ' pada periode ' + period.period_name + '.', 'info');
+
+            var existing = getPayrollEmployeeItem(period.period_id, employee.id);
+            var paid = existing ? getPayrollPaidFor(period.period_id, employee.id) : 0;
+            var row = {
+                payroll_item_id: (existing && existing.payroll_item_id) || ('PITEM-' + Date.now()),
+                period_id: period.period_id,
+                employee_id: employee.id,
+                employee_name: employee.name,
+                division: 'Jahit',
+                qty: totalQty,
+                rate: Number((gross / totalQty).toFixed(2)),
+                gross_amount: gross,
+                paid_amount: paid,
+                remaining_amount: Math.max(0, gross - paid),
+                status: payrollStatus(gross, paid),
+                notes: [
+                    'Sinkron gabungan borongan Jahit periode ' + period.period_name,
+                    'Reguler legacy: ' + legacyOrders.length + ' order • ' + regularQty + ' pcs • ' + formatRp(regularGross) + ' (termasuk ' + bonusQty + ' bonus)',
+                    'Hasil kerja tercatat: ' + pieceworkQty + ' pcs • ' + formatRp(pieceworkGross) + ' dari sumber payroll gabungan',
+                    'Total: ' + totalQty + ' pcs • ' + formatRp(gross)
+                ].join(' | '),
+                created_at: (existing && existing.created_at) || new Date().toISOString(),
+                updated_at: new Date().toISOString()
+            };
+            try {
+                var upsertResult = await supabaseClient.from('payroll_items').upsert(row, { onConflict: 'period_id,employee_id' });
+                if (upsertResult.error) throw sbError(upsertResult.error, 'Gagal menyimpan snapshot Jahit.');
                 await loadPayrollData();
-                showToast(`${orders.length} order selesai Jahit tersinkron • ${qty} pcs • ${formatRp(gross)}.`, 'success');
-            } catch (err) {
-                console.error('syncJahitPayroll:', err);
-                showToast('Gagal sinkronisasi Jahit: ' + err.message, 'error');
+                showToast('Payroll ' + employee.name + ': ' + regularQty + ' pcs order lama + ' + pieceworkQty + ' pcs hasil kerja = ' + totalQty + ' pcs • ' + formatRp(gross) + '.', 'success');
+            } catch (error) {
+                console.error('syncJahitPayroll:', error);
+                showToast('Gagal sinkronisasi Jahit: ' + error.message, 'error');
+            }
+        }
+
+        async function syncSablonCommunityPayroll() {
+            if (String(appData.role || '').toLowerCase() !== 'owner') return showToast('Hanya Owner yang dapat sinkronisasi Sablon.', 'error');
+            var period = getActivePayrollPeriod();
+            if (!period || String(period.status).toUpperCase() !== 'OPEN') return showToast('Pilih periode gaji yang masih terbuka.', 'error');
+            try {
+                var result = await supabaseClient.rpc('community_sync_sablon_payroll', { p_period_id: period.period_id });
+                if (result.error) throw sbError(result.error, 'Gagal sinkronisasi Sablon Order Komunitas.');
+                await loadPayrollData();
+                showToast('Sinkronisasi Sablon Komunitas berhasil. ' + Number(result.data || 0) + ' karyawan diperbarui.', 'success');
+            } catch (error) {
+                showToast('Sinkronisasi Sablon Komunitas gagal: ' + error.message, 'error');
             }
         }
 
