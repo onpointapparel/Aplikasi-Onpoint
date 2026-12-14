@@ -118,6 +118,37 @@ if migration.count("public.onpoint_get_shared_production_rate(") < 3:
 print(f"PASS: {len(migration_contracts)} shared tariff migration contracts")
 
 hpp_module = Path("hpp-management.js").read_text(encoding="utf-8")
+material_delete_contracts = {
+    "HPP master row exposes a delete button": 'hppDeleteMaterial(\'\${m.material_id}\')',
+    "delete is restricted to Owner": "if(!ownerOnly()) return;",
+    "delete checks child size-consumption rows": "select('consumption_id',{count:'exact',head:true})",
+    "delete checks linked regular orders": "select('order_id',{count:'exact',head:true})",
+    "delete checks linked HPP item snapshots": "select('snapshot_id',{count:'exact',head:true})",
+    "delete calls the transactional server-side function": "rpc('hpp_delete_material',{p_material_id:id})",
+    "delete confirmation explains historical snapshots are retained": "Nama bahan, harga/waste snapshot, dan nilai HPP historis order tetap dipertahankan.",
+}
+for description, needle in material_delete_contracts.items():
+    if needle not in hpp_module:
+        sys.exit(f"FAIL: missing safe material delete behavior: {description}")
+print(f"PASS: {len(material_delete_contracts)} safe HPP master material delete contracts")
+
+material_delete_migration_path = Path("supabase/migrations/20261214135000_hpp_safe_material_delete.sql")
+if not material_delete_migration_path.exists():
+    sys.exit("FAIL: safe HPP material deletion migration not found")
+material_delete_migration = material_delete_migration_path.read_text(encoding="utf-8")
+material_delete_migration_contracts = {
+    "delete function requires an active Owner": "lower(u.role) = 'owner'",
+    "delete function checks the active user": "u.active = true",
+    "delete function removes child size consumption": "delete from public.hpp_size_consumption",
+    "delete function preserves old order links as null": "ON DELETE SET NULL",
+    "delete function is executable by authenticated users": "to authenticated",
+    "delete function revokes anonymous access": "from public, anon",
+}
+for description, needle in material_delete_migration_contracts.items():
+    if needle not in material_delete_migration:
+        sys.exit(f"FAIL: missing safe material delete database contract: {description}")
+print(f"PASS: {len(material_delete_migration_contracts)} safe HPP delete database contracts")
+
 hpp_cost_contracts = {
     "per-order additional material is allocated by order quantity": "const perPieceAllocation=perOrderSubtotal/orderQty;",
     "total HPP counts each per-order cost only once": "const totalOrder=perPieceSubtotal*orderQty+perOrderSubtotal;",
