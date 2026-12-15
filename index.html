@@ -1337,14 +1337,39 @@
                 </div>
                 
                 <div>
-                    <label class="font-bold text-slate-700 text-xs block mb-1">Metode Pembayaran</label>
-                    <select id="pay-method-input" class="w-full border p-2 rounded-lg text-xs">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="font-bold text-slate-700 text-xs">Cara Pembayaran</label>
+                        <span class="text-[10px] text-slate-400">Pilih salah satu</span>
+                    </div>
+                    <select id="pay-method-input" class="hidden">
                         <option value="Transfer BCA">Transfer BCA</option>
                         <option value="Transfer Mandiri">Transfer Mandiri</option>
                         <option value="Cash / Tunai">Cash / Tunai</option>
                         <option value="Transfer BRI">Transfer BRI</option>
                         <option value="QRIS">QRIS</option>
                     </select>
+                    <div id="pay-method-options" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <button type="button" onclick="selectPaymentMethod('Transfer BCA',this)" class="payment-method-option is-selected group border-2 border-emerald-500 bg-emerald-50 rounded-xl p-3 text-left transition hover:border-emerald-400">
+                            <span class="flex items-center justify-between mb-2"><i class="fa-solid fa-building-columns text-lg text-blue-700"></i><i class="fa-solid fa-circle-check payment-method-check text-emerald-600"></i></span>
+                            <span class="block text-xs font-extrabold text-slate-800">Transfer BCA</span><span class="block text-[10px] text-slate-500 mt-0.5">Bank BCA</span>
+                        </button>
+                        <button type="button" onclick="selectPaymentMethod('Transfer Mandiri',this)" class="payment-method-option border-2 border-slate-200 bg-white rounded-xl p-3 text-left transition hover:border-emerald-300">
+                            <span class="flex items-center justify-between mb-2"><i class="fa-solid fa-building-columns text-lg text-blue-900"></i><i class="fa-solid fa-circle-check payment-method-check hidden text-emerald-600"></i></span>
+                            <span class="block text-xs font-extrabold text-slate-800">Transfer Mandiri</span><span class="block text-[10px] text-slate-500 mt-0.5">Bank Mandiri</span>
+                        </button>
+                        <button type="button" onclick="selectPaymentMethod('Cash / Tunai',this)" class="payment-method-option border-2 border-slate-200 bg-white rounded-xl p-3 text-left transition hover:border-emerald-300">
+                            <span class="flex items-center justify-between mb-2"><i class="fa-solid fa-money-bill-wave text-lg text-emerald-700"></i><i class="fa-solid fa-circle-check payment-method-check hidden text-emerald-600"></i></span>
+                            <span class="block text-xs font-extrabold text-slate-800">Cash / Tunai</span><span class="block text-[10px] text-slate-500 mt-0.5">Pembayaran langsung</span>
+                        </button>
+                        <button type="button" onclick="selectPaymentMethod('Transfer BRI',this)" class="payment-method-option border-2 border-slate-200 bg-white rounded-xl p-3 text-left transition hover:border-emerald-300">
+                            <span class="flex items-center justify-between mb-2"><i class="fa-solid fa-building-columns text-lg text-blue-800"></i><i class="fa-solid fa-circle-check payment-method-check hidden text-emerald-600"></i></span>
+                            <span class="block text-xs font-extrabold text-slate-800">Transfer BRI</span><span class="block text-[10px] text-slate-500 mt-0.5">Bank BRI</span>
+                        </button>
+                        <button type="button" onclick="selectPaymentMethod('QRIS',this)" class="payment-method-option border-2 border-slate-200 bg-white rounded-xl p-3 text-left transition hover:border-emerald-300">
+                            <span class="flex items-center justify-between mb-2"><i class="fa-solid fa-qrcode text-lg text-violet-700"></i><i class="fa-solid fa-circle-check payment-method-check hidden text-emerald-600"></i></span>
+                            <span class="block text-xs font-extrabold text-slate-800">QRIS</span><span class="block text-[10px] text-slate-500 mt-0.5">Scan kode QR</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div>
@@ -4607,6 +4632,22 @@
             renderPaymentHistory(o);
 
             openModal('modalPayment');
+        }
+
+        function selectPaymentMethod(method, button) {
+            const select = document.getElementById('pay-method-input');
+            if (!select) return;
+            select.value = method;
+            document.querySelectorAll('#pay-method-options .payment-method-option').forEach(option => {
+                const active = option === button;
+                option.classList.toggle('is-selected', active);
+                option.classList.toggle('border-emerald-500', active);
+                option.classList.toggle('bg-emerald-50', active);
+                option.classList.toggle('border-slate-200', !active);
+                option.classList.toggle('bg-white', !active);
+                const check = option.querySelector('.payment-method-check');
+                if (check) check.classList.toggle('hidden', !active);
+            });
         }
 
         async function handleSavePayment(e) {
