@@ -7597,7 +7597,7 @@ async function openPieceworkCompletionModal() {
             try{
                 const [{data,error},{data:workRows,error:workError}]=await Promise.all([supabaseClient.from('community_projects')
                     .select('*, community_deposits(*, community_deposit_items(*)), community_production_batches(*, community_batch_allocations(*)), community_invoices(*, community_invoice_items(*), community_invoice_payments(*))')
-                    .order('created_at',{ascending:false}),supabaseClient.from('v_community_batch_work_detail').select('*')]);
+                    .is('deleted_at',null).order('created_at',{ascending:false}),supabaseClient.from('v_community_batch_work_detail').select('*')]);
                 if(error)throw sbError(error,'Gagal memuat Order Komunitas.');
                 if(workError)throw sbError(workError,'Gagal memuat penugasan dan hasil produksi.');
                 communityProjects=(data||[]).map(p=>{
@@ -7622,6 +7622,20 @@ async function openPieceworkCompletionModal() {
             }catch(err){showToast('Order Komunitas gagal dimuat: '+err.message,'error');}
             finally{communityLoading=false;if(communityReloadRequested){communityReloadRequested=false;communityLoadProjects();}}
         }
+        async function communityDeleteProject(id){
+            if(String(appData.role||'').toLowerCase()!=='owner'){showToast('Hanya Owner yang dapat mengarsipkan proyek.','error');return;}
+            const project=communityProjects.find(p=>p.id===id);if(!project)return;
+            const ok=window.confirm('Arsipkan proyek "'+project.name+'"? Proyek akan disembunyikan dari daftar aktif, tetapi seluruh setoran, invoice, pembayaran, batch, dan riwayat produksi tetap tersimpan.');
+            if(!ok)return;
+            try{
+                const {data,error}=await supabaseClient.rpc('community_soft_delete_project',{p_project_id:id});
+                if(error)throw sbError(error,'Gagal mengarsipkan proyek.');
+                if(data&&data.success===false)throw new Error(data.message||'Proyek tidak ditemukan atau sudah diarsipkan.');
+                if(communitySelectedId===id)communitySelectedId=null;
+                await communityLoadProjects();
+                showToast('Proyek berhasil diarsipkan. Riwayat transaksi tetap aman.','success');
+            }catch(err){showToast('Gagal mengarsipkan proyek: '+err.message,'error');}
+        }
         function communityRender(){communityLoadProjects();}
         function communityUpdateKpis(){
             const active=communityProjects.filter(p=>p.status!=='Selesai');
@@ -7644,7 +7658,7 @@ async function openPieceworkCompletionModal() {
             const q=(document.getElementById('community-search')?.value||'').toLowerCase();
             const f=document.getElementById('community-status-filter')?.value||'all';
             const list=communityProjects.filter(p=>(p.name+' '+p.customer).toLowerCase().includes(q)&&(f==='all'||p.status===f));
-            body.innerHTML=list.length?list.map(p=>{const t=communityTotals(p);return '<tr><td class="p-4"><b class="text-slate-800">'+communityEsc(p.name)+'</b><p class="text-[10px] text-slate-500 mt-1">'+communityEsc(p.code||p.id)+' · '+communityEsc(p.customer)+'</p></td><td class="p-4">'+p.deposits.length+' item setoran</td><td class="p-4 font-bold">'+t.qty+' pcs</td><td class="p-4 font-bold">'+communityMoney(t.value)+'</td><td class="p-4"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold '+(p.status==='Aktif'?'bg-emerald-100 text-emerald-700':p.status==='Selesai'?'bg-slate-100 text-slate-600':'bg-amber-100 text-amber-700')+'">'+communityEsc(p.status)+'</span></td><td class="p-4">'+communityEsc(p.deadline||'-')+'</td><td class="p-4"><button onclick="communityOpenProject(\''+p.id+'\')" class="text-brand-600 font-bold">Buka <i class="fa-solid fa-arrow-right ml-1"></i></button></td></tr>';}).join(''):'<tr><td colspan="7" class="p-8 text-center text-slate-400">Belum ada proyek komunitas.</td></tr>';
+            body.innerHTML=list.length?list.map(p=>{const t=communityTotals(p);return '<tr><td class="p-4"><b class="text-slate-800">'+communityEsc(p.name)+'</b><p class="text-[10px] text-slate-500 mt-1">'+communityEsc(p.code||p.id)+' · '+communityEsc(p.customer)+'</p></td><td class="p-4">'+p.deposits.length+' item setoran</td><td class="p-4 font-bold">'+t.qty+' pcs</td><td class="p-4 font-bold">'+communityMoney(t.value)+'</td><td class="p-4"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold '+(p.status==='Aktif'?'bg-emerald-100 text-emerald-700':p.status==='Selesai'?'bg-slate-100 text-slate-600':'bg-amber-100 text-amber-700')+'">'+communityEsc(p.status)+'</span></td><td class="p-4">'+communityEsc(p.deadline||'-')+'</td><td class="p-4"><div class="flex items-center gap-2"><button onclick="communityOpenProject(\''+p.id+'\')" class="text-brand-600 font-bold">Buka <i class="fa-solid fa-arrow-right ml-1"></i></button>'+(appData.role==='owner'?'<button onclick="communityDeleteProject(\\''+p.id+'\\')" title="Arsipkan proyek" aria-label="Arsipkan proyek" class="p-2 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"><i class="fa-solid fa-trash"></i></button>':'')+'</div></td></tr>';}).join(''):'<tr><td colspan="7" class="p-8 text-center text-slate-400">Belum ada proyek komunitas.</td></tr>';
         }
         function communityOpenProject(id){
             const p=communityProjects.find(x=>x.id===id);if(!p)return;communitySelectedId=id;
