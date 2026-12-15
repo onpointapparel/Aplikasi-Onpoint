@@ -310,51 +310,55 @@
   function preview() {
     if(!$('hpp-preview-result')) return;
     const material=materials.find(m=>m.material_id===$('hpp-preview-material').value);
-    const materialGroup=normalizeMaterialGroup(material?.material_group || material?.material_name);
-    const category=$('hpp-preview-category').value, size=$('hpp-preview-size').value, sleeve=$('hpp-preview-sleeve').value, app=$('hpp-preview-app').value;
+    const category=$('hpp-preview-category').value;
+    const size=$('hpp-preview-size').value;
+    const sleeve=$('hpp-preview-sleeve').value;
+    const app=$('hpp-preview-app').value;
     const orderQty=Math.max(1,Math.floor(Number($('hpp-preview-qty')?.value||1)));
     const qtyInput=$('hpp-preview-qty');
     if(qtyInput && String(qtyInput.value)!==String(orderQty)) qtyInput.value=orderQty;
-    const c=consumptions.find(x=>x.active && x.material_id===material?.material_id && x.category===category && x.size===size && x.sleeve===sleeve);
-    if(!material || !c) {
-      $('hpp-preview-result').innerHTML='<p class="text-amber-700">Data konsumsi kain untuk kombinasi bahan, kategori, ukuran, dan lengan ini belum diatur.</p>';
+
+    if(!window.ONPOINT_HPP || !material) {
+      $('hpp-preview-result').innerHTML='<p class="text-amber-700">Pilih bahan aktif dan pastikan modul kalkulasi HPP sudah dimuat.</p>';
       return;
     }
-    const fabric=Number(c.kg_per_piece)*Number(material.price_per_kg)*(1+Number(material.waste_percent||0)/100);
-    const pieceParts=['jahit','aplikasi','overhead','finishing','aksesoris'].map(k=>({key:k,rule:findRule(k,app,category,size,sleeve,materialGroup)}));
-    const pieceValues=pieceParts.map(x=>({
-      label:x.key==='jahit'?'Potong + Jahit':x.key==='aplikasi'?'Sablon / Aplikasi':x.key==='aksesoris'?'Aksesori':x.key[0].toUpperCase()+x.key.slice(1),
-      amount:Number(x.rule?.rate_amount||0)
-    }));
-    const extraMaterials=rules.filter(r=>r.active && r.cost_component==='bahan_tambahan' &&
-      r.product_group==='Kaos' && String(r.cost_label||'').trim() &&
-      !r.application_type && !r.material_group && !r.category && !r.size && !r.sleeve);
-    const extraPieceValues=extraMaterials
-      .filter(r=>(r.rate_basis||'per_piece')==='per_piece')
-      .map(r=>({label:r.cost_label,amount:Number(r.rate_amount||0)}));
-    const extraOrderValues=extraMaterials
-      .filter(r=>r.rate_basis==='per_order')
-      .map(r=>({label:r.cost_label,amount:Number(r.rate_amount||0)}));
-    const perPieceCosts=pieceValues.concat(extraPieceValues);
-    const perPieceSubtotal=fabric+perPieceCosts.reduce((sum,x)=>sum+x.amount,0);
-    const perOrderSubtotal=extraOrderValues.reduce((sum,x)=>sum+x.amount,0);
-    const perPieceAllocation=perOrderSubtotal/orderQty;
-    const totalPerPiece=perPieceSubtotal+perPieceAllocation;
-    const totalOrder=perPieceSubtotal*orderQty+perOrderSubtotal;
-    const rows=perPieceCosts.map(x=>'<div class="text-slate-500">'+esc(x.label)+'</div><b class="text-right">'+money(x.amount)+'</b>').join('');
-    const orderRows=extraOrderValues.map(x=>'<div class="text-slate-500">'+esc(x.label)+' / order</div><b class="text-right">'+money(x.amount)+'</b>').join('');
+    const result=window.ONPOINT_HPP.calculateOrder({
+      order:{
+        id:'PREVIEW-HPP',
+        sablon:app,
+        kain:material.material_name,
+        materialId:material.material_id,
+        materialGroupSnapshot:material.material_group,
+        fabricPricePerKgSnapshot:Number(material.price_per_kg||0),
+        fabricWastePercentSnapshot:Number(material.waste_percent||0)
+      },
+      items:[{item_id:'PREVIEW-HPP-ITEM',category,size,sleeve,qty:orderQty}],
+      materials,
+      consumptions,
+      rules
+    });
+    if(!result.complete) {
+      $('hpp-preview-result').innerHTML='<div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800"><b>HPP belum dapat dihitung.</b><ul class="list-disc pl-5 mt-2">'+result.missingInputs.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';
+      return;
+    }
+    const s=result.snapshots[0];
+    const rows=[
+      ['Kebutuhan kain / pcs',Number(s.fabric_kg_per_piece).toFixed(5)+' kg'],
+      ['Biaya kain + waste / pcs',money(s.fabric_cost_per_piece)],
+      ['Potong',money(s.cut_cost_per_piece)],
+      ['Jahit',money(s.sew_cost_per_piece)],
+      ['Sablon / Aplikasi',money(s.application_cost_per_piece)],
+      ['Bahan tambahan / packing',money(s.packing_cost_per_piece)],
+      ['Overhead',money(s.overhead_cost_per_piece)],
+      ['Finishing',money(s.finishing_cost_per_piece)],
+      ['Aksesori',money(s.accessories_cost_per_piece)]
+    ];
     $('hpp-preview-result').innerHTML=`<div class="space-y-3 text-sm">
       <div class="flex justify-between"><span class="text-slate-500">Jumlah produk dalam order</span><b>${orderQty} pcs</b></div>
-      <div class="grid grid-cols-2 gap-2">
-        <div class="text-slate-500">Kebutuhan kain / pcs</div><b class="text-right">${Number(c.kg_per_piece).toFixed(5)} kg</b>
-        <div class="text-slate-500">Biaya kain + waste / pcs</div><b class="text-right">${money(fabric)}</b>
-        ${rows}
-        ${orderRows}
-        ${perOrderSubtotal>0?'<div class="text-slate-500">Alokasi biaya per order / pcs</div><b class="text-right">'+money(perPieceAllocation)+'</b>':''}
-      </div>
+      <div class="grid grid-cols-2 gap-2">${rows.map(x=>'<div class="text-slate-500">'+esc(x[0])+'</div><b class="text-right">'+esc(x[1])+'</b>').join('')}</div>
       <div class="border-t pt-3 space-y-1">
-        <div class="flex justify-between font-black text-base"><span>HPP per pcs</span><span class="text-emerald-700">${money(totalPerPiece)}</span></div>
-        <div class="flex justify-between"><span class="text-slate-500">Estimasi total untuk ukuran terpilih</span><b>${money(totalOrder)}</b></div>
+        <div class="flex justify-between font-black text-base"><span>HPP per pcs</span><span class="text-emerald-700">${money(s.total_unit_hpp)}</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Estimasi total untuk ukuran terpilih</span><b>${money(s.total_hpp)}</b></div>
       </div>
     </div>`;
   }
