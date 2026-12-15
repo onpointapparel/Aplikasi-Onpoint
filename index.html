@@ -2314,12 +2314,13 @@
                             totals: { fabric:0, print:0, sew:0, pack:0, total:0 }
                         };
                     }
-                    const totals = hppResult.complete ? hppResult.totals : { fabric:0, print:0, sew:0, pack:0, total:0 };
-                    orderPayload.totalHpp = totals.total;
-                    orderPayload.hppFabric = totals.fabric;
-                    orderPayload.hppPrint = totals.print;
-                    orderPayload.hppSew = totals.sew;
-                    orderPayload.hppPack = totals.pack;
+                    // Tahan total HPP di nol sampai seluruh snapshot berhasil disimpan.
+                    // Jika insert snapshot gagal, retry berikutnya akan menghitung ulang.
+                    orderPayload.totalHpp = 0;
+                    orderPayload.hppFabric = 0;
+                    orderPayload.hppPrint = 0;
+                    orderPayload.hppSew = 0;
+                    orderPayload.hppPack = 0;
                 } else {
                     // Pertahankan angka historis yang sudah tersimpan; tarif master terbaru
                     // tidak boleh mengubah snapshot order yang tidak mengalami revisi produksi.
@@ -2346,6 +2347,16 @@
                         const { error: snapshotErr } = await supabaseClient
                             .from('order_item_hpp_snapshots').insert(hppResult.snapshots);
                         if (snapshotErr) throw sbError(snapshotErr, 'Order tersimpan, tetapi snapshot HPP gagal disimpan.');
+                        const totals = hppResult.totals;
+                        const { error: hppUpdateErr } = await supabaseClient.from('orders').update({
+                            total_hpp: Number(totals.total || 0),
+                            hpp_fabric: Number(totals.fabric || 0),
+                            hpp_print: Number(totals.print || 0),
+                            hpp_sew: Number(totals.sew || 0),
+                            hpp_pack: Number(totals.pack || 0),
+                            updated_at: new Date().toISOString()
+                        }).eq('order_id', orderId);
+                        if (hppUpdateErr) throw sbError(hppUpdateErr, 'Snapshot HPP tersimpan, tetapi ringkasan HPP order gagal diperbarui.');
                     }
                 } else if (itemRows.length) {
                     // Perubahan harga jual/bonus saja tidak mengubah HPP; upsert menjaga snapshot lama.
