@@ -7659,39 +7659,65 @@ async function openPieceworkCompletionModal() {
                 createdAt: isNew ? new Date().toISOString().split('T')[0] : oldOrder?.createdAt
             };
 
-            // Hitung HPP lebih awal agar ringkasan lokal dan database memakai aturan yang sama.
-            try {
-                if (!window.ONPOINT_HPP || !isCloudConfigured() || !cloudSessionToken) {
-                    throw new Error('Koneksi/master HPP belum tersedia.');
+            // Jangan menghitung ulang snapshot lama hanya karena order disimpan ulang
+            // untuk perubahan catatan/mockup. HPP baru dihitung saat input produksi berubah.
+            const oldSizesForHpp = Array.isArray(oldOrder?.sizes) ? oldOrder.sizes : [];
+            const hppSizeSignature = list => JSON.stringify((list || []).map(x => [
+                String(x.category || 'Dewasa'), String(x.size || ''),
+                normalizeSleeveValue(x.sleeve || 'Pendek'), Number(x.qty || 0)
+            ]).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b))));
+            const sameNullableNumber = (a,b) => (a == null && b == null) || (a != null && b != null && Number(a) === Number(b));
+            const hppInputsChanged = !oldOrder ||
+                String(oldOrder.materialId || '') !== String(orderObj.materialId || '') ||
+                String(oldOrder.kain || '') !== String(orderObj.kain || '') ||
+                String(oldOrder.sablon || '') !== String(orderObj.sablon || '') ||
+                String(oldOrder.materialGroupSnapshot || '') !== String(orderObj.materialGroupSnapshot || '') ||
+                !sameNullableNumber(oldOrder.fabricPricePerKgSnapshot, orderObj.fabricPricePerKgSnapshot) ||
+                !sameNullableNumber(oldOrder.fabricWastePercentSnapshot, orderObj.fabricWastePercentSnapshot) ||
+                hppSizeSignature(oldSizesForHpp) !== hppSizeSignature(sizes);
+            const shouldPreflightHpp = hppInputsChanged || Number(oldOrder?.totalHpp || 0) === 0;
+
+            if (!shouldPreflightHpp) {
+                orderObj.hppComplete = true;
+                orderObj.hppFabric = Number(oldOrder.hppFabric || 0);
+                orderObj.hppPrint = Number(oldOrder.hppPrint || 0);
+                orderObj.hppSew = Number(oldOrder.hppSew || 0);
+                orderObj.hppPack = Number(oldOrder.hppPack || 0);
+                orderObj.totalHpp = Number(oldOrder.totalHpp || 0);
+            } else {
+                try {
+                    if (!window.ONPOINT_HPP || !isCloudConfigured() || !cloudSessionToken) {
+                        throw new Error('Koneksi/master HPP belum tersedia.');
+                    }
+                    const hppItems = sizes.map((item,i) => ({
+                        ...item,
+                        item_id: `${orderId}-ITEM-${i+1}`,
+                        order_id: orderId
+                    }));
+                    const hppResult = await window.ONPOINT_HPP.calculateWithClient(
+                        supabaseClient,
+                        orderObj,
+                        hppItems,
+                        { calculatedBy: appData.currentUserName || null }
+                    );
+                    orderObj.hppComplete = !!hppResult.complete;
+                    orderObj.hppMissingInputs = hppResult.missingInputs || [];
+                    const totals = hppResult.complete ? hppResult.totals : { fabric:0, print:0, sew:0, pack:0, total:0 };
+                    orderObj.hppFabric = totals.fabric;
+                    orderObj.hppPrint = totals.print;
+                    orderObj.hppSew = totals.sew;
+                    orderObj.hppPack = totals.pack;
+                    orderObj.totalHpp = totals.total;
+                    if (!hppResult.complete) {
+                        const details = (hppResult.missingInputs || []).slice(0,3).join(' ');
+                        hppWarning = 'HPP belum lengkap. ' + details;
+                    }
+                } catch (hppError) {
+                    orderObj.hppComplete = false;
+                    orderObj.hppMissingInputs = [hppError.message || 'Konfigurasi HPP belum tersedia.'];
+                    orderObj.hppFabric = 0; orderObj.hppPrint = 0; orderObj.hppSew = 0; orderObj.hppPack = 0; orderObj.totalHpp = 0;
+                    hppWarning = 'Order tetap dapat disimpan, tetapi HPP belum dihitung: ' + (hppError.message || 'Master HPP belum tersedia.');
                 }
-                const hppItems = sizes.map((item,i) => ({
-                    ...item,
-                    item_id: `${orderId}-ITEM-${i+1}`,
-                    order_id: orderId
-                }));
-                const hppResult = await window.ONPOINT_HPP.calculateWithClient(
-                    supabaseClient,
-                    orderObj,
-                    hppItems,
-                    { calculatedBy: appData.currentUserName || null }
-                );
-                orderObj.hppComplete = !!hppResult.complete;
-                orderObj.hppMissingInputs = hppResult.missingInputs || [];
-                const totals = hppResult.complete ? hppResult.totals : { fabric:0, print:0, sew:0, pack:0, total:0 };
-                orderObj.hppFabric = totals.fabric;
-                orderObj.hppPrint = totals.print;
-                orderObj.hppSew = totals.sew;
-                orderObj.hppPack = totals.pack;
-                orderObj.totalHpp = totals.total;
-                if (!hppResult.complete) {
-                    const details = (hppResult.missingInputs || []).slice(0,3).join(' ');
-                    hppWarning = 'HPP belum lengkap. ' + details;
-                }
-            } catch (hppError) {
-                orderObj.hppComplete = false;
-                orderObj.hppMissingInputs = [hppError.message || 'Konfigurasi HPP belum tersedia.'];
-                orderObj.hppFabric = 0; orderObj.hppPrint = 0; orderObj.hppSew = 0; orderObj.hppPack = 0; orderObj.totalHpp = 0;
-                hppWarning = 'Order tetap dapat disimpan, tetapi HPP belum dihitung: ' + (hppError.message || 'Master HPP belum tersedia.');
             }
 
             if (isNew) appData.orders.unshift(orderObj);
