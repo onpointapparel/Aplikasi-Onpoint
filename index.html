@@ -2235,35 +2235,133 @@
             }
 
             if (action === 'saveOrder') {
-                const row = orderToRow(payload.order || {});
-                if (!row.order_id) throw new Error('Order ID wajib diisi.');
+                const orderPayload = payload.order || {};
+                const incomingRow = orderToRow(orderPayload);
+                if (!incomingRow.order_id) throw new Error('Order ID wajib diisi.');
+                const orderId = incomingRow.order_id;
+                const src = Array.isArray(orderPayload.sizes) ? orderPayload.sizes : [];
+                const itemRows = src.map((x,i) => {
+                    const isBonus = x.bonus === true || x.bonus === 'true';
+                    const qty = Number(x.qty || 0);
+                    const price = isBonus ? 0 : Number(x.price || 0);
+                    return {
+                        item_id: `${orderId}-ITEM-${i+1}`,
+                        order_id: orderId,
+                        category: x.category || 'Dewasa',
+                        size: x.size || '',
+                        sleeve: x.sleeve || '',
+                        qty,
+                        price,
+                        subtotal: qty * price,
+                        bonus: isBonus
+                    };
+                });
+
+                // Perubahan mockup/catatan tidak boleh menimpa snapshot HPP lama.
+                // HPP dihitung ulang hanya untuk order baru, perubahan bahan/aplikasi,
+                // perubahan ukuran/qty, atau order yang HPP-nya belum berhasil dihitung.
+                const [existingOrderResult, existingItemsResult] = await Promise.all([
+                    supabaseClient.from('orders')
+                        .select('order_id,material_id,kain,sablon,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot,total_hpp,hpp_fabric,hpp_print,hpp_sew,hpp_pack')
+                        .eq('order_id', orderId).maybeSingle(),
+                    supabaseClient.from('order_items')
+                        .select('item_id,category,size,sleeve,qty,price,bonus')
+                        .eq('order_id', orderId)
+                ]);
+                if (existingOrderResult.error) throw sbError(existingOrderResult.error, 'Gagal memeriksa order lama sebelum menyimpan.');
+                if (existingItemsResult.error) throw sbError(existingItemsResult.error, 'Gagal memeriksa item order lama sebelum menyimpan.');
+
+                const existingOrder = existingOrderResult.data;
+                const existingItems = existingItemsResult.data || [];
+                const sameValue = (a,b) => String(a ?? '') === String(b ?? '');
+                const orderHppFields = [
+                    ['material_id','materialId'],
+                    ['kain','kain'],
+                    ['sablon','sablon'],
+                    ['material_group_snapshot','materialGroupSnapshot'],
+                    ['fabric_price_per_kg_snapshot','fabricPricePerKgSnapshot'],
+                    ['fabric_waste_percent_snapshot','fabricWastePercentSnapshot']
+                ];
+                const orderConfigChanged = !existingOrder || orderHppFields.some(([dbKey,jsKey]) =>
+                    !sameValue(existingOrder[dbKey], incomingRow[dbKey])
+                );
+                const oldById = new Map(existingItems.map(x => [String(x.item_id),x]));
+                const itemHppChanged = existingItems.length !== itemRows.length || itemRows.some(item => {
+                    const old = oldById.get(String(item.item_id));
+                    return !old || !sameValue(old.category,item.category) ||
+                        !sameValue(old.size,item.size) || !sameValue(old.sleeve,item.sleeve) ||
+                        Number(old.qty || 0) !== Number(item.qty || 0);
+                });
+                const shouldRecalculateHpp = orderConfigChanged || itemHppChanged ||
+                    Number(existingOrder?.total_hpp || 0) === 0;
+
+                let hppResult = null;
+                if (shouldRecalculateHpp) {
+                    try {
+                        if (!window.ONPOINT_HPP) throw new Error('Modul perhitungan HPP belum dimuat.');
+                        hppResult = await window.ONPOINT_HPP.calculateWithClient(
+                            supabaseClient,
+                            orderPayload,
+                            itemRows,
+                            { calculatedBy: appData.currentUserName || null }
+                        );
+                    } catch (hppError) {
+                        console.warn('ONPOINT HPP belum dapat dihitung:', hppError);
+                        hppResult = {
+                            complete: false,
+                            missingInputs: ['Konfigurasi HPP belum dapat dibaca. Periksa akses dan Master HPP.'],
+                            snapshots: [],
+                            totals: { fabric:0, print:0, sew:0, pack:0, total:0 }
+                        };
+                    }
+                    const totals = hppResult.complete ? hppResult.totals : { fabric:0, print:0, sew:0, pack:0, total:0 };
+                    orderPayload.totalHpp = totals.total;
+                    orderPayload.hppFabric = totals.fabric;
+                    orderPayload.hppPrint = totals.print;
+                    orderPayload.hppSew = totals.sew;
+                    orderPayload.hppPack = totals.pack;
+                } else {
+                    // Pertahankan angka historis yang sudah tersimpan; tarif master terbaru
+                    // tidak boleh mengubah snapshot order yang tidak mengalami revisi produksi.
+                    orderPayload.totalHpp = Number(existingOrder.total_hpp || 0);
+                    orderPayload.hppFabric = Number(existingOrder.hpp_fabric || 0);
+                    orderPayload.hppPrint = Number(existingOrder.hpp_print || 0);
+                    orderPayload.hppSew = Number(existingOrder.hpp_sew || 0);
+                    orderPayload.hppPack = Number(existingOrder.hpp_pack || 0);
+                }
+
+                const row = orderToRow(orderPayload);
                 const { error } = await supabaseClient.from('orders').upsert(row, { onConflict:'order_id' });
                 if (error) throw sbError(error, 'Gagal menyimpan order.');
-                const orderId = row.order_id;
-                const { error: delErr } = await supabaseClient.from('order_items').delete().eq('order_id', orderId);
-                if (delErr) throw sbError(delErr, 'Gagal memperbarui item order.');
-                const src = payload.order?.sizes || [];
-                if (src.length) {
-                    const rows = src.map((x,i) => {
-                        const isBonus = x.bonus === true || x.bonus === 'true';
-                        const qty = Number(x.qty || 0);
-                        const price = isBonus ? 0 : Number(x.price || 0);
-                        return {
-                            item_id: `${orderId}-ITEM-${i+1}`,
-                            order_id: orderId,
-                            category: x.category || 'Dewasa',
-                            size: x.size || '',
-                            sleeve: x.sleeve || '',
-                            qty,
-                            price,
-                            subtotal: qty * price,
-                            bonus: isBonus
-                        };
-                    });
-                    const { error: itemErr } = await supabaseClient.from('order_items').insert(rows);
-                    if (itemErr) throw sbError(itemErr, 'Gagal menyimpan item order.');
+
+                if (shouldRecalculateHpp) {
+                    // Menghapus item lama akan menghapus snapshot item terkait melalui FK CASCADE.
+                    const { error: delErr } = await supabaseClient.from('order_items').delete().eq('order_id', orderId);
+                    if (delErr) throw sbError(delErr, 'Gagal memperbarui item order.');
+                    if (itemRows.length) {
+                        const { error: itemErr } = await supabaseClient.from('order_items').insert(itemRows);
+                        if (itemErr) throw sbError(itemErr, 'Gagal menyimpan item order.');
+                    }
+                    if (hppResult?.complete && hppResult.snapshots?.length) {
+                        const { error: snapshotErr } = await supabaseClient
+                            .from('order_item_hpp_snapshots').insert(hppResult.snapshots);
+                        if (snapshotErr) throw sbError(snapshotErr, 'Order tersimpan, tetapi snapshot HPP gagal disimpan.');
+                    }
+                } else if (itemRows.length) {
+                    // Perubahan harga jual/bonus saja tidak mengubah HPP; upsert menjaga snapshot lama.
+                    const { error: itemErr } = await supabaseClient.from('order_items')
+                        .upsert(itemRows, { onConflict:'item_id' });
+                    if (itemErr) throw sbError(itemErr, 'Gagal memperbarui harga/item order.');
                 }
-                return { ok:true };
+
+                return {
+                    ok:true,
+                    hpp: hppResult ? {
+                        complete: !!hppResult.complete,
+                        missingInputs: hppResult.missingInputs || [],
+                        totalHpp: hppResult.complete ? Number(hppResult.totals.total || 0) : 0
+                    } : { complete:true, preserved:true }
+                };
             }
 
             if (action === 'deleteOrder') {
@@ -3722,15 +3820,11 @@
 
         function calculateOrderTotal() {
             const summary = getOrderSizeSummaryFromRows();
-            const costFabric = Number(document.getElementById('cost-fabric-pcs')?.value || 0);
-            const costPrint = Number(document.getElementById('cost-print-pcs')?.value || 0);
-            const costSew = Number(document.getElementById('cost-sew-pcs')?.value || 0);
-            const costPack = Number(document.getElementById('cost-pack-pcs')?.value || 0);
-            const totalHpp = summary.totalQty * (costFabric + costPrint + costSew + costPack);
+            // HPP dihitung dari Master HPP saat order disimpan, bukan dari angka perkiraan form.
             document.getElementById('summary-total-qty').innerText = `${summary.totalQty} Pcs`;
             if(document.getElementById('summary-paid-qty')) document.getElementById('summary-paid-qty').innerText = `${summary.paidQty} Pcs`;
             if(document.getElementById('summary-bonus-qty')) document.getElementById('summary-bonus-qty').innerText = `${summary.bonusQty} Pcs`;
-            if(document.getElementById('summary-total-hpp')) document.getElementById('summary-total-hpp').innerText = formatRp(totalHpp);
+            if(document.getElementById('summary-total-hpp')) document.getElementById('summary-total-hpp').innerText = 'Dihitung otomatis saat simpan';
             document.getElementById('summary-total-price').innerText = formatRp(summary.totalPrice);
         }
 
@@ -4016,11 +4110,7 @@
             const totalQty = sizes.reduce((s, i) => s + i.qty, 0);
             const totalPrice = sizes.reduce((s, i) => s + (i.qty * i.price), 0);
 
-            const costFabric = Number(document.getElementById('cost-fabric-pcs')?.value || 28000);
-            const costPrint = Number(document.getElementById('cost-print-pcs')?.value || 8000);
-            const costSew = Number(document.getElementById('cost-sew-pcs')?.value || 7000);
-            const costPack = Number(document.getElementById('cost-pack-pcs')?.value || 2000);
-            const totalHpp = totalQty * (costFabric + costPrint + costSew + costPack);
+            // HPP tidak memakai angka default. Perhitungan dilakukan dari Master HPP.
 
             const existingId = document.getElementById('ord-id').value;
             
@@ -4073,9 +4163,9 @@
                 designMockupLocal: localMockup || (appData.orders.find(o=>o.id===existingId)?.designMockupLocal || ''),
                 designMockupCloud: cloudUrl || (appData.orders.find(o=>o.id===existingId)?.designMockupCloud || ''),
                 sizes: sizes,
-                hppFabric: costFabric, hppPrint: costPrint, hppSew: costSew, hppPack: costPack,
+                 hppFabric: 0, hppPrint: 0, hppSew: 0, hppPack: 0,
                 // Semua angka ringkasan dihitung dari sizes yang sama dengan item order.
-                totalQty: totalQty, paidQty: paidQty, bonusQty: bonusQty, totalPrice: totalPrice, totalHpp: totalHpp,
+                totalQty: totalQty, paidQty: paidQty, bonusQty: bonusQty, totalPrice: totalPrice, totalHpp: 0,
                 createdAt: isNew ? new Date().toISOString().split('T')[0] : appData.orders.find(o=>o.id===existingId).createdAt
             };
 
@@ -7488,6 +7578,7 @@ async function openPieceworkCompletionModal() {
         const form = document.getElementById('form-new-order');
         const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
         const oldBtn = submitBtn ? submitBtn.innerHTML : '';
+        let hppWarning = '';
         const existingId = document.getElementById('ord-id').value;
         const isNew = !existingId;
         const orderId = isNew ? ('ORD-' + Math.floor(10000 + Math.random() * 90000)) : existingId;
@@ -7517,11 +7608,7 @@ async function openPieceworkCompletionModal() {
             const bonusQty = sizes.reduce(function(sum, item) { return sum + (item.bonus ? item.qty : 0); }, 0);
             const paidQty = totalQty - bonusQty;
             const totalPrice = sizes.reduce(function(sum, item) { return sum + (item.bonus ? 0 : (item.qty * item.price)); }, 0);
-            const costFabric = Number(document.getElementById('cost-fabric-pcs')?.value || 28000);
-            const costPrint = Number(document.getElementById('cost-print-pcs')?.value || 8000);
-            const costSew = Number(document.getElementById('cost-sew-pcs')?.value || 7000);
-            const costPack = Number(document.getElementById('cost-pack-pcs')?.value || 2000);
-            const totalHpp = totalQty * (costFabric + costPrint + costSew + costPack);
+            // HPP tidak memakai angka default. Perhitungan dilakukan dari Master HPP.
 
             let orderStatus = isNew ? 'Desain Pending' : 'Antrian';
             let designStatus = isNew ? 'Belum desain' : 'Approved';
@@ -7556,10 +7643,45 @@ async function openPieceworkCompletionModal() {
                 // Pertahankan riwayat pembayaran lama saat order diedit. DP awal akan
                 // disinkronkan sebagai transaksi pembayaran tersendiri setelah order tersimpan.
                 payments: Array.isArray(oldOrder?.payments) ? oldOrder.payments.slice() : [],
-                hppFabric: costFabric, hppPrint: costPrint, hppSew: costSew, hppPack: costPack,
-                totalQty: totalQty, paidQty: paidQty, bonusQty: bonusQty, totalPrice: totalPrice, totalHpp: totalHpp,
+                 hppFabric: 0, hppPrint: 0, hppSew: 0, hppPack: 0,
+                totalQty: totalQty, paidQty: paidQty, bonusQty: bonusQty, totalPrice: totalPrice, totalHpp: 0,
                 createdAt: isNew ? new Date().toISOString().split('T')[0] : oldOrder?.createdAt
             };
+
+            // Hitung HPP lebih awal agar ringkasan lokal dan database memakai aturan yang sama.
+            try {
+                if (!window.ONPOINT_HPP || !isCloudConfigured() || !cloudSessionToken) {
+                    throw new Error('Koneksi/master HPP belum tersedia.');
+                }
+                const hppItems = sizes.map((item,i) => ({
+                    ...item,
+                    item_id: `${orderId}-ITEM-${i+1}`,
+                    order_id: orderId
+                }));
+                const hppResult = await window.ONPOINT_HPP.calculateWithClient(
+                    supabaseClient,
+                    orderObj,
+                    hppItems,
+                    { calculatedBy: appData.currentUserName || null }
+                );
+                orderObj.hppComplete = !!hppResult.complete;
+                orderObj.hppMissingInputs = hppResult.missingInputs || [];
+                const totals = hppResult.complete ? hppResult.totals : { fabric:0, print:0, sew:0, pack:0, total:0 };
+                orderObj.hppFabric = totals.fabric;
+                orderObj.hppPrint = totals.print;
+                orderObj.hppSew = totals.sew;
+                orderObj.hppPack = totals.pack;
+                orderObj.totalHpp = totals.total;
+                if (!hppResult.complete) {
+                    const details = (hppResult.missingInputs || []).slice(0,3).join(' ');
+                    hppWarning = 'HPP belum lengkap. ' + details;
+                }
+            } catch (hppError) {
+                orderObj.hppComplete = false;
+                orderObj.hppMissingInputs = [hppError.message || 'Konfigurasi HPP belum tersedia.'];
+                orderObj.hppFabric = 0; orderObj.hppPrint = 0; orderObj.hppSew = 0; orderObj.hppPack = 0; orderObj.totalHpp = 0;
+                hppWarning = 'Order tetap dapat disimpan, tetapi HPP belum dihitung: ' + (hppError.message || 'Master HPP belum tersedia.');
+            }
 
             if (isNew) appData.orders.unshift(orderObj);
             else {
@@ -7604,7 +7726,7 @@ async function openPieceworkCompletionModal() {
             if (fileInput) fileInput.value = '';
             saveLocalState();
             openPrintModal('invoice', orderObj.id);
-            showToast(`Order ${orderObj.id} berhasil disimpan${upload ? ' dan gambar tersimpan di Supabase Storage' : ''}!`, 'success');
+            showToast(hppWarning ? (`Order ${orderObj.id} tersimpan. ` + hppWarning) : `Order ${orderObj.id} berhasil disimpan${upload ? ' dan gambar tersimpan di Supabase Storage' : ''}!`, hppWarning ? 'info' : 'success');
             setTimeout(function() { switchTab('daftar-pesanan'); }, 500);
         } catch (err) {
             if (typeof setCloudStatus === 'function') setCloudStatus('Upload/Save Gagal', 'error');
@@ -8144,6 +8266,7 @@ async function openPieceworkCompletionModal() {
   catch(e){window.applyAppTheme('light');}
 })();
 </script>
+    <script src="hpp-calculation.js"></script>
     <script src="hpp-management.js"></script>
 </body>
 </html>
