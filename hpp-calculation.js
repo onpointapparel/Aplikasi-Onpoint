@@ -105,7 +105,7 @@
     if (!materialId && !noFabric) missing.push('Order belum terhubung ke Master Harga Bahan.');
 
     const snapshots = [];
-    const totals = { fabric: 0, print: 0, sew: 0, pack: 0, total: 0 };
+    const totals = { fabric: 0, print: 0, sew: 0, pack: 0, overhead: 0, finishing: 0, accessories: 0, total: 0 };
 
     items.forEach((item, index) => {
       const qty = Math.max(0, Math.floor(num(item.qty)));
@@ -194,7 +194,10 @@
       totals.fabric += fabricCost * qty;
       totals.print += appCost * qty;
       totals.sew += sewCost * qty;
-      totals.pack += (packingCost + overheadCost + finishingCost + accessoriesCost) * qty;
+      totals.pack += packingCost * qty;
+      totals.overhead += overheadCost * qty;
+      totals.finishing += finishingCost * qty;
+      totals.accessories += accessoriesCost * qty;
       totals.total += unitHpp * qty;
     });
 
@@ -205,7 +208,7 @@
       missingInputs: uniqueMissing,
       snapshots: complete ? snapshots : [],
       totalQty,
-      totals: complete ? totals : { fabric: 0, print: 0, sew: 0, pack: 0, total: 0 },
+      totals: complete ? totals : { fabric: 0, print: 0, sew: 0, pack: 0, overhead: 0, finishing: 0, accessories: 0, total: 0 },
       version: VERSION
     };
   }
