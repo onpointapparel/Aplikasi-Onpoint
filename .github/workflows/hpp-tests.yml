@@ -1,0 +1,25 @@
+name: HPP Calculation Tests
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/hpp-*"
+  pull_request:
+    paths:
+      - "hpp-calculation.js"
+      - "tests/**"
+      - ".github/workflows/hpp-tests.yml"
+
+jobs:
+  hpp-calculation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run HPP unit tests
+        run: node --test tests/hpp-calculation.test.js
