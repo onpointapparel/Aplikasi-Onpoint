@@ -311,6 +311,8 @@ financial_contracts = {
     "reports include cash opening and closing balances": "'cash_closing'",
     "cash flow lists journal-level activities": "cash_activity as (",
     "reports include balance sheet and trial balance": "'balance_sheet'",
+    "balance sheet check includes current-year earnings": "- (select value from net_income)",
+    "expense journal dates use Jakarta local date": "(coalesce(r.date,r.created_at) at time zone 'Asia/Jakarta')::date",
     "closed periods block posting": "Periode keuangan sudah ditutup",
 }
 for description, needle in financial_contracts.items():
