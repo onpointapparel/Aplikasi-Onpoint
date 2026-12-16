@@ -172,17 +172,19 @@ for description, needle in material_delete_migration_contracts.items():
         sys.exit(f"FAIL: missing safe material delete database contract: {description}")
 print(f"PASS: {len(material_delete_migration_contracts)} safe HPP delete database contracts")
 
+hpp_engine = Path("hpp-calculation.js").read_text(encoding="utf-8")
 hpp_cost_contracts = {
-    "per-order additional material is allocated by order quantity": "const perPieceAllocation=perOrderSubtotal/orderQty;",
-    "total HPP counts each per-order cost only once": "const totalOrder=perPieceSubtotal*orderQty+perOrderSubtotal;",
-    "separate cutting cost is excluded from HPP calculation": "pieceParts=['jahit','aplikasi','overhead','finishing','aksesoris']",
-    "additional materials support per-order basis": "r.rate_basis==='per_order'",
-    "additional materials are selected by name and cost basis": "r.cost_component==='bahan_tambahan'",
-    "additional materials include all active named entries": "String(r.cost_label||'').trim()",
+    "per-order additional material is allocated by total order quantity": "totalQty > 0 ? perOrderPacking / totalQty : 0",
+    "per-piece additional material rules are included": "matchingExtraRules(rules, 'per_piece', app, group)",
+    "per-kilogram additional material rules are included": "matchingExtraRules(rules, 'per_kg', app, group)",
+    "separate cutting cost is excluded from HPP calculation": "cut_cost_per_piece: 0",
+    "additional materials are filtered by cost component": "r.cost_component !== 'bahan_tambahan'",
+    "HPP totals include DTF maklon cost": "totals.print += (appCost + dtfCost) * qty",
     "form dynamically hides unneeded tariff inputs": "specificityWrap.classList.toggle('hidden',isSewing||isExtra)",
 }
 for description, needle in hpp_cost_contracts.items():
-    if needle not in hpp_module:
+    source = hpp_module if description == "form dynamically hides unneeded tariff inputs" else hpp_engine
+    if needle not in source:
         sys.exit(f"FAIL: missing HPP packaging calculation: {description}")
 print(f"PASS: {len(hpp_cost_contracts)} packaging and HPP calculation contracts")
 
