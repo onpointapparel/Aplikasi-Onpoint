@@ -83,12 +83,44 @@ begin
 end;
 $$;
 
+-- A below-minimum order is rejected and the parent/product inserts roll back.
+do $
+begin
+  begin
+    perform public.save_project_order_atomic(
+      jsonb_build_object('order_id','PO-TEST-UNDER-100','order_type','PROJECT'),
+      jsonb_build_array(jsonb_build_object(
+        'id','PROD-UNDER-100','name','Invalid small order','qtyTotal',99,
+        'subtotal',990000,'sizes',jsonb_build_array(jsonb_build_object(
+          'id','SIZE-UNDER-100','qty',99,'price',10000,'bonus',false
+        ))
+      )),
+      null,null,false,'[]'::jsonb,'{}'::jsonb
+    );
+    raise exception 'Project Order under 100 pcs was unexpectedly accepted.';
+  exception when others then
+    if sqlerrm not like '%minimal 100 pcs%' then raise; end if;
+  end;
+  if exists(select 1 from public.orders where order_id='PO-TEST-UNDER-100')
+     or exists(select 1 from public.project_order_products where product_id='PROD-UNDER-100') then
+    raise exception 'Failed Project Order left partial parent/child rows.';
+  end if;
+end;
+$;
+
 -- Production may read Project Order products but cannot create one.
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
 do $$
 begin
   if (select count(*) from public.project_order_products where order_id='PO-TEST-001') <> 1 then
     raise exception 'Produksi cannot read Project Order products.';
+  end if;
+  update public.project_order_products
+    set product_name='Unauthorized production edit'
+    where product_id='PROD-TEST-001';
+  if (select product_name from public.project_order_products where product_id='PROD-TEST-001')
+       <> 'Kaos Cotton Test' then
+    raise exception 'Produksi unexpectedly modified Project Order product data.';
   end if;
   begin
     perform public.save_project_order_atomic(
@@ -138,8 +170,16 @@ $$;
 
 -- CS and Produksi cannot read Owner-only payroll source ledger.
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
-do $$
+do $
 begin
+  begin
+    insert into public.sewing_rate_catalog(
+      rate_id,product_category,component_type,component_name,rate_per_piece
+    ) values ('RATE-CS-DENIED','Kaos','Jahit','Tarif CS',4000);
+    raise exception 'CS unexpectedly changed Owner-only sewing rate catalog.';
+  exception when others then
+    if sqlerrm not like '%row-level security%' then raise; end if;
+  end;
   if (select count(*) from public.project_order_payroll_sources) <> 0 then
     raise exception 'CS can read Owner-only payroll sources.';
   end if;
