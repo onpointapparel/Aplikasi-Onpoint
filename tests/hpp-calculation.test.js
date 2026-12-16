@@ -44,7 +44,7 @@ test('calculates fabric with waste, sewing, plastisol, and allocated packaging',
   assert.equal(result.totals.pack, 840);
 });
 
-test('uses polyester alias and zero print labor for DTF', () => {
+test('uses polyester alias and calculates DTF maklon from design area without DTF labor', () => {
   const result = HPP.calculateOrder({
     order: { ...order, sablon: 'Sablon DTF', materialGroupSnapshot: 'polyester', fabricPricePerKgSnapshot: 70000, fabricWastePercentSnapshot: 8 },
     materials: [{ ...materials[0], material_group: 'polyester', price_per_kg: 70000, waste_percent: 8 }],
@@ -53,13 +53,49 @@ test('uses polyester alias and zero print labor for DTF', () => {
       { cost_component: 'jahit', material_group: 'poliester', rate_basis: 'per_piece', rate_amount: 4000, active: true },
       { cost_component: 'bahan_tambahan', rate_basis: 'per_piece', rate_amount: 220, active: true }
     ],
-    items: [{ item_id: 'ITEM-2', category: 'Dewasa', size: 'L', sleeve: 'Pendek', qty: 1 }]
+    dtfMaster: { price_per_meter: 28000, roll_width_cm: 58, efficiency_percent: 90, active: true },
+    items: [{ item_id: 'ITEM-2', category: 'Dewasa', size: 'L', sleeve: 'Pendek', qty: 1,
+      dtfDesigns: [{ position: 'Dada', width_cm: 10, height_cm: 10 }] }]
   });
   assert.equal(result.complete, true);
   assert.equal(result.snapshots[0].fabric_cost_per_piece, 15120);
   assert.equal(result.snapshots[0].application_cost_per_piece, 0);
   assert.equal(result.snapshots[0].sew_cost_per_piece, 4000);
-  assert.equal(result.totals.total, 19340);
+  assert.equal(result.snapshots[0].dtf_total_area_cm2, 100);
+  assert.equal(result.snapshots[0].dtf_roll_width_cm, 58);
+  assert.equal(result.snapshots[0].dtf_efficiency_percent, 90);
+  assert.ok(Math.abs(result.snapshots[0].dtf_cost_per_piece - 536.39846743295) < 0.001);
+  assert.ok(Math.abs(result.totals.total - 19876.39846743295) < 0.001);
+});
+
+test('adds multiple DTF positions and multiplies all pieces including bonus quantity', () => {
+  const result = HPP.calculateOrder({
+    order: { ...order, sablon: 'Sablon DTF' },
+    materials, consumptions,
+    rules: [{ cost_component:'jahit', material_group:'cotton', rate_basis:'per_piece', rate_amount:4000, active:true }],
+    dtfMaster: { price_per_meter:28000, roll_width_cm:58, efficiency_percent:90, active:true },
+    items: [{ item_id:'DTF-MULTI', category:'Dewasa', size:'L', sleeve:'Pendek', qty:3, bonus:true,
+      dtfDesigns:[
+        {position:'Dada',width_cm:10,height_cm:10},
+        {position:'Punggung',width_cm:30,height_cm:35}
+      ] }]
+  });
+  assert.equal(result.complete,true);
+  assert.equal(result.totalQty,3);
+  assert.equal(result.snapshots[0].dtf_total_area_cm2,1150);
+  assert.ok(Math.abs(result.snapshots[0].dtf_cost_per_piece - 6160.919540229885) < 0.001);
+  assert.ok(Math.abs(result.totals.print - 18482.758620689655) < 0.001);
+});
+
+test('rejects DTF order when design dimensions are missing', () => {
+  const result = HPP.calculateOrder({
+    order: { ...order, sablon:'Sablon DTF' }, materials, consumptions, rules,
+    dtfMaster: { price_per_meter:28000, roll_width_cm:58, efficiency_percent:90, active:true },
+    items: [{item_id:'DTF-MISSING',category:'Dewasa',size:'L',sleeve:'Pendek',qty:1}]
+  });
+  assert.equal(result.complete,false);
+  assert.deepEqual(result.snapshots,[]);
+  assert.match(result.missingInputs.join(' '),/ukuran desain DTF/);
 });
 
 test('includes bonus pieces in production HPP', () => {
