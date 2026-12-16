@@ -170,7 +170,7 @@ $$;
 
 -- CS and Produksi cannot read Owner-only payroll source ledger.
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
-do $
+do $cs_guard$
 begin
   begin
     insert into public.sewing_rate_catalog(
@@ -184,7 +184,7 @@ begin
     raise exception 'CS can read Owner-only payroll sources.';
   end if;
 end;
-$$;
+$cs_guard$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
 do $$
 begin
