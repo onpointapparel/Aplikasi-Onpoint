@@ -579,7 +579,7 @@
 
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Jenis Sablon / Aplikasi <span class="text-red-500">*</span></label>
-                                <select id="ord-sablon" required class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" onchange="calculateOrderTotal()">
+                                <select id="ord-sablon" required class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" onchange="updateDtfDesignVisibility();calculateOrderTotal()">
                                     <option value="Sablon DTF">Sablon DTF</option>
                                     <option value="Sablon Plastisol">Sablon Plastisol</option>
                                     <option value="Jersey">Jersey</option>
@@ -1154,6 +1154,7 @@
         <section id="view-hpp-management" class="space-y-5 hidden">
   <div class="bg-slate-900 text-white rounded-2xl p-5"><h2 class="text-2xl font-extrabold"><i class="fa-solid fa-calculator text-sky-300 mr-2"></i>Pengaturan HPP</h2><p class="text-slate-300 text-xs mt-1">HPP standar per bahan, ukuran, lengan, dan jenis aplikasi. Harga jual customer tetap terpisah.</p></div>
   <p id="hpp-status" class="text-xs text-slate-500">Konfigurasi HPP belum dimuat.</p>
+  <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">Master Maklon DTF</h3><p class="text-xs text-slate-500">Biaya maklon Rp28.000/meter dihitung dari total luas desain pada setiap posisi. Nilai awal ONPOINT: lebar roll 58 cm dan efisiensi pemakaian 90%. Keduanya dapat diubah Owner sesuai hasil pengukuran/vendor. Simpan Master DTF untuk mengaktifkan perhitungan order baru.</p><form id="hpp-dtf-master-form" class="grid grid-cols-1 sm:grid-cols-3 gap-2"><label class="text-xs font-semibold text-slate-600">Harga maklon / meter (Rp)<input id="hpp-dtf-price" type="number" min="0" step="1" value="28000" required class="w-full border rounded-lg p-2 text-sm mt-1"></label><label class="text-xs font-semibold text-slate-600">Lebar roll vendor (cm)<input id="hpp-dtf-width" type="number" min="1" step="0.1" value="58" placeholder="58" required class="w-full border rounded-lg p-2 text-sm mt-1"></label><label class="text-xs font-semibold text-slate-600">Efisiensi pemakaian (%)<input id="hpp-dtf-efficiency" type="number" min="1" max="100" step="0.1" value="90" required class="w-full border rounded-lg p-2 text-sm mt-1"></label><button type="submit" class="sm:col-span-3 bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Master DTF</button></form><p id="hpp-dtf-cost-preview" class="text-xs text-slate-600"></p></div>
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
     <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">1. Master Harga Bahan</h3><p class="text-xs text-slate-500">Masukkan harga beli kain per kilogram dan waste.</p>
       <form id="hpp-material-form" class="grid grid-cols-2 gap-2"><input type="hidden" id="hpp-material-id" value=""><input id="hpp-material-name" required placeholder="Nama bahan, contoh Cotton Combed 24S" class="col-span-2 border rounded-lg p-2 text-sm"><select id="hpp-material-group" class="border rounded-lg p-2 text-sm"><option value="cotton">Cotton</option><option value="polyester">Polyester / PE</option><option value="jersey">Jersey</option><option value="other">Lainnya</option></select><input id="hpp-material-price" type="number" min="0" required placeholder="Harga / kg (Rp)" class="border rounded-lg p-2 text-sm"><input id="hpp-material-waste" type="number" min="0" max="100" step="0.1" value="0" placeholder="Waste %" class="border rounded-lg p-2 text-sm"><button id="hpp-material-submit" type="submit" class="col-span-2 bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Bahan</button><button id="hpp-material-cancel" type="button" class="hidden bg-slate-100 text-slate-700 rounded-lg p-2 text-sm font-bold">Batal Edit</button></form>
@@ -1189,7 +1190,7 @@
       <button class="bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Tarif</button>
     </form>
     <div class="overflow-x-auto"><table class="w-full text-xs min-w-[520px]"><thead><tr class="bg-slate-50"><th class="p-2">Jenis biaya</th><th class="p-2">Komponen</th><th class="p-2">Berlaku untuk</th><th class="p-2 text-right">Tarif</th><th></th></tr></thead><tbody id="hpp-rule-rows"></tbody></table></div></div>
-  <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">4. Simulasi HPP per Ukuran</h3><p class="text-xs text-slate-500">Isi jumlah pcs dalam order agar semua biaya tambahan dengan dasar hitung per order dapat dialokasikan secara otomatis ke HPP per pcs.</p><div class="grid grid-cols-2 md:grid-cols-6 gap-2"><select id="hpp-preview-material" class="border rounded-lg p-2 text-sm"></select><select id="hpp-preview-category" class="border rounded-lg p-2 text-sm"><option>Bayi</option><option>Anak-anak</option><option>Dewasa</option></select><select id="hpp-preview-size" class="border rounded-lg p-2 text-sm"><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>3XL</option><option>4XL</option></select><select id="hpp-preview-sleeve" class="border rounded-lg p-2 text-sm"><option>Pendek</option><option>3/4</option><option>Panjang</option></select><select id="hpp-preview-app" class="border rounded-lg p-2 text-sm"><option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option></select><input id="hpp-preview-qty" type="number" min="1" step="1" value="1" placeholder="Jumlah pcs order" class="border rounded-lg p-2 text-sm"></div><div id="hpp-preview-result" class="bg-slate-50 border rounded-xl p-4 text-sm">Pilih bahan dan ukuran untuk simulasi.</div></div>
+  <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">4. Simulasi HPP per Ukuran</h3><p class="text-xs text-slate-500">Isi jumlah pcs dalam order agar semua biaya tambahan dengan dasar hitung per order dapat dialokasikan secara otomatis ke HPP per pcs.</p><div class="grid grid-cols-2 md:grid-cols-6 gap-2"><select id="hpp-preview-material" class="border rounded-lg p-2 text-sm"></select><select id="hpp-preview-category" class="border rounded-lg p-2 text-sm"><option>Bayi</option><option>Anak-anak</option><option>Dewasa</option></select><select id="hpp-preview-size" class="border rounded-lg p-2 text-sm"><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>3XL</option><option>4XL</option></select><select id="hpp-preview-sleeve" class="border rounded-lg p-2 text-sm"><option>Pendek</option><option>3/4</option><option>Panjang</option></select><select id="hpp-preview-app" class="border rounded-lg p-2 text-sm"><option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option></select><input id="hpp-preview-dtf-width" type="number" min="0.1" step="0.1" placeholder="Lebar desain DTF (cm)" class="border rounded-lg p-2 text-sm"><input id="hpp-preview-dtf-height" type="number" min="0.1" step="0.1" placeholder="Tinggi desain DTF (cm)" class="border rounded-lg p-2 text-sm"><input id="hpp-preview-qty" type="number" min="1" step="1" value="1" placeholder="Jumlah pcs order" class="border rounded-lg p-2 text-sm"></div><div id="hpp-preview-result" class="bg-slate-50 border rounded-xl p-4 text-sm">Pilih bahan dan ukuran untuk simulasi.</div></div>
 </section>
 </main>
     </div>
@@ -1923,7 +1924,8 @@
                 price: Number(x.price || 0),
                 // Free Bonus harus berasal langsung dari item order di Supabase.
                 // Jangan mengandalkan harga 0 karena status bonus adalah atribut item.
-                bonus: x.bonus === true || x.bonus === 'true' || x.is_bonus === true || x.is_bonus === 'true'
+                bonus: x.bonus === true || x.bonus === 'true' || x.is_bonus === true || x.is_bonus === 'true',
+                dtfDesigns: Array.isArray(x.dtf_designs) ? x.dtf_designs : []
             }));
             return {
                 ...o,
@@ -2113,7 +2115,7 @@
                 hpp_pack: Number(o.hpp_pack ?? o.hppPack ?? 0), created_by: o.created_by || o.createdBy || '', updated_by: o.updated_by || o.updatedBy || '',
                 approval_token: o.approval_token || o.approvalToken || '', approval_status: o.approval_status || o.approvalStatus || '',
                 approval_note: o.approval_note || o.approvalNote || '', approval_created_at: o.approval_created_at || o.approvalCreatedAt || null,
-                approved_at: o.approved_at || o.approvedAt || null, approved_by_customer: o.approved_by_customer || o.approvedByCustomer || '',
+                approved_at: o.approved_at || o.approvedAt || null, approved_by_customer: Boolean(o.approved_by_customer ?? o.approvedByCustomer ?? false),
                 approval_revision_count: Number(o.approval_revision_count ?? o.approvalRevisionCount ?? 0)
             };
         }
@@ -2235,35 +2237,108 @@
             }
 
             if (action === 'saveOrder') {
-                const row = orderToRow(payload.order || {});
-                if (!row.order_id) throw new Error('Order ID wajib diisi.');
-                const { error } = await supabaseClient.from('orders').upsert(row, { onConflict:'order_id' });
-                if (error) throw sbError(error, 'Gagal menyimpan order.');
-                const orderId = row.order_id;
-                const { error: delErr } = await supabaseClient.from('order_items').delete().eq('order_id', orderId);
-                if (delErr) throw sbError(delErr, 'Gagal memperbarui item order.');
-                const src = payload.order?.sizes || [];
-                if (src.length) {
-                    const rows = src.map((x,i) => {
-                        const isBonus = x.bonus === true || x.bonus === 'true';
-                        const qty = Number(x.qty || 0);
-                        const price = isBonus ? 0 : Number(x.price || 0);
-                        return {
-                            item_id: `${orderId}-ITEM-${i+1}`,
-                            order_id: orderId,
-                            category: x.category || 'Dewasa',
-                            size: x.size || '',
-                            sleeve: x.sleeve || '',
-                            qty,
-                            price,
-                            subtotal: qty * price,
-                            bonus: isBonus
-                        };
-                    });
-                    const { error: itemErr } = await supabaseClient.from('order_items').insert(rows);
-                    if (itemErr) throw sbError(itemErr, 'Gagal menyimpan item order.');
+                const orderPayload = payload.order || {};
+                const incomingRow = orderToRow(orderPayload);
+                if (!incomingRow.order_id) throw new Error('Order ID wajib diisi.');
+                const orderId = incomingRow.order_id;
+                if (String(incomingRow.order_type || 'REGULAR').toUpperCase() !== 'REGULAR') {
+                    throw new Error('Simpan order reguler tidak menerima Project Order.');
                 }
-                return { ok:true };
+                const src = Array.isArray(orderPayload.sizes) ? orderPayload.sizes : [];
+                const itemRows = src.map((x,i) => {
+                    const isBonus = x.bonus === true || x.bonus === 'true';
+                    const qty = Number(x.qty || 0);
+                    const price = isBonus ? 0 : Number(x.price || 0);
+                    return {
+                        item_id: `${orderId}-ITEM-${i+1}`,
+                        order_id: orderId,
+                        category: x.category || 'Dewasa',
+                        size: x.size || '',
+                        sleeve: x.sleeve || '',
+                        qty,
+                        price,
+                        subtotal: qty * price,
+                        bonus: isBonus,
+                        dtf_designs: Array.isArray(x.dtfDesigns) ? x.dtfDesigns : []
+                    };
+                });
+
+                const [existingOrderResult, existingItemsResult] = await Promise.all([
+                    supabaseClient.from('orders')
+                        .select('order_id,order_type,material_id,kain,sablon,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot,total_hpp,hpp_fabric,hpp_print,hpp_sew,hpp_pack')
+                        .eq('order_id', orderId).maybeSingle(),
+                    supabaseClient.from('order_items')
+                        .select('item_id,category,size,sleeve,qty,price,bonus,dtf_designs')
+                        .eq('order_id', orderId)
+                ]);
+                if (existingOrderResult.error) throw sbError(existingOrderResult.error, 'Gagal memeriksa order lama sebelum menyimpan.');
+                if (existingItemsResult.error) throw sbError(existingItemsResult.error, 'Gagal memeriksa item order lama sebelum menyimpan.');
+
+                const existingOrder = existingOrderResult.data;
+                const existingItems = existingItemsResult.data || [];
+                const sameValue = (a,b) => String(a ?? '') === String(b ?? '');
+                const orderHppFields = [
+                    ['material_id','materialId'],['kain','kain'],['sablon','sablon'],
+                    ['material_group_snapshot','materialGroupSnapshot'],
+                    ['fabric_price_per_kg_snapshot','fabricPricePerKgSnapshot'],
+                    ['fabric_waste_percent_snapshot','fabricWastePercentSnapshot']
+                ];
+                const orderConfigChanged = !existingOrder || orderHppFields.some(([dbKey,jsKey]) =>
+                    !sameValue(existingOrder[dbKey], incomingRow[dbKey])
+                );
+                const oldById = new Map(existingItems.map(x => [String(x.item_id),x]));
+                const itemHppChanged = existingItems.length !== itemRows.length || itemRows.some(item => {
+                    const old = oldById.get(String(item.item_id));
+                    return !old || !sameValue(old.category,item.category) ||
+                        !sameValue(old.size,item.size) || !sameValue(old.sleeve,item.sleeve) ||
+                        Number(old.qty || 0) !== Number(item.qty || 0) ||
+                        JSON.stringify(old.dtf_designs || []) !== JSON.stringify(item.dtf_designs || []);
+                });
+                const shouldRecalculateHpp = orderConfigChanged || itemHppChanged ||
+                    Number(existingOrder?.total_hpp || 0) === 0;
+
+                let hppResult = null;
+                if (shouldRecalculateHpp) {
+                    if (!window.ONPOINT_HPP) throw new Error('Modul perhitungan HPP belum dimuat.');
+                    hppResult = await window.ONPOINT_HPP.calculateWithClient(
+                        supabaseClient, orderPayload, itemRows,
+                        { calculatedBy: appData.currentUserName || null }
+                    );
+                    orderPayload.totalHpp = hppResult.complete ? Number(hppResult.totals.total || 0) : 0;
+                    orderPayload.hppFabric = hppResult.complete ? Number(hppResult.totals.fabric || 0) : 0;
+                    orderPayload.hppPrint = hppResult.complete ? Number(hppResult.totals.print || 0) : 0;
+                    orderPayload.hppSew = hppResult.complete ? Number(hppResult.totals.sew || 0) : 0;
+                    orderPayload.hppPack = hppResult.complete ? Number(hppResult.totals.pack || 0) : 0;
+                } else {
+                    orderPayload.totalHpp = Number(existingOrder.total_hpp || 0);
+                    orderPayload.hppFabric = Number(existingOrder.hpp_fabric || 0);
+                    orderPayload.hppPrint = Number(existingOrder.hpp_print || 0);
+                    orderPayload.hppSew = Number(existingOrder.hpp_sew || 0);
+                    orderPayload.hppPack = Number(existingOrder.hpp_pack || 0);
+                }
+
+                const row = orderToRow(orderPayload);
+                const {data,error} = await supabaseClient.rpc('save_regular_order_with_hpp_atomic', {
+                    p_order: row,
+                    p_items: itemRows,
+                    p_recalculate_hpp: shouldRecalculateHpp,
+                    p_hpp_complete: shouldRecalculateHpp ? !!hppResult?.complete : true,
+                    p_snapshots: shouldRecalculateHpp && hppResult?.complete ? hppResult.snapshots : [],
+                    p_hpp_totals: shouldRecalculateHpp && hppResult?.complete ? hppResult.totals : {
+                        total:orderPayload.totalHpp, fabric:orderPayload.hppFabric,
+                        print:orderPayload.hppPrint, sew:orderPayload.hppSew, pack:orderPayload.hppPack
+                    }
+                });
+                if (error) throw sbError(error, 'Order dan snapshot HPP gagal disimpan secara atomik.');
+                if (!data?.ok || data.order_id !== orderId) throw new Error('Verifikasi hasil penyimpanan order gagal.');
+                return {
+                    ok:true,
+                    hpp: shouldRecalculateHpp ? {
+                        complete:!!hppResult?.complete,
+                        missingInputs:hppResult?.missingInputs || [],
+                        totalHpp:Number(hppResult?.totals?.total || 0)
+                    } : {complete:true,preserved:true}
+                };
             }
 
             if (action === 'deleteOrder') {
@@ -3648,7 +3723,7 @@
                    item?.is_bonus === true || item?.is_bonus === 'true';
         }
 
-        function addSizeRow(size = 'L', qty = 12, price = 60000, category = 'Dewasa', sleeve = 'Pendek', bonus = false) {
+        function addSizeRow(size = 'L', qty = 12, price = 60000, category = 'Dewasa', sleeve = 'Pendek', bonus = false, dtfDesigns = []) {
             const container = document.getElementById('sizes-container');
             if (!container) return;
             sleeve = normalizeSleeveValue(sleeve);
@@ -3674,8 +3749,34 @@
                     <div><label class="text-[10px] uppercase font-bold text-slate-500 block mb-1">Harga / Pcs</label><input type="number" min="0" value="${bonus ? 0 : price}" class="price-val w-full border rounded-lg p-2 text-xs font-bold ${bonus ? 'bg-amber-100 text-amber-700 cursor-not-allowed' : ''}" ${bonus ? 'readonly disabled' : ''} oninput="calculateOrderTotal()"></div>
                     <div class="flex justify-end"><button type="button" onclick="removeSizeRow('${rowId}')" class="text-rose-500 hover:text-rose-700 p-2 h-9" title="Hapus ukuran"><i class="fa-solid fa-trash"></i></button></div>
                 </div>`;
+            const dtfWrap = document.createElement('div');
+            dtfWrap.className = 'dtf-designs-wrap mt-3 border-t border-dashed border-slate-300 pt-3';
+            dtfWrap.innerHTML = '<div class="flex items-center justify-between gap-2 mb-2"><b class="text-[10px] uppercase text-slate-600">Dimensi desain DTF per pcs</b><button type="button" class="text-xs font-bold text-brand-700" onclick="addDtfDesignPosition(this.closest(\'.dtf-designs-wrap\').querySelector(\'.dtf-design-list\'))">+ Tambah posisi</button></div><div class="dtf-design-list space-y-2"></div><p class="text-[10px] text-slate-500 mt-2">Isi lebar dan tinggi desain dalam cm. Setiap posisi dihitung sebagai area desain untuk satu pcs pada baris ukuran ini.</p>';
+            div.appendChild(dtfWrap);
+            const designList = dtfWrap.querySelector('.dtf-design-list');
+            const savedDesigns = Array.isArray(dtfDesigns) && dtfDesigns.length ? dtfDesigns : [{position:'Dada',width_cm:'',height_cm:''}];
+            savedDesigns.forEach(design => addDtfDesignPosition(designList, design));
             container.appendChild(div);
+            updateDtfDesignVisibility();
             calculateOrderTotal();
+        }
+
+        function addDtfDesignPosition(host, design = {}) {
+            if (!host) return;
+            const row = document.createElement('div');
+            row.className = 'dtf-position-row grid grid-cols-2 sm:grid-cols-4 gap-2 items-end bg-white rounded-lg border p-2';
+            const position = String(design.position || design.name || 'Dada');
+            row.innerHTML = '<label class="text-[10px] font-bold text-slate-500 col-span-2 sm:col-span-1">Posisi<select class="dtf-position w-full border rounded p-2 text-xs mt-1"><option>Dada</option><option>Punggung</option><option>Lengan Kiri</option><option>Lengan Kanan</option><option>Lainnya</option></select></label><label class="text-[10px] font-bold text-slate-500">Lebar (cm)<input class="dtf-width w-full border rounded p-2 text-xs mt-1" type="number" min="0.1" step="0.1" value="'+(Number(design.width_cm || design.width) || '')+'"></label><label class="text-[10px] font-bold text-slate-500">Tinggi (cm)<input class="dtf-height w-full border rounded p-2 text-xs mt-1" type="number" min="0.1" step="0.1" value="'+(Number(design.height_cm || design.height) || '')+'"></label><button type="button" class="text-rose-600 text-xs font-bold p-2">Hapus</button>';
+            const select = row.querySelector('.dtf-position');
+            if (!Array.from(select.options).some(o => o.value === position)) select.value = 'Lainnya'; else select.value = position;
+            row.querySelector('button').addEventListener('click', () => { row.remove(); calculateOrderTotal(); });
+            row.querySelectorAll('input,select').forEach(el => el.addEventListener('input', calculateOrderTotal));
+            host.appendChild(row);
+        }
+
+        function updateDtfDesignVisibility() {
+            const isDtf = document.getElementById('ord-sablon')?.value === 'Sablon DTF';
+            document.querySelectorAll('#sizes-container .dtf-designs-wrap').forEach(el => el.classList.toggle('hidden', !isDtf));
         }
 
         function toggleBonusRow(checkbox) {
@@ -3721,16 +3822,13 @@
         }
 
         function calculateOrderTotal() {
+            updateDtfDesignVisibility();
             const summary = getOrderSizeSummaryFromRows();
-            const costFabric = Number(document.getElementById('cost-fabric-pcs')?.value || 0);
-            const costPrint = Number(document.getElementById('cost-print-pcs')?.value || 0);
-            const costSew = Number(document.getElementById('cost-sew-pcs')?.value || 0);
-            const costPack = Number(document.getElementById('cost-pack-pcs')?.value || 0);
-            const totalHpp = summary.totalQty * (costFabric + costPrint + costSew + costPack);
+            // HPP dihitung dari Master HPP saat order disimpan, bukan dari angka perkiraan form.
             document.getElementById('summary-total-qty').innerText = `${summary.totalQty} Pcs`;
             if(document.getElementById('summary-paid-qty')) document.getElementById('summary-paid-qty').innerText = `${summary.paidQty} Pcs`;
             if(document.getElementById('summary-bonus-qty')) document.getElementById('summary-bonus-qty').innerText = `${summary.bonusQty} Pcs`;
-            if(document.getElementById('summary-total-hpp')) document.getElementById('summary-total-hpp').innerText = formatRp(totalHpp);
+            if(document.getElementById('summary-total-hpp')) document.getElementById('summary-total-hpp').innerText = 'Dihitung otomatis saat simpan';
             document.getElementById('summary-total-price').innerText = formatRp(summary.totalPrice);
         }
 
@@ -4009,18 +4107,20 @@
                     sleeve: normalizeSleeveValue(row.querySelector('.sleeve-val')?.value),
                     size: row.querySelector('.size-val').value,
                     qty: Number(row.querySelector('.qty-val').value || 0),
-                    price: Number(row.querySelector('.price-val').value || 0)
+                    price: Number(row.querySelector('.price-val').value || 0),
+                    bonus: !!row.querySelector('.bonus-val')?.checked,
+                    dtfDesigns: [...row.querySelectorAll('.dtf-position-row')].map(positionRow => ({
+                        position: positionRow.querySelector('.dtf-position')?.value || 'Lainnya',
+                        width_cm: Number(positionRow.querySelector('.dtf-width')?.value || 0),
+                        height_cm: Number(positionRow.querySelector('.dtf-height')?.value || 0)
+                    })).filter(d => d.width_cm > 0 && d.height_cm > 0)
                 });
             });
 
             const totalQty = sizes.reduce((s, i) => s + i.qty, 0);
             const totalPrice = sizes.reduce((s, i) => s + (i.qty * i.price), 0);
 
-            const costFabric = Number(document.getElementById('cost-fabric-pcs')?.value || 28000);
-            const costPrint = Number(document.getElementById('cost-print-pcs')?.value || 8000);
-            const costSew = Number(document.getElementById('cost-sew-pcs')?.value || 7000);
-            const costPack = Number(document.getElementById('cost-pack-pcs')?.value || 2000);
-            const totalHpp = totalQty * (costFabric + costPrint + costSew + costPack);
+            // HPP tidak memakai angka default. Perhitungan dilakukan dari Master HPP.
 
             const existingId = document.getElementById('ord-id').value;
             
@@ -4073,9 +4173,9 @@
                 designMockupLocal: localMockup || (appData.orders.find(o=>o.id===existingId)?.designMockupLocal || ''),
                 designMockupCloud: cloudUrl || (appData.orders.find(o=>o.id===existingId)?.designMockupCloud || ''),
                 sizes: sizes,
-                hppFabric: costFabric, hppPrint: costPrint, hppSew: costSew, hppPack: costPack,
+                 hppFabric: 0, hppPrint: 0, hppSew: 0, hppPack: 0,
                 // Semua angka ringkasan dihitung dari sizes yang sama dengan item order.
-                totalQty: totalQty, paidQty: paidQty, bonusQty: bonusQty, totalPrice: totalPrice, totalHpp: totalHpp,
+                totalQty: totalQty, paidQty: paidQty, bonusQty: bonusQty, totalPrice: totalPrice, totalHpp: 0,
                 createdAt: isNew ? new Date().toISOString().split('T')[0] : appData.orders.find(o=>o.id===existingId).createdAt
             };
 
@@ -4342,7 +4442,7 @@
                 box.innerHTML = '';
                 const rows = Array.isArray(order.sizes) ? order.sizes : [];
                 if (rows.length) {
-                    rows.forEach(s => addSizeRow(s.size || 'L', Number(s.qty || 0), Number(s.price || 0), s.category || 'Dewasa', normalizeSleeveValue(s.sleeve || 'Pendek'), s.bonus === true || s.bonus === 'true'));
+                    rows.forEach(s => addSizeRow(s.size || 'L', Number(s.qty || 0), Number(s.price || 0), s.category || 'Dewasa', normalizeSleeveValue(s.sleeve || 'Pendek'), s.bonus === true || s.bonus === 'true', s.dtfDesigns || s.dtf_designs || []));
                 } else addSizeRow('L', 1, 60000, 'Dewasa', 'Pendek');
             }
 
@@ -7488,6 +7588,7 @@ async function openPieceworkCompletionModal() {
         const form = document.getElementById('form-new-order');
         const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
         const oldBtn = submitBtn ? submitBtn.innerHTML : '';
+        let hppWarning = '';
         const existingId = document.getElementById('ord-id').value;
         const isNew = !existingId;
         const orderId = isNew ? ('ORD-' + Math.floor(10000 + Math.random() * 90000)) : existingId;
@@ -7517,11 +7618,7 @@ async function openPieceworkCompletionModal() {
             const bonusQty = sizes.reduce(function(sum, item) { return sum + (item.bonus ? item.qty : 0); }, 0);
             const paidQty = totalQty - bonusQty;
             const totalPrice = sizes.reduce(function(sum, item) { return sum + (item.bonus ? 0 : (item.qty * item.price)); }, 0);
-            const costFabric = Number(document.getElementById('cost-fabric-pcs')?.value || 28000);
-            const costPrint = Number(document.getElementById('cost-print-pcs')?.value || 8000);
-            const costSew = Number(document.getElementById('cost-sew-pcs')?.value || 7000);
-            const costPack = Number(document.getElementById('cost-pack-pcs')?.value || 2000);
-            const totalHpp = totalQty * (costFabric + costPrint + costSew + costPack);
+            // HPP tidak memakai angka default. Perhitungan dilakukan dari Master HPP.
 
             let orderStatus = isNew ? 'Desain Pending' : 'Antrian';
             let designStatus = isNew ? 'Belum desain' : 'Approved';
@@ -7556,10 +7653,72 @@ async function openPieceworkCompletionModal() {
                 // Pertahankan riwayat pembayaran lama saat order diedit. DP awal akan
                 // disinkronkan sebagai transaksi pembayaran tersendiri setelah order tersimpan.
                 payments: Array.isArray(oldOrder?.payments) ? oldOrder.payments.slice() : [],
-                hppFabric: costFabric, hppPrint: costPrint, hppSew: costSew, hppPack: costPack,
-                totalQty: totalQty, paidQty: paidQty, bonusQty: bonusQty, totalPrice: totalPrice, totalHpp: totalHpp,
+                 hppFabric: 0, hppPrint: 0, hppSew: 0, hppPack: 0,
+                totalQty: totalQty, paidQty: paidQty, bonusQty: bonusQty, totalPrice: totalPrice, totalHpp: 0,
                 createdAt: isNew ? new Date().toISOString().split('T')[0] : oldOrder?.createdAt
             };
+
+            // Jangan menghitung ulang snapshot lama hanya karena order disimpan ulang
+            // untuk perubahan catatan/mockup. HPP baru dihitung saat input produksi berubah.
+            const oldSizesForHpp = Array.isArray(oldOrder?.sizes) ? oldOrder.sizes : [];
+            const hppSizeSignature = list => JSON.stringify((list || []).map(x => [
+                String(x.category || 'Dewasa'), String(x.size || ''),
+                normalizeSleeveValue(x.sleeve || 'Pendek'), Number(x.qty || 0),
+                JSON.stringify(x.dtfDesigns || x.dtf_designs || [])
+            ]).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b))));
+            const sameNullableNumber = (a,b) => (a == null && b == null) || (a != null && b != null && Number(a) === Number(b));
+            const hppInputsChanged = !oldOrder ||
+                String(oldOrder.materialId || '') !== String(orderObj.materialId || '') ||
+                String(oldOrder.kain || '') !== String(orderObj.kain || '') ||
+                String(oldOrder.sablon || '') !== String(orderObj.sablon || '') ||
+                String(oldOrder.materialGroupSnapshot || '') !== String(orderObj.materialGroupSnapshot || '') ||
+                !sameNullableNumber(oldOrder.fabricPricePerKgSnapshot, orderObj.fabricPricePerKgSnapshot) ||
+                !sameNullableNumber(oldOrder.fabricWastePercentSnapshot, orderObj.fabricWastePercentSnapshot) ||
+                hppSizeSignature(oldSizesForHpp) !== hppSizeSignature(sizes);
+            const shouldPreflightHpp = hppInputsChanged || Number(oldOrder?.totalHpp || 0) === 0;
+
+            if (!shouldPreflightHpp) {
+                orderObj.hppComplete = true;
+                orderObj.hppFabric = Number(oldOrder.hppFabric || 0);
+                orderObj.hppPrint = Number(oldOrder.hppPrint || 0);
+                orderObj.hppSew = Number(oldOrder.hppSew || 0);
+                orderObj.hppPack = Number(oldOrder.hppPack || 0);
+                orderObj.totalHpp = Number(oldOrder.totalHpp || 0);
+            } else {
+                try {
+                    if (!window.ONPOINT_HPP || !isCloudConfigured() || !cloudSessionToken) {
+                        throw new Error('Koneksi/master HPP belum tersedia.');
+                    }
+                    const hppItems = sizes.map((item,i) => ({
+                        ...item,
+                        item_id: `${orderId}-ITEM-${i+1}`,
+                        order_id: orderId
+                    }));
+                    const hppResult = await window.ONPOINT_HPP.calculateWithClient(
+                        supabaseClient,
+                        orderObj,
+                        hppItems,
+                        { calculatedBy: appData.currentUserName || null }
+                    );
+                    orderObj.hppComplete = !!hppResult.complete;
+                    orderObj.hppMissingInputs = hppResult.missingInputs || [];
+                    const totals = hppResult.complete ? hppResult.totals : { fabric:0, print:0, sew:0, pack:0, total:0 };
+                    orderObj.hppFabric = totals.fabric;
+                    orderObj.hppPrint = totals.print;
+                    orderObj.hppSew = totals.sew;
+                    orderObj.hppPack = totals.pack;
+                    orderObj.totalHpp = totals.total;
+                    if (!hppResult.complete) {
+                        const details = (hppResult.missingInputs || []).slice(0,3).join(' ');
+                        hppWarning = 'HPP belum lengkap. ' + details;
+                    }
+                } catch (hppError) {
+                    orderObj.hppComplete = false;
+                    orderObj.hppMissingInputs = [hppError.message || 'Konfigurasi HPP belum tersedia.'];
+                    orderObj.hppFabric = 0; orderObj.hppPrint = 0; orderObj.hppSew = 0; orderObj.hppPack = 0; orderObj.totalHpp = 0;
+                    hppWarning = 'Order tetap dapat disimpan, tetapi HPP belum dihitung: ' + (hppError.message || 'Master HPP belum tersedia.');
+                }
+            }
 
             if (isNew) appData.orders.unshift(orderObj);
             else {
@@ -7604,7 +7763,7 @@ async function openPieceworkCompletionModal() {
             if (fileInput) fileInput.value = '';
             saveLocalState();
             openPrintModal('invoice', orderObj.id);
-            showToast(`Order ${orderObj.id} berhasil disimpan${upload ? ' dan gambar tersimpan di Supabase Storage' : ''}!`, 'success');
+            showToast(hppWarning ? (`Order ${orderObj.id} tersimpan. ` + hppWarning) : `Order ${orderObj.id} berhasil disimpan${upload ? ' dan gambar tersimpan di Supabase Storage' : ''}!`, hppWarning ? 'info' : 'success');
             setTimeout(function() { switchTab('daftar-pesanan'); }, 500);
         } catch (err) {
             if (typeof setCloudStatus === 'function') setCloudStatus('Upload/Save Gagal', 'error');
@@ -8144,6 +8303,7 @@ async function openPieceworkCompletionModal() {
   catch(e){window.applyAppTheme('light');}
 })();
 </script>
+    <script src="hpp-calculation.js"></script>
     <script src="hpp-management.js"></script>
 </body>
 </html>
