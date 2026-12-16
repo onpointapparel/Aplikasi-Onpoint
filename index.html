@@ -2115,7 +2115,7 @@
                 hpp_pack: Number(o.hpp_pack ?? o.hppPack ?? 0), created_by: o.created_by || o.createdBy || '', updated_by: o.updated_by || o.updatedBy || '',
                 approval_token: o.approval_token || o.approvalToken || '', approval_status: o.approval_status || o.approvalStatus || '',
                 approval_note: o.approval_note || o.approvalNote || '', approval_created_at: o.approval_created_at || o.approvalCreatedAt || null,
-                approved_at: o.approved_at || o.approvedAt || null, approved_by_customer: o.approved_by_customer || o.approvedByCustomer || '',
+                approved_at: o.approved_at || o.approvedAt || null, approved_by_customer: Boolean(o.approved_by_customer ?? o.approvedByCustomer ?? false),
                 approval_revision_count: Number(o.approval_revision_count ?? o.approvalRevisionCount ?? 0)
             };
         }
