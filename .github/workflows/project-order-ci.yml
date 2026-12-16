@@ -5,9 +5,11 @@ on:
       - main
       - release/onpoint-unified-2026-12-14
       - feature/shared-production-rates
+      - feature/project-order-hpp-snapshots
   pull_request:
     branches:
       - main
+      - feature/hpp-dtf-area-atomic-save-v2
   workflow_dispatch:
 
 permissions:
