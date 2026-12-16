@@ -87,6 +87,18 @@ test('adds multiple DTF positions and multiplies all pieces including bonus quan
   assert.ok(Math.abs(result.totals.print - 18505.74712643678) < 0.001);
 });
 
+test('keeps DTF HPP incomplete until vendor roll width and efficiency are confirmed', () => {
+  const result = HPP.calculateOrder({
+    order: { ...order, sablon:'Sablon DTF' }, materials, consumptions, rules,
+    dtfMaster: { price_per_meter:28000, roll_width_cm:null, efficiency_percent:null, active:false },
+    items: [{item_id:'DTF-UNCONFIGURED',category:'Dewasa',size:'L',sleeve:'Pendek',qty:1,
+      dtfDesigns:[{position:'Dada',width_cm:10,height_cm:10}]}]
+  });
+  assert.equal(result.complete,false);
+  assert.deepEqual(result.snapshots,[]);
+  assert.match(result.missingInputs.join(' '),/Master DTF maklon belum tersedia/);
+});
+
 test('rejects DTF order when design dimensions are missing', () => {
   const result = HPP.calculateOrder({
     order: { ...order, sablon:'Sablon DTF' }, materials, consumptions, rules,
