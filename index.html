@@ -7663,7 +7663,8 @@ async function openPieceworkCompletionModal() {
             const oldSizesForHpp = Array.isArray(oldOrder?.sizes) ? oldOrder.sizes : [];
             const hppSizeSignature = list => JSON.stringify((list || []).map(x => [
                 String(x.category || 'Dewasa'), String(x.size || ''),
-                normalizeSleeveValue(x.sleeve || 'Pendek'), Number(x.qty || 0)
+                normalizeSleeveValue(x.sleeve || 'Pendek'), Number(x.qty || 0),
+                JSON.stringify(x.dtfDesigns || x.dtf_designs || [])
             ]).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b))));
             const sameNullableNumber = (a,b) => (a == null && b == null) || (a != null && b != null && Number(a) === Number(b));
             const hppInputsChanged = !oldOrder ||
