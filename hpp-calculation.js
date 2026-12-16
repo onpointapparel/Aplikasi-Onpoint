@@ -8,14 +8,14 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = 'hpp-v2';
+  const VERSION = 'hpp-v3-dtf-area';
   const num = value => Number.isFinite(Number(value)) ? Number(value) : 0;
   const norm = value => String(value == null ? '' : value).trim().toLowerCase();
 
   function normalizeMaterialGroup(value) {
     const v = norm(value);
     if (/polyester|poliester|(^|[^a-z])pe([^a-z]|$)/.test(v)) return 'poliester';
-    if (/jersey|dry\s*-?\s*fit|drifit|embos|milano/.test(v)) return 'jersey';
+    if (/jersey|dry\\s*-?\\s*fit|drifit|embos|milano/.test(v)) return 'jersey';
     if (/cotton|katun|combed|carded/.test(v)) return 'cotton';
     return '';
   }
@@ -74,12 +74,23 @@
     });
   }
 
+  function normalizeDtfDesigns(item) {
+    const designs = item.dtf_designs || item.dtfDesigns || [];
+    if (!Array.isArray(designs)) return [];
+    return designs.map((design, index) => ({
+      position: String(design.position || design.name || ('Posisi ' + (index + 1))).trim(),
+      width_cm: num(design.width_cm ?? design.width),
+      height_cm: num(design.height_cm ?? design.height)
+    })).filter(d => d.width_cm > 0 && d.height_cm > 0);
+  }
+
   function calculateOrder(input) {
     const order = input.order || {};
     const items = Array.isArray(input.items) ? input.items : [];
     const materials = Array.isArray(input.materials) ? input.materials : [];
     const consumptions = Array.isArray(input.consumptions) ? input.consumptions : [];
     const rules = Array.isArray(input.rules) ? input.rules : [];
+    const dtfMaster = input.dtfMaster || input.dtf_master || null;
     const calculatedAt = input.calculatedAt || new Date().toISOString();
     const calculatedBy = input.calculatedBy || null;
     const materialId = order.materialId || order.material_id || null;
@@ -103,6 +114,17 @@
     if (!group) missing.push('Kelompok bahan belum dapat ditentukan (Cotton/Poliester/Jersey).');
     if (materialId && !material) missing.push('Bahan order tidak ditemukan di Master Harga Bahan.');
     if (!materialId && !noFabric) missing.push('Order belum terhubung ke Master Harga Bahan.');
+
+    if (app === 'Sablon DTF') {
+      if (!dtfMaster || dtfMaster.active === false) {
+        missing.push('Master DTF maklon belum tersedia atau tidak aktif.');
+      } else {
+        if (num(dtfMaster.price_per_meter) < 0 || num(dtfMaster.roll_width_cm) <= 0 ||
+            num(dtfMaster.efficiency_percent) <= 0 || num(dtfMaster.efficiency_percent) > 100) {
+          missing.push('Parameter harga, lebar roll, atau efisiensi DTF tidak valid.');
+        }
+      }
+    }
 
     const snapshots = [];
     const totals = { fabric: 0, print: 0, sew: 0, pack: 0, overhead: 0, finishing: 0, accessories: 0, total: 0 };
@@ -153,7 +175,23 @@
       if (qty > 0 && app === 'Sablon Plastisol' && !appRule) {
         missing.push(itemLabel + ': tarif aplikasi Plastisol belum diatur.');
       }
+      if (qty > 0 && app === 'Bordir' && !appRule) {
+        missing.push(itemLabel + ': tarif Bordir belum diatur. Tambahkan tarif di Master HPP.');
+      }
       const appCost = appRule ? Math.max(0, num(appRule.rate_amount)) : 0;
+
+      const dtfDesigns = app === 'Sablon DTF' ? normalizeDtfDesigns(item) : [];
+      const dtfArea = dtfDesigns.reduce((sum, d) => sum + d.width_cm * d.height_cm, 0);
+      if (qty > 0 && app === 'Sablon DTF' && dtfDesigns.length === 0) {
+        missing.push(itemLabel + ': ukuran desain DTF (lebar dan tinggi) belum diisi.');
+      }
+      const dtfWidth = app === 'Sablon DTF' ? num(dtfMaster?.roll_width_cm) : 0;
+      const dtfPrice = app === 'Sablon DTF' ? num(dtfMaster?.price_per_meter) : 0;
+      const dtfEfficiency = app === 'Sablon DTF' ? num(dtfMaster?.efficiency_percent) : 0;
+      const dtfFilmLength = dtfWidth > 0 && dtfEfficiency > 0
+        ? dtfArea / (dtfWidth * 100 * (dtfEfficiency / 100))
+        : 0;
+      const dtfCost = dtfFilmLength * dtfPrice;
 
       const overheadRule = findRule(rules, 'overhead', app, category, size, sleeve, group);
       const finishingRule = findRule(rules, 'finishing', app, category, size, sleeve, group);
@@ -162,24 +200,29 @@
       const finishingCost = finishingRule ? Math.max(0, num(finishingRule.rate_amount)) : 0;
       const accessoriesCost = accessoriesRule ? Math.max(0, num(accessoriesRule.rate_amount)) : 0;
       const packingCost = perPiecePacking + perOrderPackingPerPiece;
-      const unitHpp = fabricCost + sewCost + appCost + packingCost + overheadCost + finishingCost + accessoriesCost;
+      const unitHpp = fabricCost + sewCost + appCost + dtfCost + packingCost + overheadCost + finishingCost + accessoriesCost;
 
       snapshots.push({
         order_id: String(order.id || order.order_id || ''),
         item_id: String(item.item_id || item.itemId || (String(order.id || order.order_id || '') + '-ITEM-' + (index + 1))),
-        category,
-        size,
-        sleeve,
-        qty,
+        category, size, sleeve, qty,
         material_id: materialId || null,
         material_name_snapshot: String(order.kain || material?.material_name || (noFabric ? 'Tanpa Kain (Bawa Sendiri)' : '')),
         fabric_kg_per_piece: fabricKg,
         fabric_price_per_kg: fabricPrice,
+        fabric_waste_percent: fabricWaste,
         fabric_cost_per_piece: fabricCost,
         cut_cost_per_piece: 0,
         sew_cost_per_piece: sewCost,
         application_type: app,
         application_cost_per_piece: appCost,
+        dtf_designs_snapshot: dtfDesigns,
+        dtf_total_area_cm2: dtfArea,
+        dtf_roll_width_cm: app === 'Sablon DTF' ? dtfWidth : null,
+        dtf_price_per_meter: app === 'Sablon DTF' ? dtfPrice : null,
+        dtf_efficiency_percent: app === 'Sablon DTF' ? dtfEfficiency : null,
+        dtf_film_length_meter: dtfFilmLength,
+        dtf_cost_per_piece: dtfCost,
         packing_cost_per_piece: packingCost,
         overhead_cost_per_piece: overheadCost,
         finishing_cost_per_piece: finishingCost,
@@ -192,7 +235,7 @@
       });
 
       totals.fabric += fabricCost * qty;
-      totals.print += appCost * qty;
+      totals.print += (appCost + dtfCost) * qty;
       totals.sew += sewCost * qty;
       totals.pack += packingCost * qty;
       totals.overhead += overheadCost * qty;
@@ -214,17 +257,19 @@
   }
 
   async function loadConfiguration(client) {
-    const [m, c, r] = await Promise.all([
+    const [m, c, r, d] = await Promise.all([
       client.from('hpp_material_rates').select('*'),
       client.from('hpp_size_consumption').select('*'),
-      client.from('hpp_cost_rules').select('*')
+      client.from('hpp_cost_rules').select('*'),
+      client.from('hpp_dtf_master').select('*').eq('singleton_id', 1).maybeSingle()
     ]);
-    const error = m.error || c.error || r.error;
+    const error = m.error || c.error || r.error || d.error;
     if (error) throw error;
     return {
       materials: m.data || [],
       consumptions: c.data || [],
-      rules: r.data || []
+      rules: r.data || [],
+      dtfMaster: d.data || null
     };
   }
 
@@ -237,6 +282,7 @@
     VERSION,
     normalizeMaterialGroup,
     normalizeApplication,
+    normalizeDtfDesigns,
     calculateOrder,
     loadConfiguration,
     calculateWithClient
