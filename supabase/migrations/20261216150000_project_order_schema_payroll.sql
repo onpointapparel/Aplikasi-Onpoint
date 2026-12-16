@@ -12,8 +12,45 @@ begin
   if to_regclass('public.payroll_periods') is null then missing := array_append(missing,'public.payroll_periods'); end if;
   if to_regclass('public.payroll_items') is null then missing := array_append(missing,'public.payroll_items'); end if;
   if to_regclass('public.payroll_payments') is null then missing := array_append(missing,'public.payroll_payments'); end if;
+  if to_regclass('public.customers') is null then missing := array_append(missing,'public.customers'); end if;
+  if to_regclass('public.payments') is null then missing := array_append(missing,'public.payments'); end if;
+  if to_regclass('public.hpp_material_rates') is null then missing := array_append(missing,'public.hpp_material_rates'); end if;
   if cardinality(missing) > 0 then
     raise exception 'PREFLIGHT FAILED: missing required relations: %', array_to_string(missing, ', ');
+  end if;
+
+  -- Validate every pre-existing column referenced by the atomic Project Order RPC.
+  -- This makes schema drift fail before any DDL is applied.
+  if exists (
+    select 1
+    from (values
+      ('orders','order_id'),('orders','customer'),('orders','phone'),
+      ('orders','sablon'),('orders','kain'),('orders','deadline'),('orders','dp'),
+      ('orders','status'),('orders','design_status'),('orders','design_version'),
+      ('orders','design_mockup_local'),('orders','design_mockup_cloud'),('orders','notes'),
+      ('orders','total_qty'),('orders','total_price'),('orders','total_hpp'),
+      ('orders','hpp_fabric'),('orders','hpp_print'),('orders','hpp_sew'),('orders','hpp_pack'),
+      ('orders','created_by'),('orders','updated_by'),('orders','approval_token'),
+      ('orders','approval_status'),('orders','approval_note'),('orders','approval_created_at'),
+      ('orders','approved_at'),('orders','approved_by_customer'),('orders','approval_revision_count'),
+      ('orders','color'),('orders','updated_at'),('orders','material_id'),
+      ('orders','fabric_price_per_kg_snapshot'),('orders','fabric_waste_percent_snapshot'),
+      ('orders','material_group_snapshot'),
+      ('customers','customer_id'),('customers','name'),('customers','phone'),
+      ('customers','notes'),('customers','updated_at'),
+      ('payments','payment_id'),('payments','order_id'),('payments','date'),
+      ('payments','amount'),('payments','method'),('payments','note'),
+      ('payments','payer_name'),('payments','payment_type'),('payments','created_by'),
+      ('hpp_material_rates','material_id')
+    ) as required(table_name,column_name)
+    where not exists (
+      select 1 from information_schema.columns c
+      where c.table_schema='public'
+        and c.table_name=required.table_name
+        and c.column_name=required.column_name
+    )
+  ) then
+    raise exception 'PREFLIGHT FAILED: orders/customers/payments/HPP master columns do not match the atomic Project Order RPC assumptions. No changes applied.';
   end if;
 
   if not exists(select 1 from information_schema.columns where table_schema='public' and table_name='orders' and column_name='order_id' and data_type='text')
