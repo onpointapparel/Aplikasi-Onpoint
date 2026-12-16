@@ -300,6 +300,7 @@ financial_contracts = {
     "journal creation is owner-only": "lower(u.role)='owner' and u.active=true",
     "journal entries only use leaf accounts": "not exists(select 1 from public.financial_accounts child where child.parent_code=a.account_code)",
     "operational sync begins at official opening date": "p_start_date<>date '2027-01-01'",
+    "reports enforce official start date": "p_start_date<date '2027-01-01'",
     "operational sync posts customer payments": "'customer_payment'",
     "operational sync posts expenses": "'expense'",
     "operational sync posts payroll payments": "'payroll_payment'",
