@@ -314,6 +314,7 @@ financial_contracts = {
     "balance sheet check includes current-year earnings": "- (select value from net_income)",
     "expense journal dates use Jakarta local date": "(coalesce(r.date,r.created_at) at time zone 'Asia/Jakarta')::date",
     "closed periods block posting": "Periode keuangan sudah ditutup",
+    "reopened period can be closed again": "status='reopened'");
 }
 for description, needle in financial_contracts.items():
     if needle not in financial_migration:
