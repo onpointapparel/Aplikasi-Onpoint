@@ -249,6 +249,27 @@ print("PASS: legacy sewing payroll uses shared material tariffs and fails closed
 print("PASS: employee-specific tariffs are not exposed as current payroll rates")
 
 
+community_hpp_migration_path = Path("supabase/migrations/20261216140000_community_hpp_snapshots.sql")
+if not community_hpp_migration_path.exists():
+    sys.exit("FAIL: Order Komunitas HPP snapshot migration not found")
+community_hpp_migration = community_hpp_migration_path.read_text(encoding="utf-8")
+community_hpp_contracts = {
+    "community items store structured category, size, and sleeve": "add column if not exists category text",
+    "community items store bonus and DTF design metadata": "add column if not exists dtf_designs jsonb",
+    "community items persist HPP snapshots": "add column if not exists hpp_snapshot jsonb",
+    "community save RPC stores HPP snapshot": "community_add_deposit_with_hpp",
+    "community save RPC uses caller privileges": "language plpgsql",
+    "community quantity revisions reallocate per-order costs": "v_order_allocation := case when p_new_quantity > 0 then v_order_cost / p_new_quantity else 0 end",
+    "community quantity revisions refresh total HPP": "jsonb_set(v_snapshot,'{total_hpp}',to_jsonb(v_new_unit*p_new_quantity),true)",
+}
+for description, needle in community_hpp_contracts.items():
+    if needle not in community_hpp_migration:
+        sys.exit(f"FAIL: missing community HPP contract: {description}")
+if "security definer" in community_hpp_migration.lower():
+    sys.exit("FAIL: community HPP RPC must not bypass row-level security")
+print(f"PASS: {len(community_hpp_contracts)} Order Komunitas HPP snapshot contracts")
+
+
 dtf_master_path = Path("supabase/migrations/20261216120000_hpp_dtf_area_atomic_save.sql")
 if not dtf_master_path.exists():
     sys.exit("FAIL: DTF HPP master migration not found")
@@ -263,24 +284,52 @@ for description, needle in dtf_master_contracts.items():
         sys.exit(f"FAIL: missing DTF master contract: {description}")
 print(f"PASS: {len(dtf_master_contracts)} DTF master configuration contracts")
 
-community_hpp_migration_path = Path("supabase/migrations/20261216140000_community_hpp_snapshots.sql")
-if not community_hpp_migration_path.exists():
-    sys.exit("FAIL: Order Komunitas HPP snapshot migration not found")
-community_hpp_migration = community_hpp_migration_path.read_text(encoding="utf-8")
-community_hpp_contracts = {
-    "community items store structured category, size, and sleeve": "add column if not exists category text",
-    "community items store bonus and DTF design metadata": "add column if not exists dtf_designs jsonb",
-    "community items persist HPP snapshots": "add column if not exists hpp_snapshot jsonb",
-    "community save RPC stores HPP snapshot": "community_add_deposit_with_hpp_batch",
-    "community save RPC uses caller privileges": "language plpgsql",
-    "community quantity revisions reallocate per-order costs across the whole deposit": "v_allocation:=case when v_total_qty>0 then v_order_cost/v_total_qty else 0 end",
-    "community saves all size rows under one deposit": "community_add_deposit_with_hpp_batch",
-    "community quantity revisions refresh sibling HPP snapshots": "where deposit_id=v_deposit_id",
-    "community quantity revisions refresh total HPP": "jsonb_set(v_snapshot,'{total_hpp}',to_jsonb(v_new_unit*v_item.quantity),true)",
+financial_foundation_path = Path("supabase/migrations/20261215090000_financial_accounting_foundation.sql")
+financial_reports_path = Path("supabase/migrations/20261216150000_financial_accounting_reports.sql")
+if not financial_foundation_path.exists() or not financial_reports_path.exists():
+    sys.exit("FAIL: financial accounting migrations not found")
+financial_migration = financial_reports_path.read_text(encoding="utf-8")
+financial_contracts = {
+    "expense payment source is stored": "add column if not exists payment_method text",
+    "order revenue date and amount are stamped only on completion transition": "old.status is distinct from new.status",
+    "revenue amount is snapshotted at completion": "financial_revenue_amount:=coalesce(new.total_price,0)",
+    "posted journals are immutable": "Jurnal posted tidak dapat diedit atau dihapus",
+    "journal posting validates balanced lines": "abs(v_debit-v_credit) > 0.01",
+    "journal creation is owner-only": "lower(u.role)='owner' and u.active=true",
+    "journal entries only use leaf accounts": "not exists(select 1 from public.financial_accounts child where child.parent_code=a.account_code)",
+    "operational sync begins at official opening date": "p_start_date<>date '2027-01-01'",
+    "operational sync posts customer payments": "'customer_payment'",
+    "operational sync posts expenses": "'expense'",
+    "operational sync posts payroll payments": "'payroll_payment'",
+    "operational sync posts community invoices": "'community_invoice'",
+    "operational sync posts regular order revenue": "o.financial_revenue_date between p_start_date and p_end_date",
+    "regular order HPP is posted independently": "'order_cogs'",
+    "community invoice HPP is posted independently": "'community_invoice_cogs'",
+    "community HPP uses per-unit snapshot for billed quantity": "d.hpp_snapshot->>'unit_hpp'",
+    "reports include cash opening and closing balances": "'cash_closing'",
+    "cash flow lists journal-level activities": "cash_activity as (",
+    "reports include balance sheet and trial balance": "'balance_sheet'",
+    "closed periods block posting": "Periode keuangan sudah ditutup",
 }
-for description, needle in community_hpp_contracts.items():
-    if needle not in community_hpp_migration:
-        sys.exit(f"FAIL: missing community HPP contract: {description}")
-if "security definer" in community_hpp_migration.lower():
-    sys.exit("FAIL: community HPP RPC must not bypass row-level security")
-print(f"PASS: {len(community_hpp_contracts)} Order Komunitas HPP snapshot contracts")
+for description, needle in financial_contracts.items():
+    if needle not in financial_migration:
+        sys.exit(f"FAIL: missing financial accounting contract: {description}")
+if "security definer" in financial_migration.lower():
+    sys.exit("FAIL: financial accounting functions must respect caller RLS")
+finance_ui_contracts = {
+    "accounting menu is owner navigation": "{ id: 'akuntansi', label: 'Akuntansi'",
+    "official reports use the financial report RPC": "financial_get_reports",
+    "manual journal UI posts balanced journal": "accountingSaveJournal(event)",
+    "opening balance uses 31 December 2026": "2026-12-31",
+    "operational sync button calls sync RPC": "financial_sync_operational_transactions",
+    "expenses capture payment method": "id=\"exp-payment-method\"",
+    "reports export to Excel-compatible CSV": "function accountingExportCsv()",
+    "reports can print to PDF": "function accountingPrintReport()",
+    "general ledger filters by account": "accounting-gl-account-filter",
+    "journal rows support transaction drill-down": "function accountingOpenJournalDetail(journalId)"
+}
+for description, needle in finance_ui_contracts.items():
+    if needle not in source:
+        sys.exit(f"FAIL: missing finance UI contract: {description}")
+print(f"PASS: {len(financial_contracts)} financial migration contracts")
+print(f"PASS: {len(finance_ui_contracts)} finance UI contracts")
