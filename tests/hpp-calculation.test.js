@@ -36,6 +36,10 @@ test('calculates fabric with waste, sewing, plastisol, and allocated packaging',
   assert.equal(result.snapshots[0].sew_cost_per_piece, 4000);
   assert.equal(result.snapshots[0].application_cost_per_piece, 4000);
   assert.equal(result.snapshots[0].packing_cost_per_piece, 420);
+  assert.equal(result.snapshots[0].per_order_cost_total, 400);
+  assert.equal(result.snapshots[0].per_order_allocation_per_piece, 200);
+  assert.equal(result.snapshots[0].packing_cost_before_per_order_per_piece, 220);
+  assert.equal(result.snapshots[0].unit_hpp_before_per_order, 46170);
   assert.equal(result.snapshots[0].total_unit_hpp, 46370);
   assert.equal(result.totals.total, 92740);
   assert.equal(result.totals.fabric, 75900);
