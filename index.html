@@ -4108,6 +4108,7 @@
                     size: row.querySelector('.size-val').value,
                     qty: Number(row.querySelector('.qty-val').value || 0),
                     price: Number(row.querySelector('.price-val').value || 0),
+                    bonus: !!row.querySelector('.bonus-val')?.checked,
                     dtfDesigns: [...row.querySelectorAll('.dtf-position-row')].map(positionRow => ({
                         position: positionRow.querySelector('.dtf-position')?.value || 'Lainnya',
                         width_cm: Number(positionRow.querySelector('.dtf-width')?.value || 0),
