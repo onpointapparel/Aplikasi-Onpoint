@@ -6,6 +6,9 @@ alter table public.project_order_products
   add column if not exists material_id uuid references public.hpp_material_rates(material_id) on delete set null,
   add column if not exists dtf_designs jsonb not null default '[]'::jsonb;
 
+alter table public.project_order_sewing_components
+  add column if not exists material_group_snapshot text;
+
 create table if not exists public.project_order_product_hpp_snapshots (
   snapshot_id text primary key,
   order_id text not null references public.orders(order_id) on delete restrict,
