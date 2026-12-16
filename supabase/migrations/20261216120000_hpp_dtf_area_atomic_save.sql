@@ -135,8 +135,23 @@ begin
       if jsonb_typeof(p_snapshots) <> 'array' or jsonb_array_length(p_snapshots) <> jsonb_array_length(p_items) then
         raise exception 'Jumlah snapshot HPP tidak sesuai dengan jumlah item.';
       end if;
-      insert into public.order_item_hpp_snapshots
-      select * from jsonb_populate_recordset(null::public.order_item_hpp_snapshots,p_snapshots);
+      insert into public.order_item_hpp_snapshots (
+        order_id,item_id,category,size,sleeve,qty,material_id,material_name_snapshot,
+        fabric_kg_per_piece,fabric_price_per_kg,fabric_cost_per_piece,cut_cost_per_piece,
+        sew_cost_per_piece,application_type,application_cost_per_piece,packing_cost_per_piece,
+        overhead_cost_per_piece,finishing_cost_per_piece,accessories_cost_per_piece,
+        total_unit_hpp,total_hpp,calculation_version,calculated_at,calculated_by,
+        fabric_waste_percent,dtf_designs_snapshot,dtf_total_area_cm2,dtf_roll_width_cm,
+        dtf_price_per_meter,dtf_efficiency_percent,dtf_film_length_meter,dtf_cost_per_piece
+      )
+      select order_id,item_id,category,size,sleeve,qty,material_id,material_name_snapshot,
+        fabric_kg_per_piece,fabric_price_per_kg,fabric_cost_per_piece,cut_cost_per_piece,
+        sew_cost_per_piece,application_type,application_cost_per_piece,packing_cost_per_piece,
+        overhead_cost_per_piece,finishing_cost_per_piece,accessories_cost_per_piece,
+        total_unit_hpp,total_hpp,calculation_version,calculated_at,calculated_by,
+        fabric_waste_percent,dtf_designs_snapshot,dtf_total_area_cm2,dtf_roll_width_cm,
+        dtf_price_per_meter,dtf_efficiency_percent,dtf_film_length_meter,dtf_cost_per_piece
+      from jsonb_populate_recordset(null::public.order_item_hpp_snapshots,p_snapshots);
     end if;
   else
     insert into public.order_items
