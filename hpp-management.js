@@ -70,8 +70,8 @@
     $('hpp-cons-material').value=materials.find(m=>m.active)?.material_id || '';
     $('hpp-preview-material').value=materials.find(m=>m.active)?.material_id || '';
     if($('hpp-dtf-price')) $('hpp-dtf-price').value=Number(dtfMaster?.price_per_meter ?? 28000);
-    if($('hpp-dtf-width')) $('hpp-dtf-width').value=dtfMaster?.roll_width_cm ?? '';
-    if($('hpp-dtf-efficiency')) $('hpp-dtf-efficiency').value=dtfMaster?.efficiency_percent ?? '';
+    if($('hpp-dtf-width')) $('hpp-dtf-width').value=dtfMaster?.roll_width_cm ?? 58;
+    if($('hpp-dtf-efficiency')) $('hpp-dtf-efficiency').value=dtfMaster?.efficiency_percent ?? 90;
     updateDtfMasterPreview();
     preview();
   }
