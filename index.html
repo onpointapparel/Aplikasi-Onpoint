@@ -2255,6 +2255,17 @@
                 });
                 if(error) throw sbError(error,'Project Order gagal disimpan secara utuh.');
                 if(!data||data.ok!==true||data.order_id!==row.order_id) throw new Error('Verifikasi hasil simpan Project Order gagal.');
+                const localOrder=(appData.orders||[]).find(x=>String(x.id||x.order_id)===String(row.order_id));
+                if(localOrder){
+                    localOrder.totalHpp=Number(data.total_hpp||0);
+                    localOrder.hppFabric=Number(hppResult.totals?.fabric||0);
+                    localOrder.hppPrint=Number(hppResult.totals?.print||0);
+                    localOrder.hppSew=Number(hppResult.totals?.sew||0);
+                    localOrder.hppPack=Number(hppResult.totals?.pack||0);
+                    if(hppResult.complete)localOrder.projectProducts=(localOrder.projectProducts||products).map(product=>({...product,
+                        sizes:(product.sizes||[]).map(size=>({...size,hppSnapshot:hppResult.snapshots.find(x=>String(x.product_size_id||x.item_id)===String(size.id))||null}))
+                    }));
+                }
                 return {...data,hpp_complete:hppResult.complete,hpp_missing_inputs:hppResult.missingInputs||[]};
             }
 
@@ -5501,14 +5512,22 @@
           ev?.preventDefault?.();
           return showToast('Tarif Jahit hanya dapat diubah dari menu HPP. Tarif ini berlaku untuk semua jenis order.','info');
         }
+        function getProjectProductHppSewingRate(product){
+          const sizes=Array.isArray(product?.sizes)?product.sizes:[];
+          if(!sizes.length)return null;
+          const snapshots=sizes.map(z=>z.hppSnapshot).filter(Boolean);
+          if(snapshots.length!==sizes.length)return null;
+          const rates=[...new Set(snapshots.map(x=>Number(x.sew_cost_per_piece||0)))];
+          return rates.length===1?{rate:rates[0],calculatedAt:snapshots.map(x=>x.calculated_at||'').sort().pop()||''}:null;
+        }
         function refreshProjectSewingRateOptions(){
           const product=projectSewingProductIndex().get(String(document.getElementById('psc-product')?.value||''));
           const group=onpointMaterialGroup(product?.fabric||product?.material||product?.bahan);
-          const rate=projectSewingRates.find(r=>r.material_group===group&&r.is_active!==false);
+          const snapshot=getProjectProductHppSewingRate(product);
           const select=document.getElementById('psc-rate');
-          if(select)select.innerHTML=rate
-            ?'<option value="'+pwEsc(rate.material_group)+'">'+pwEsc(rate.product_category)+' — '+formatRp(rate.rate_per_piece)+'/pcs</option>'
-            :'<option value="">Tarif untuk bahan '+pwEsc(onpointMaterialLabel(group))+' belum diatur di HPP</option>';
+          if(select)select.innerHTML=snapshot&&group
+            ?'<option value="'+pwEsc(group)+'">'+pwEsc(onpointMaterialLabel(group))+' — '+formatRp(snapshot.rate)+'/pcs (Snapshot HPP)</option>'
+            :'<option value="">Snapshot HPP per ukuran belum tersedia / belum lengkap</option>';
           previewProjectSewingRate();
         }
         function openProjectSewingComponentModal(){
@@ -5521,26 +5540,26 @@
           document.getElementById('psc-paid').value='0';document.getElementById('psc-bonus').value='0';openModal('modalProjectSewingComponent');
         }
         function previewProjectSewingRate(){
-          const group=document.getElementById('psc-rate')?.value;
-          const r=projectSewingRates.find(x=>String(x.material_group)===String(group));
+          const product=projectSewingProductIndex().get(String(document.getElementById('psc-product')?.value||''));
+          const snapshot=getProjectProductHppSewingRate(product);
           const el=document.getElementById('psc-rate-preview');
-          if(el)el.textContent=r?formatRp(r.rate_per_piece):'Tarif belum tersedia';
+          if(el)el.textContent=snapshot?formatRp(snapshot.rate)+' / pcs (snapshot saat order dibuat)':'Snapshot HPP belum tersedia';
         }
         async function handleSaveProjectSewingComponent(ev){
           ev.preventDefault();
           const productId=document.getElementById('psc-product').value;
           const group=document.getElementById('psc-rate').value;
-          const rate=projectSewingRates.find(x=>String(x.material_group)===String(group));
           const paid=Number(document.getElementById('psc-paid').value);
           const bonus=Number(document.getElementById('psc-bonus').value);
           const product=projectSewingProductIndex().get(String(productId));
           const productGroup=onpointMaterialGroup(product?.fabric||product?.material||product?.bahan);
-          if(!product||!rate||rate.material_group!==productGroup||!Number.isInteger(paid)||!Number.isInteger(bonus)||paid<0||bonus<0||paid+bonus<1)
-            return showToast('Bahan produk harus cocok dengan tarif HPP dan jumlah komponen harus valid.','error');
+          const hppSewing=getProjectProductHppSewingRate(product);
+          if(!product||!hppSewing||group!==productGroup||!Number.isInteger(paid)||!Number.isInteger(bonus)||paid<0||bonus<0||paid+bonus<1)
+            return showToast('Snapshot HPP per ukuran belum lengkap atau jumlah komponen tidak valid. Lengkapi HPP produk terlebih dahulu.','error');
           if(projectSewingComponents.some(x=>String(x.product_id)===String(productId)))
             return showToast('Komponen jahit untuk produk ini sudah dibuat.','error');
           if(paid+bonus>Number(product.qtyTotal||0))return showToast('Qty komponen tidak boleh melebihi qty produk.','error');
-          const row={component_id:projectSewingId('PSC'),product_id:productId,component_name:'Jahit '+onpointMaterialLabel(productGroup),component_type:'Jahit',paid_qty:paid,bonus_qty:bonus,rate_id:null,rate_snapshot:Number(rate.rate_per_piece),material_group_snapshot:productGroup,rate_snapshot_at:new Date().toISOString(),rate_source:'DEFAULT'};
+          const row={component_id:projectSewingId('PSC'),product_id:productId,component_name:'Jahit '+onpointMaterialLabel(productGroup),component_type:'Jahit',paid_qty:paid,bonus_qty:bonus,rate_id:null,rate_snapshot:Number(hppSewing.rate),material_group_snapshot:productGroup,rate_snapshot_at:new Date().toISOString(),rate_source:'DEFAULT'};
           const {error}=await supabaseClient.from('project_order_sewing_components').insert(row);
           if(error)return showToast('Gagal menyimpan komponen: '+error.message,'error');
           closeModal('modalProjectSewingComponent');await loadProjectSewingData();showToast('Komponen jahit tersimpan memakai tarif HPP bersama.','success');
