@@ -4,7 +4,8 @@ begin;
 
 alter table public.project_order_products
   add column if not exists material_id uuid references public.hpp_material_rates(material_id) on delete set null,
-  add column if not exists dtf_designs jsonb not null default '[]'::jsonb;
+  add column if not exists dtf_designs jsonb not null default '[]'::jsonb,
+  add column if not exists material_group_snapshot text;
 
 alter table public.project_order_sewing_components
   add column if not exists material_group_snapshot text;
@@ -180,7 +181,7 @@ begin
 
     insert into public.project_order_products(
       product_id,order_id,product_name,fabric,print_method,color,specifications,
-      design_file_url,qty_total,unit_price,subtotal,production_status,sort_order,material_id,dtf_designs
+      design_file_url,qty_total,unit_price,subtotal,production_status,sort_order,material_id,dtf_designs,material_group_snapshot
     ) values (
       v_product_id,v_order_id,v_product_name,
       nullif(v_product->>'fabric',''),nullif(v_product->>'printMethod',''),
@@ -190,7 +191,8 @@ begin
       coalesce(nullif(v_product->>'productionStatus',''),'Menunggu Desain'),
       coalesce((v_product->>'sortOrder')::integer,0),
       nullif(coalesce(v_product->>'materialId',v_product->>'material_id'),'')::uuid,
-      coalesce(v_product->'dtfDesigns','[]'::jsonb)
+      coalesce(v_product->'dtfDesigns','[]'::jsonb),
+      nullif(v_product->>'materialGroupSnapshot','')
     )
     on conflict (product_id) do update set
       product_name=excluded.product_name,fabric=excluded.fabric,
@@ -198,7 +200,8 @@ begin
       specifications=excluded.specifications,design_file_url=excluded.design_file_url,
       qty_total=excluded.qty_total,unit_price=excluded.unit_price,
       subtotal=excluded.subtotal,sort_order=excluded.sort_order,
-      material_id=excluded.material_id,dtf_designs=excluded.dtf_designs,updated_at=now()
+      material_id=excluded.material_id,dtf_designs=excluded.dtf_designs,
+      material_group_snapshot=excluded.material_group_snapshot,updated_at=now()
     where public.project_order_products.order_id = excluded.order_id;
 
     if not found then
