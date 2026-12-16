@@ -42,7 +42,7 @@ begin
   if p_application_type not in ('Sablon DTF','Sablon Plastisol','Jersey','Bordir') then
     raise exception 'Jenis aplikasi/produksi wajib dipilih.';
   end if;
-  if p_category not in ('Anak-anak','Dewasa') then
+  if p_category not in ('Bayi','Anak-anak','Dewasa') then
     raise exception 'Kategori ukuran tidak valid.';
   end if;
   if p_sleeve not in ('Pendek','3/4','Panjang') then
