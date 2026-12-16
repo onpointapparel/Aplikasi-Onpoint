@@ -70,26 +70,10 @@
     $('hpp-cons-material').value=materials.find(m=>m.active)?.material_id || '';
     $('hpp-preview-material').value=materials.find(m=>m.active)?.material_id || '';
     if($('hpp-dtf-price')) $('hpp-dtf-price').value=Number(dtfMaster?.price_per_meter ?? 28000);
-    if($('hpp-dtf-width')) $('hpp-dtf-width').value=Number(dtfMaster?.roll_width_cm ?? 58);
-    if($('hpp-dtf-efficiency')) $('hpp-dtf-efficiency').value=Number(dtfMaster?.efficiency_percent ?? 90);
+    if($('hpp-dtf-width')) $('hpp-dtf-width').value=dtfMaster?.roll_width_cm ?? '';
+    if($('hpp-dtf-efficiency')) $('hpp-dtf-efficiency').value=Number(dtfMaster?.efficiency_percent ?? 100);
     updateDtfMasterPreview();
     preview();
-  }
-  function updateDtfMasterPreview() {
-    const price=Number($('hpp-dtf-price')?.value||0), width=Number($('hpp-dtf-width')?.value||0), efficiency=Number($('hpp-dtf-efficiency')?.value||0);
-    const cost=price/(width*100*(efficiency/100));
-    if($('hpp-dtf-cost-preview')) $('hpp-dtf-cost-preview').textContent = Number.isFinite(cost)&&cost>0 ? 'Biaya efektif: '+money(cost)+' / cm² · panjang film per 1.000 cm²: '+(1000/(width*100*(efficiency/100))).toFixed(4)+' meter.' : 'Lengkapi parameter DTF untuk melihat biaya efektif.';
-  }
-  async function saveDtfMaster(e) {
-    e.preventDefault(); if(!ownerOnly()) return;
-    const data={singleton_id:1,price_per_meter:Number($('hpp-dtf-price').value),roll_width_cm:Number($('hpp-dtf-width').value),efficiency_percent:Number($('hpp-dtf-efficiency').value),active:true,updated_at:new Date().toISOString()};
-    if(!Number.isFinite(data.price_per_meter)||data.price_per_meter<0) return status('Harga maklon DTF tidak valid.',true);
-    if(!Number.isFinite(data.roll_width_cm)||data.roll_width_cm<=0) return status('Lebar roll DTF harus lebih dari nol.',true);
-    if(!Number.isFinite(data.efficiency_percent)||data.efficiency_percent<=0||data.efficiency_percent>100) return status('Efisiensi DTF harus di atas 0 dan maksimal 100%.',true);
-    const {error}=await supabaseClient.from('hpp_dtf_master').upsert(data,{onConflict:'singleton_id'});
-    if(error) throw error;
-    await load();
-    status('Master DTF tersimpan. Perubahan hanya berlaku untuk perhitungan pesanan baru.');
   }
   function setMaterialFormMode(editing) {
     const submit=$('hpp-material-submit');
@@ -328,65 +312,87 @@
     });
     return matches[0] || null;
   }
+  function updateDtfMasterPreview() {
+    const price=Number($('hpp-dtf-price')?.value||0), width=Number($('hpp-dtf-width')?.value||0), efficiency=Number($('hpp-dtf-efficiency')?.value||0);
+    const cost=price/(width*100*(efficiency/100));
+    if($('hpp-dtf-cost-preview')) $('hpp-dtf-cost-preview').textContent = Number.isFinite(cost)&&cost>0
+      ? 'Biaya efektif: '+money(cost)+' / cm² (sebelum pembulatan dan penataan desain).'
+      : 'Isi harga maklon, lebar roll dari vendor, dan efisiensi pemakaian untuk mengaktifkan HPP DTF.';
+  }
+  async function saveDtfMaster(e) {
+    e.preventDefault(); if(!ownerOnly()) return;
+    const data={singleton_id:1,price_per_meter:Number($('hpp-dtf-price').value),roll_width_cm:Number($('hpp-dtf-width').value),efficiency_percent:Number($('hpp-dtf-efficiency').value),active:true,updated_at:new Date().toISOString()};
+    if(!Number.isFinite(data.price_per_meter)||data.price_per_meter<0) return status('Harga maklon DTF tidak valid.',true);
+    if(!Number.isFinite(data.roll_width_cm)||data.roll_width_cm<=0) return status('Lebar roll DTF harus diisi sesuai ukuran vendor.',true);
+    if(!Number.isFinite(data.efficiency_percent)||data.efficiency_percent<=0||data.efficiency_percent>100) return status('Efisiensi DTF harus di atas 0 dan maksimal 100%.',true);
+    const {error}=await supabaseClient.from('hpp_dtf_master').upsert(data,{onConflict:'singleton_id'});
+    if(error) throw error;
+    await load();
+    status('Master DTF tersimpan. Perubahan hanya berlaku untuk perhitungan pesanan baru.');
+  }
   function preview() {
     if(!$('hpp-preview-result')) return;
     const material=materials.find(m=>m.material_id===$('hpp-preview-material').value);
-    const category=$('hpp-preview-category').value;
-    const size=$('hpp-preview-size').value;
-    const sleeve=$('hpp-preview-sleeve').value;
-    const app=$('hpp-preview-app').value;
+    const materialGroup=normalizeMaterialGroup(material?.material_group || material?.material_name);
+    const category=$('hpp-preview-category').value, size=$('hpp-preview-size').value, sleeve=$('hpp-preview-sleeve').value, app=$('hpp-preview-app').value;
     const orderQty=Math.max(1,Math.floor(Number($('hpp-preview-qty')?.value||1)));
     const qtyInput=$('hpp-preview-qty');
     if(qtyInput && String(qtyInput.value)!==String(orderQty)) qtyInput.value=orderQty;
-
-    if(!window.ONPOINT_HPP || !material) {
-      $('hpp-preview-result').innerHTML='<p class="text-amber-700">Pilih bahan aktif dan pastikan modul kalkulasi HPP sudah dimuat.</p>';
+    const c=consumptions.find(x=>x.active && x.material_id===material?.material_id && x.category===category && x.size===size && x.sleeve===sleeve);
+    if(!material || !c) {
+      $('hpp-preview-result').innerHTML='<p class="text-amber-700">Data konsumsi kain untuk kombinasi bahan, kategori, ukuran, dan lengan ini belum diatur.</p>';
       return;
     }
-    const dtfWidth=Number($('hpp-preview-dtf-width')?.value||0);
-    const dtfHeight=Number($('hpp-preview-dtf-height')?.value||0);
-    const result=window.ONPOINT_HPP.calculateOrder({
-      dtfMaster,
-      order:{
-        id:'PREVIEW-HPP',
-        sablon:app,
-        kain:material.material_name,
-        materialId:material.material_id,
-        materialGroupSnapshot:material.material_group,
-        fabricPricePerKgSnapshot:Number(material.price_per_kg||0),
-        fabricWastePercentSnapshot:Number(material.waste_percent||0)
-      },
-      items:[{item_id:'PREVIEW-HPP-ITEM',category,size,sleeve,qty:orderQty,dtfDesigns:app==='Sablon DTF'?[{position:'Preview',width_cm:dtfWidth,height_cm:dtfHeight}]:[]}],
-      materials,
-      consumptions,
-      rules
-    });
-    if(!result.complete) {
-      $('hpp-preview-result').innerHTML='<div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800"><b>HPP belum dapat dihitung.</b><ul class="list-disc pl-5 mt-2">'+result.missingInputs.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';
-      return;
+    const fabric=Number(c.kg_per_piece)*Number(material.price_per_kg)*(1+Number(material.waste_percent||0)/100);
+    const pieceParts=['jahit','aplikasi','overhead','finishing','aksesoris'].map(k=>({key:k,rule:findRule(k,app,category,size,sleeve,materialGroup)}));
+    const pieceValues=pieceParts.map(x=>({
+      label:x.key==='jahit'?'Potong + Jahit':x.key==='aplikasi'?'Sablon / Aplikasi':x.key==='aksesoris'?'Aksesori':x.key[0].toUpperCase()+x.key.slice(1),
+      amount:Number(x.rule?.rate_amount||0)
+    }));
+    const extraMaterials=rules.filter(r=>r.active && r.cost_component==='bahan_tambahan' &&
+      r.product_group==='Kaos' && String(r.cost_label||'').trim() &&
+      !r.application_type && !r.material_group && !r.category && !r.size && !r.sleeve);
+    const extraPieceValues=extraMaterials
+      .filter(r=>(r.rate_basis||'per_piece')==='per_piece')
+      .map(r=>({label:r.cost_label,amount:Number(r.rate_amount||0)}));
+    const extraOrderValues=extraMaterials
+      .filter(r=>r.rate_basis==='per_order')
+      .map(r=>({label:r.cost_label,amount:Number(r.rate_amount||0)}));
+    let dtfArea=0, dtfLength=0, dtfCost=0;
+    if(app==='Sablon DTF') {
+      const width=Number($('hpp-preview-dtf-width')?.value||0), height=Number($('hpp-preview-dtf-height')?.value||0);
+      if(!dtfMaster || !Number(dtfMaster.roll_width_cm) || !Number(dtfMaster.efficiency_percent)) {
+        $('hpp-preview-result').innerHTML='<p class="text-amber-700">Lengkapi lebar roll DTF dari vendor pada Master Maklon DTF terlebih dahulu.</p>'; return;
+      }
+      if(width<=0 || height<=0) {
+        $('hpp-preview-result').innerHTML='<p class="text-amber-700">Masukkan lebar dan tinggi desain DTF untuk simulasi.</p>'; return;
+      }
+      dtfArea=width*height;
+      dtfLength=dtfArea/(Number(dtfMaster.roll_width_cm)*100*(Number(dtfMaster.efficiency_percent)/100));
+      dtfCost=dtfLength*Number(dtfMaster.price_per_meter);
     }
-    const s=result.snapshots[0];
-    const rows=[
-      ['Kebutuhan kain / pcs',Number(s.fabric_kg_per_piece).toFixed(5)+' kg'],
-      ['Luas desain DTF / pcs',Number(s.dtf_total_area_cm2||0).toFixed(2)+' cm²'],
-      ['Panjang film DTF / pcs',Number(s.dtf_film_length_meter||0).toFixed(5)+' m'],
-      ['Biaya maklon DTF / pcs',money(s.dtf_cost_per_piece||0)],
-      ['Biaya kain + waste / pcs',money(s.fabric_cost_per_piece)],
-      ['Potong',money(s.cut_cost_per_piece)],
-      ['Jahit',money(s.sew_cost_per_piece)],
-      ['Sablon / Aplikasi',money(s.application_cost_per_piece)],
-      ['Bahan tambahan / packing',money(s.packing_cost_per_piece)],
-      ['Overhead',money(s.overhead_cost_per_piece)],
-      ['Finishing',money(s.finishing_cost_per_piece)],
-      ['Aksesori',money(s.accessories_cost_per_piece)]
-    ];
-    if(app !== 'Sablon DTF') rows.splice(1,3);
+    const perPieceCosts=pieceValues.concat(extraPieceValues);
+    if(dtfCost>0) perPieceCosts.push({label:'Maklon DTF berdasarkan luas desain',amount:dtfCost});
+    const perPieceSubtotal=fabric+perPieceCosts.reduce((sum,x)=>sum+x.amount,0);
+    const perOrderSubtotal=extraOrderValues.reduce((sum,x)=>sum+x.amount,0);
+    const perPieceAllocation=perOrderSubtotal/orderQty;
+    const totalPerPiece=perPieceSubtotal+perPieceAllocation;
+    const totalOrder=perPieceSubtotal*orderQty+perOrderSubtotal;
+    const rows=perPieceCosts.map(x=>'<div class="text-slate-500">'+esc(x.label)+'</div><b class="text-right">'+money(x.amount)+'</b>').join('');
+    const orderRows=extraOrderValues.map(x=>'<div class="text-slate-500">'+esc(x.label)+' / order</div><b class="text-right">'+money(x.amount)+'</b>').join('');
     $('hpp-preview-result').innerHTML=`<div class="space-y-3 text-sm">
       <div class="flex justify-between"><span class="text-slate-500">Jumlah produk dalam order</span><b>${orderQty} pcs</b></div>
-      <div class="grid grid-cols-2 gap-2">${rows.map(x=>'<div class="text-slate-500">'+esc(x[0])+'</div><b class="text-right">'+esc(x[1])+'</b>').join('')}</div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="text-slate-500">Kebutuhan kain / pcs</div><b class="text-right">${Number(c.kg_per_piece).toFixed(5)} kg</b>
+        <div class="text-slate-500">Biaya kain + waste / pcs</div><b class="text-right">${money(fabric)}</b>
+        ${app==='Sablon DTF'?'<div class="text-slate-500">Luas desain DTF / pcs</div><b class="text-right">'+dtfArea.toFixed(2)+' cm²</b><div class="text-slate-500">Panjang film DTF / pcs</div><b class="text-right">'+dtfLength.toFixed(5)+' m</b>':''}
+        ${rows}
+        ${orderRows}
+        ${perOrderSubtotal>0?'<div class="text-slate-500">Alokasi biaya per order / pcs</div><b class="text-right">'+money(perPieceAllocation)+'</b>':''}
+      </div>
       <div class="border-t pt-3 space-y-1">
-        <div class="flex justify-between font-black text-base"><span>HPP per pcs</span><span class="text-emerald-700">${money(s.total_unit_hpp)}</span></div>
-        <div class="flex justify-between"><span class="text-slate-500">Estimasi total untuk ukuran terpilih</span><b>${money(s.total_hpp)}</b></div>
+        <div class="flex justify-between font-black text-base"><span>HPP per pcs</span><span class="text-emerald-700">${money(totalPerPiece)}</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Estimasi total untuk ukuran terpilih</span><b>${money(totalOrder)}</b></div>
       </div>
     </div>`;
   }
@@ -406,7 +412,7 @@
     $('hpp-rule-component')?.addEventListener('change',refreshRuleForm);
     $('hpp-rule-extra-basis')?.addEventListener('change',refreshRuleForm);
     refreshRuleForm();
-    ['hpp-preview-material','hpp-preview-category','hpp-preview-size','hpp-preview-sleeve','hpp-preview-app','hpp-preview-qty','hpp-preview-dtf-width','hpp-preview-dtf-height'].forEach(id=>$(id)?.addEventListener('change',preview));
+    ['hpp-preview-material','hpp-preview-category','hpp-preview-size','hpp-preview-sleeve','hpp-preview-app','hpp-preview-qty','hpp-preview-dtf-width','hpp-preview-dtf-height'].forEach(id=>$(id)?.addEventListener('input',preview));
     ['hpp-dtf-price','hpp-dtf-width','hpp-dtf-efficiency'].forEach(id=>$(id)?.addEventListener('input',updateDtfMasterPreview));
     $('hpp-dtf-master-form')?.addEventListener('submit',e=>saveDtfMaster(e).catch(err=>status(err.message,true)));
   });
