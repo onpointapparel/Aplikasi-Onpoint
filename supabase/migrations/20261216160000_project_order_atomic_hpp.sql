@@ -118,6 +118,18 @@ begin
     raise exception 'RPC ini hanya menerima order_type PROJECT.';
   end if;
 
+  -- Create/lock the parent order before child product rows so FK constraints
+  -- remain valid inside this same transaction. Totals are finalized below.
+  select order_type into v_existing_type
+  from public.orders where order_id=v_order_id for update;
+  if found and coalesce(v_existing_type,'REGULAR') <> 'PROJECT' then
+    raise exception 'ID order sudah digunakan oleh order reguler.';
+  elsif not found then
+    v_order.order_type := 'PROJECT';
+    v_order.updated_at := coalesce(v_order.updated_at,now());
+    insert into public.orders select (v_order).*;
+  end if;
+
   if (select count(*) from jsonb_array_elements(p_products)) <>
      (select count(distinct coalesce(value->>'id',value->>'product_id')) from jsonb_array_elements(p_products)) then
     raise exception 'Terdapat ID produk kosong atau duplikat.';
@@ -249,12 +261,6 @@ begin
   v_order.hpp_sew := case when p_hpp_complete then coalesce((p_hpp_totals->>'sew')::numeric,0) else 0 end;
   v_order.hpp_pack := case when p_hpp_complete then coalesce((p_hpp_totals->>'pack')::numeric,0) else 0 end;
   v_order.updated_at := now();
-
-  select order_type into v_existing_type
-  from public.orders where order_id=v_order_id for update;
-  if found and coalesce(v_existing_type,'REGULAR') <> 'PROJECT' then
-    raise exception 'ID order sudah digunakan oleh order reguler.';
-  end if;
 
   update public.orders o
   set updated_at=v_order.updated_at,customer=v_order.customer,phone=v_order.phone,
