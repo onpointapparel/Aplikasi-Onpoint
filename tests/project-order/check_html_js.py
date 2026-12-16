@@ -249,6 +249,20 @@ print("PASS: legacy sewing payroll uses shared material tariffs and fails closed
 print("PASS: employee-specific tariffs are not exposed as current payroll rates")
 
 
+dtf_master_path = Path("supabase/migrations/20261216120000_hpp_dtf_area_atomic_save.sql")
+if not dtf_master_path.exists():
+    sys.exit("FAIL: DTF HPP master migration not found")
+dtf_master_migration = dtf_master_path.read_text(encoding="utf-8")
+dtf_master_contracts = {
+    "DTF roll width is not assumed": "roll_width_cm numeric(8,2) check (roll_width_cm is null or roll_width_cm > 0)",
+    "DTF efficiency is not assumed": "efficiency_percent numeric(5,2) check (efficiency_percent is null or (efficiency_percent > 0 and efficiency_percent <= 100))",
+    "DTF master is inactive until owner configures it": "values (1, 28000, null, null, false)",
+}
+for description, needle in dtf_master_contracts.items():
+    if needle not in dtf_master_migration:
+        sys.exit(f"FAIL: missing DTF master contract: {description}")
+print(f"PASS: {len(dtf_master_contracts)} DTF master configuration contracts")
+
 community_hpp_migration_path = Path("supabase/migrations/20261216140000_community_hpp_snapshots.sql")
 if not community_hpp_migration_path.exists():
     sys.exit("FAIL: Order Komunitas HPP snapshot migration not found")
