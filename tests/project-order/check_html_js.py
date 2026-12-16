@@ -174,7 +174,7 @@ print(f"PASS: {len(material_delete_migration_contracts)} safe HPP delete databas
 
 hpp_engine = Path("hpp-calculation.js").read_text(encoding="utf-8")
 hpp_cost_contracts = {
-    "per-order additional material is allocated by total order quantity": "totalQty > 0 ? perOrderPacking / totalQty : 0",
+    "per-order additional material is allocated by total order quantity": "perOrderAllocationQty > 0 ? perOrderPacking / perOrderAllocationQty : 0",
     "per-piece additional material rules are included": "matchingExtraRules(rules, 'per_piece', app, group)",
     "per-kilogram additional material rules are included": "matchingExtraRules(rules, 'per_kg', app, group)",
     "separate cutting cost is excluded from HPP calculation": "cut_cost_per_piece: 0",
