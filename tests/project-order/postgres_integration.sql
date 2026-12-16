@@ -84,7 +84,7 @@ end;
 $$;
 
 -- A below-minimum order is rejected and the parent/product inserts roll back.
-do $
+do $under100$
 begin
   begin
     perform public.save_project_order_atomic(
@@ -106,7 +106,7 @@ begin
     raise exception 'Failed Project Order left partial parent/child rows.';
   end if;
 end;
-$;
+$under100$;
 
 -- Production may read Project Order products but cannot create one.
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
