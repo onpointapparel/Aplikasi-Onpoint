@@ -6,8 +6,8 @@ begin;
 create table if not exists public.hpp_dtf_master (
   singleton_id smallint primary key default 1 check (singleton_id = 1),
   price_per_meter numeric(14,2) not null default 28000 check (price_per_meter >= 0),
-  roll_width_cm numeric(8,2) not null default 58 check (roll_width_cm > 0),
-  efficiency_percent numeric(5,2) not null default 90 check (efficiency_percent > 0 and efficiency_percent <= 100),
+  roll_width_cm numeric(8,2) check (roll_width_cm is null or roll_width_cm > 0),
+  efficiency_percent numeric(5,2) not null default 100 check (efficiency_percent > 0 and efficiency_percent <= 100),
   active boolean not null default true,
   updated_by text,
   updated_at timestamptz not null default now()
@@ -15,7 +15,7 @@ create table if not exists public.hpp_dtf_master (
 
 insert into public.hpp_dtf_master
   (singleton_id, price_per_meter, roll_width_cm, efficiency_percent, active)
-values (1, 28000, 58, 90, true)
+values (1, 28000, null, 100, true)
 on conflict (singleton_id) do nothing;
 
 alter table public.hpp_dtf_master enable row level security;
@@ -54,20 +54,20 @@ create or replace function public.save_regular_order_with_hpp_atomic(
 )
 returns jsonb
 language plpgsql
-security definer
+security invoker
 set search_path = public, auth, pg_temp
 as $$
 declare
   v_order public.orders%rowtype;
   v_order_id text;
   v_role text;
-  v_total numeric(14,2);
+  v_existing_order_type text;
 begin
   v_role := public.onpoint_piecework_current_role();
   if v_role not in ('owner','cs') then
     raise exception 'Hanya Owner/CS yang dapat menyimpan order reguler.';
   end if;
-  if jsonb_typeof(p_order) <> 'object' or jsonb_typeof(p_items) <> 'array' then
+  if coalesce(jsonb_typeof(p_order), '') <> 'object' or coalesce(jsonb_typeof(p_items), '') <> 'array' then
     raise exception 'Payload order atau item tidak valid.';
   end if;
 
@@ -77,12 +77,51 @@ begin
   if coalesce(v_order.order_type, 'REGULAR') <> 'REGULAR' then
     raise exception 'RPC ini hanya untuk order reguler.';
   end if;
+  v_order.order_type := 'REGULAR';
+
+  select o.order_type into v_existing_order_type
+  from public.orders o
+  where o.order_id = v_order_id
+  for update;
+  if found and coalesce(v_existing_order_type, 'REGULAR') <> 'REGULAR' then
+    raise exception 'ID ini milik Project Order. Proses HPP reguler dibatalkan.';
+  end if;
 
   if exists (
     select 1 from jsonb_array_elements(p_items) e
     where coalesce((e->>'order_id'), v_order_id) <> v_order_id
+       or nullif(trim(e->>'item_id'), '') is null
   ) then
-    raise exception 'Item mengarah ke order yang berbeda.';
+    raise exception 'Item mengarah ke order yang berbeda atau tidak memiliki ID.';
+  end if;
+  if (
+    select count(*) from jsonb_array_elements(p_items)
+  ) <> (
+    select count(distinct e->>'item_id') from jsonb_array_elements(p_items) e
+  ) then
+    raise exception 'Terdapat ID item duplikat dalam order.';
+  end if;
+
+  if p_recalculate_hpp and p_hpp_complete then
+    if coalesce(jsonb_typeof(p_snapshots), '') <> 'array'
+       or jsonb_array_length(p_snapshots) <> jsonb_array_length(p_items) then
+      raise exception 'Jumlah snapshot HPP tidak sesuai dengan jumlah item.';
+    end if;
+    if exists (
+      select 1 from jsonb_array_elements(p_snapshots) s
+      where coalesce(s->>'order_id','') <> v_order_id
+         or not exists (
+           select 1 from jsonb_array_elements(p_items) i
+           where i->>'item_id' = s->>'item_id'
+         )
+    ) then
+      raise exception 'Snapshot HPP tidak cocok dengan item order.';
+    end if;
+    if (
+      select count(distinct s->>'item_id') from jsonb_array_elements(p_snapshots) s
+    ) <> jsonb_array_length(p_items) then
+      raise exception 'Terdapat ID snapshot HPP duplikat atau tidak lengkap.';
+    end if;
   end if;
 
   update public.orders o
@@ -132,9 +171,6 @@ begin
       select * from jsonb_populate_recordset(null::public.order_items,p_items);
     end if;
     if p_hpp_complete then
-      if jsonb_typeof(p_snapshots) <> 'array' or jsonb_array_length(p_snapshots) <> jsonb_array_length(p_items) then
-        raise exception 'Jumlah snapshot HPP tidak sesuai dengan jumlah item.';
-      end if;
       insert into public.order_item_hpp_snapshots (
         order_id,item_id,category,size,sleeve,qty,material_id,material_name_snapshot,
         fabric_kg_per_piece,fabric_price_per_kg,fabric_cost_per_piece,cut_cost_per_piece,
