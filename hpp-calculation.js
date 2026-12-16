@@ -107,7 +107,9 @@
     const perOrderExtras = matchingExtraRules(rules, 'per_order', app, group);
     const perOrderPacking = perOrderExtras.reduce((sum, r) => sum + Math.max(0, num(r.rate_amount)), 0);
     const perPieceExtras = matchingExtraRules(rules, 'per_piece', app, group);
+    const perKgExtras = matchingExtraRules(rules, 'per_kg', app, group);
     const perPiecePacking = perPieceExtras.reduce((sum, r) => sum + Math.max(0, num(r.rate_amount)), 0);
+    const perKgPackingRate = perKgExtras.reduce((sum, r) => sum + Math.max(0, num(r.rate_amount)), 0);
     const perOrderPackingPerPiece = totalQty > 0 ? perOrderPacking / totalQty : 0;
 
     if (!items.length) missing.push('Item order belum tersedia.');
@@ -200,7 +202,8 @@
       const overheadCost = overheadRule ? Math.max(0, num(overheadRule.rate_amount)) : 0;
       const finishingCost = finishingRule ? Math.max(0, num(finishingRule.rate_amount)) : 0;
       const accessoriesCost = accessoriesRule ? Math.max(0, num(accessoriesRule.rate_amount)) : 0;
-      const packingCost = perPiecePacking + perOrderPackingPerPiece;
+      const perKgPacking = fabricKg * perKgPackingRate;
+      const packingCost = perPiecePacking + perKgPacking + perOrderPackingPerPiece;
       const unitHpp = fabricCost + sewCost + appCost + dtfCost + packingCost + overheadCost + finishingCost + accessoriesCost;
 
       snapshots.push({
