@@ -7991,32 +7991,36 @@ async function openPieceworkCompletionModal() {
             }
             const date=document.getElementById('community-new-date').value||new Date().toISOString().slice(0,10);
             const application=document.getElementById('community-new-application').value;
-            let saved=0,incomplete=0;
             try{
                 if(!window.ONPOINT_HPP)throw new Error('Modul kalkulasi HPP belum dimuat.');
                 const config=await window.ONPOINT_HPP.loadConfiguration(supabaseClient);
                 const material=config.materials.find(m=>String(m.material_id)===String(materialId));
                 if(!material)throw new Error('Bahan tidak ditemukan di Master HPP. Muat ulang daftar bahan.');
-                for(const row of rows){
-                    const item={item_id:'COMMUNITY-'+p.id+'-'+(saved+1),category:row.category,size:row.size,sleeve:row.sleeve,qty:row.qty,bonus:row.bonus,dtfDesigns:row.dtfDesigns};
-                    const hppResult=window.ONPOINT_HPP.calculateOrder({
-                        order:{
-                            id:'COMMUNITY-'+p.id,
-                            sablon:application,
-                            kain:material.material_name,
-                            materialId:material.material_id,
-                            materialGroupSnapshot:material.material_group,
-                            fabricPricePerKgSnapshot:Number(material.price_per_kg||0),
-                            fabricWastePercentSnapshot:Number(material.waste_percent||0)
-                        },
-                        items:[item],
-                        materials:config.materials,
-                        consumptions:config.consumptions,
-                        rules:config.rules,
-                        dtfMaster:config.dtfMaster,
-                        calculatedBy:appData.currentUserName||null
-                    });
-                    const snap=hppResult.complete?hppResult.snapshots[0]:null;
+                const calculationItems=rows.map((row,index)=>({
+                    item_id:'COMMUNITY-'+p.id+'-'+Date.now()+'-'+(index+1),
+                    category:row.category==='Bayi'?'Anak-anak':row.category,
+                    size:row.size,sleeve:row.sleeve,qty:row.qty,bonus:row.bonus,dtfDesigns:row.dtfDesigns
+                }));
+                const hppResult=window.ONPOINT_HPP.calculateOrder({
+                    order:{
+                        id:'COMMUNITY-'+p.id,
+                        sablon:application,
+                        kain:material.material_name,
+                        materialId:material.material_id,
+                        materialGroupSnapshot:material.material_group,
+                        fabricPricePerKgSnapshot:Number(material.price_per_kg||0),
+                        fabricWastePercentSnapshot:Number(material.waste_percent||0)
+                    },
+                    items:calculationItems,
+                    materials:config.materials,
+                    consumptions:config.consumptions,
+                    rules:config.rules,
+                    dtfMaster:config.dtfMaster,
+                    calculatedBy:appData.currentUserName||null
+                });
+                const snapshots=new Map((hppResult.snapshots||[]).map(snap=>[snap.item_id,snap]));
+                const payloadItems=rows.map((row,index)=>{
+                    const snap=snapshots.get(calculationItems[index].item_id)||null;
                     const hppSnapshot={
                         complete:!!hppResult.complete,
                         calculation_version:hppResult.version,
@@ -8025,6 +8029,7 @@ async function openPieceworkCompletionModal() {
                         material_name:material.material_name,
                         application_type:application,
                         quantity:row.qty,
+                        display_category:row.category,
                         missing_inputs:hppResult.missingInputs||[],
                         unit_hpp:snap?Number(snap.total_unit_hpp):null,
                         total_hpp:snap?Number(snap.total_hpp):null,
@@ -8033,23 +8038,24 @@ async function openPieceworkCompletionModal() {
                         packing_cost_before_per_order_per_piece:snap?Number(snap.packing_cost_before_per_order_per_piece||0):null,
                         breakdown:snap
                     };
-                    const {error}=await supabaseClient.rpc('community_add_deposit_with_hpp',{
-                        p_project_id:p.id,p_deposit_date:date,p_product_name:product,p_fabric_name:material.material_name,
-                        p_category:row.category,p_size:row.size,p_sleeve:row.sleeve,p_quantity:row.qty,
-                        p_unit_price:row.price,p_application_type:application,p_is_bonus:row.bonus,
-                        p_dtf_designs:row.dtfDesigns,p_hpp_snapshot:hppSnapshot
-                    });
-                    if(error)throw sbError(error,'Gagal menyimpan '+row.category+' '+row.size+'.');
-                    saved++;if(!hppResult.complete)incomplete++;
-                }
-                ['community-new-product'].forEach(id=>document.getElementById(id).value='');
+                    return {
+                        product_name:product,fabric_name:material.material_name,category:row.category,size:row.size,
+                        sleeve:row.sleeve,quantity:row.qty,unit_price:row.price,application_type:application,
+                        is_bonus:row.bonus,dtf_designs:row.dtfDesigns,hpp_snapshot:hppSnapshot
+                    };
+                });
+                const {data:depositId,error}=await supabaseClient.rpc('community_add_deposit_with_hpp_batch',{
+                    p_project_id:p.id,p_deposit_date:date,p_items:payloadItems
+                });
+                if(error)throw sbError(error,'Setoran gagal disimpan.');
+                document.getElementById('community-new-product').value='';
                 document.getElementById('community-size-entry-rows').innerHTML='';
                 communityUpdateSizeEntryTotal();communityCloseDepositForm();
                 await communityLoadProjects();communityOpenProject(p.id);
                 const totalQty=rows.reduce((sum,row)=>sum+row.qty,0);
-                showToast(saved+' rincian berhasil disimpan ('+totalQty+' pcs). '+(incomplete?incomplete+' rincian HPP belum lengkap; periksa Master HPP/ukuran DTF.':'Snapshot HPP berhasil tersimpan untuk seluruh rincian.'),incomplete?'info':'success');
+                showToast('Setoran '+String(depositId||'').slice(0,8)+' tersimpan sebagai satu setoran berisi '+rows.length+' rincian ('+totalQty+' pcs). '+(hppResult.complete?'Snapshot HPP tersimpan; biaya per order dialokasikan ke seluruh ukuran.':'HPP belum lengkap; periksa Master HPP/ukuran DTF.'),hppResult.complete?'success':'info');
             }catch(err){
-                showToast((saved?'Sebagian rincian sudah tersimpan ('+saved+'/'+rows.length+'). Periksa daftar setoran sebelum mencoba lagi. ':'Belum ada rincian yang tersimpan. ')+err.message,'error');
+                showToast('Setoran belum tersimpan. '+err.message,'error');
             }
         }
         function communityRenderWork(p){
