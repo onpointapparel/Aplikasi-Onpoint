@@ -4046,8 +4046,11 @@
             const p=mode==='project';
             document.getElementById('form-new-order').classList.toggle('hidden',p);
             document.getElementById('form-project-order').classList.toggle('hidden',!p);
-            if(p&&!document.getElementById('project-products-list').children.length)addProjectProduct();
             if(p&&!document.getElementById('proj-deadline').value)document.getElementById('proj-deadline').valueAsDate=new Date();
+            if(p&&!orderMaterialMaster.length){
+                loadOrderMaterialOptions().then(()=>{if(!document.getElementById('project-products-list').children.length)addProjectProduct();})
+                    .catch(err=>showToast('Master Bahan gagal dimuat: '+err.message,'error'));
+            } else if(p&&!document.getElementById('project-products-list').children.length) addProjectProduct();
         }
         function addProjectProduct(){
             const id='PRD-'+Date.now()+'-'+(++projectProductCounter),card=document.createElement('div');
