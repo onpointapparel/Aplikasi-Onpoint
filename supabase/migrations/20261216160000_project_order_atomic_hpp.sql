@@ -3,7 +3,7 @@
 begin;
 
 alter table public.project_order_products
-  add column if not exists material_id text references public.hpp_material_rates(material_id) on delete set null,
+  add column if not exists material_id uuid references public.hpp_material_rates(material_id) on delete set null,
   add column if not exists dtf_designs jsonb not null default '[]'::jsonb;
 
 create table if not exists public.project_order_product_hpp_snapshots (
@@ -186,7 +186,7 @@ begin
       coalesce((v_product->>'unitPrice')::numeric,0),v_product_subtotal,
       coalesce(nullif(v_product->>'productionStatus',''),'Menunggu Desain'),
       coalesce((v_product->>'sortOrder')::integer,0),
-      nullif(coalesce(v_product->>'materialId',v_product->>'material_id'),''),
+      nullif(coalesce(v_product->>'materialId',v_product->>'material_id'),'')::uuid,
       coalesce(v_product->'dtfDesigns','[]'::jsonb)
     )
     on conflict (product_id) do update set
