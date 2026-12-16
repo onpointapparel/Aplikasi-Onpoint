@@ -328,6 +328,17 @@ begin
   if exists(select 1 from public.financial_journals j where j.status='draft' and j.journal_date between p_period_start and p_period_end) then
     raise exception 'Masih ada jurnal draft pada periode ini.';
   end if;
+  select closure_id into v_id
+  from public.financial_period_closures
+  where period_start=p_period_start and period_end=p_period_end and status='reopened'
+  for update;
+  if found then
+    update public.financial_period_closures
+    set status='closed',notes=nullif(trim(coalesce(p_notes,'')),''),closed_by=auth.uid(),
+        closed_at=now(),reopened_by=null,reopened_at=null
+    where closure_id=v_id;
+    return v_id;
+  end if;
   if exists(select 1 from public.financial_period_closures c where c.status='closed' and daterange(c.period_start,c.period_end,'[]') && daterange(p_period_start,p_period_end,'[]')) then
     raise exception 'Rentang periode bertabrakan dengan periode yang sudah ditutup.';
   end if;
