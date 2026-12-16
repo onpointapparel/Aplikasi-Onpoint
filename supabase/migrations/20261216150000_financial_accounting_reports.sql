@@ -780,8 +780,8 @@ begin
   if not exists(select 1 from public.users u where u.auth_user_id=auth.uid() and lower(u.role)='owner' and u.active=true) then
     raise exception 'Hanya Owner yang dapat melihat laporan akuntansi.';
   end if;
-  if p_start_date is null or p_end_date is null or p_end_date<p_start_date then
-    raise exception 'Rentang tanggal laporan tidak valid.';
+  if p_start_date is null or p_end_date is null or p_end_date<p_start_date or p_start_date<date '2027-01-01' then
+    raise exception 'Rentang laporan resmi harus dimulai pada atau setelah 1 Januari 2027 dan memiliki tanggal akhir yang valid.';
   end if;
 
   with period_lines as (
