@@ -7,7 +7,7 @@ create table if not exists public.hpp_dtf_master (
   singleton_id smallint primary key default 1 check (singleton_id = 1),
   price_per_meter numeric(14,2) not null default 28000 check (price_per_meter >= 0),
   roll_width_cm numeric(8,2) check (roll_width_cm is null or roll_width_cm > 0),
-  efficiency_percent numeric(5,2) not null default 100 check (efficiency_percent > 0 and efficiency_percent <= 100),
+  efficiency_percent numeric(5,2) check (efficiency_percent is null or (efficiency_percent > 0 and efficiency_percent <= 100)),
   active boolean not null default false,
   updated_by text,
   updated_at timestamptz not null default now()
@@ -15,7 +15,7 @@ create table if not exists public.hpp_dtf_master (
 
 insert into public.hpp_dtf_master
   (singleton_id, price_per_meter, roll_width_cm, efficiency_percent, active)
-values (1, 28000, null, 100, true)
+values (1, 28000, null, null, false)
 on conflict (singleton_id) do nothing;
 
 alter table public.hpp_dtf_master enable row level security;
