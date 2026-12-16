@@ -490,7 +490,7 @@ begin
       jsonb_build_object('account_code',v_cash_code,'debit',0,'credit',r.amount,'description','Pembayaran biaya')
     );
     perform public.financial_create_journal(
-      coalesce(r.date,r.created_at)::date,
+      (coalesce(r.date,r.created_at) at time zone 'Asia/Jakarta')::date,
       coalesce(r.description,r.category,'Pengeluaran'),
       'expense',r.expense_id,v_lines,'posted'
     );
@@ -914,6 +914,7 @@ begin
         coalesce((select sum(balance) from bs_base where account_type='asset'),0)
         - coalesce((select sum(balance) from bs_base where account_type='liability'),0)
         - coalesce((select sum(balance) from bs_base where account_type='equity'),0)
+       - (select value from net_income)
         - (select value from net_income)
     )
   ) into v_result;
