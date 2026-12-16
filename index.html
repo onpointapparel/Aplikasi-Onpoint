@@ -1894,7 +1894,7 @@
             return data;
         }
 
-        function normalizeOrderFromSupabase(o, items, payments, projectProducts = [], projectSizes = []) {
+        function normalizeOrderFromSupabase(o, items, payments, projectProducts = [], projectSizes = [], projectHppSnapshots = []) {
             const orderProducts = (projectProducts || []).filter(p => String(p.order_id) === String(o.order_id)).sort((a,b) => Number(a.sort_order || 0) - Number(b.sort_order || 0)).map(p => ({
                 id: p.product_id,
                 name: p.product_name || '',
@@ -1915,7 +1915,8 @@
                     productPrintMethod: p.print_method || '', productColor: p.color || '', productSpecifications: p.specifications || '',
                     category: z.category || 'Dewasa', size: z.size || '',
                     sleeve: normalizeSleeveValue(z.sleeve), qty: Number(z.qty || 0),
-                    price: Number(z.unit_price || 0), subtotal: Number(z.subtotal || 0), bonus: z.bonus === true || z.bonus === 'true'
+                    price: Number(z.unit_price || 0), subtotal: Number(z.subtotal || 0), bonus: z.bonus === true || z.bonus === 'true',
+                    hppSnapshot: (projectHppSnapshots || []).filter(h => String(h.product_size_id) === String(z.product_size_id)).sort((a,b) => String(b.calculated_at || '').localeCompare(String(a.calculated_at || '')))[0] || null
                 }))
             }));
             const sizes = orderProducts.length ? orderProducts.flatMap(p => p.sizes) : (items || []).filter(x => String(x.order_id) === String(o.order_id)).map(x => ({
@@ -2157,16 +2158,17 @@
                     supabaseClient.from('defects').select('*').order('created_at', { ascending: false }),
                     supabaseClient.from('project_order_products').select('*').order('sort_order', { ascending: true }),
                     supabaseClient.from('project_order_product_sizes').select('*'),
+                    supabaseClient.from('project_order_product_hpp_snapshots').select('*').order('calculated_at', { ascending: false }),
                     supabaseClient.from('v_community_finance_transactions').select('*').order('transaction_date', { ascending: false })
                 ]);
-                const labels = ['orders','order_items','payments','customers','expenses','stock','defects','project_order_products','project_order_product_sizes','community_finance_transactions'];
+                const labels = ['orders','order_items','payments','customers','expenses','stock','defects','project_order_products','project_order_product_sizes','project_order_product_hpp_snapshots','community_finance_transactions'];
                 results.forEach((r,i) => {
                     if (!r.error) return;
                     const optionalProjectTable = i >= 7 && ['42P01','PGRST205'].includes(String(r.error.code || ''));
                     if (!optionalProjectTable) throw sbError(r.error, `Gagal memuat ${labels[i]}.`);
                     console.warn(`Tabel ${labels[i]} belum tersedia; data Project Order detail dilewati sampai migrasi disetujui.`, r.error.message);
                 });
-                const [orders, items, payments, customers, expenses, stock, defects, projectProducts, projectSizes, communityFinanceTransactions] = results.map(r => r.error ? [] : (r.data || []));
+                const [orders, items, payments, customers, expenses, stock, defects, projectProducts, projectSizes, projectHppSnapshots, communityFinanceTransactions] = results.map(r => r.error ? [] : (r.data || []));
 
                 // Periode keuangan harus disimpan bersama di Supabase, bukan hanya LocalStorage.
                 const { data: financeSetting, error: financeSettingError } = await supabaseClient
@@ -2183,7 +2185,7 @@
                 }
                 return { ok: true, data: {
                     financePeriods,
-                    orders: orders.map(o => normalizeOrderFromSupabase(o, items, payments, projectProducts, projectSizes)),
+                    orders: orders.map(o => normalizeOrderFromSupabase(o, items, payments, projectProducts, projectSizes, projectHppSnapshots)),
                     communityFinanceTransactions: communityFinanceTransactions.map(x => ({...x,amount:Number(x.amount||0)})),
                     payments,
                     customers,
