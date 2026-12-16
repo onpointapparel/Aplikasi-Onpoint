@@ -39,13 +39,13 @@ begin
   if public.community_current_role() not in ('owner','cs') then
     raise exception 'Akses ditolak.';
   end if;
-  if p_application_type not in ('Sablon DTF','Sablon Plastisol','Jersey','Bordir') then
+  if coalesce(p_application_type,'') not in ('Sablon DTF','Sablon Plastisol','Jersey','Bordir') then
     raise exception 'Jenis aplikasi/produksi wajib dipilih.';
   end if;
-  if p_category not in ('Bayi','Anak-anak','Dewasa') then
+  if coalesce(p_category,'') not in ('Bayi','Anak-anak','Dewasa') then
     raise exception 'Kategori ukuran tidak valid.';
   end if;
-  if p_sleeve not in ('Pendek','3/4','Panjang') then
+  if coalesce(p_sleeve,'') not in ('Pendek','3/4','Panjang') then
     raise exception 'Jenis lengan tidak valid.';
   end if;
   if p_quantity is null or p_quantity <= 0 or p_unit_price is null or p_unit_price < 0 then
