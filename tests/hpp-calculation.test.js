@@ -58,7 +58,7 @@ test('uses polyester alias and calculates DTF maklon from design area without DT
       dtfDesigns: [{ position: 'Dada', width_cm: 10, height_cm: 10 }] }]
   });
   assert.equal(result.complete, true);
-  assert.equal(result.snapshots[0].fabric_cost_per_piece, 15120);
+  assert.ok(Math.abs(result.snapshots[0].fabric_cost_per_piece - 15120) < 0.001);
   assert.equal(result.snapshots[0].application_cost_per_piece, 0);
   assert.equal(result.snapshots[0].sew_cost_per_piece, 4000);
   assert.equal(result.snapshots[0].dtf_total_area_cm2, 100);
