@@ -183,8 +183,8 @@ hpp_cost_contracts = {
     "form dynamically hides unneeded tariff inputs": "specificityWrap.classList.toggle('hidden',isSewing||isExtra)",
 }
 for description, needle in hpp_cost_contracts.items():
-    source = hpp_module if description == "form dynamically hides unneeded tariff inputs" else hpp_engine
-    if needle not in source:
+    contract_source = hpp_module if description == "form dynamically hides unneeded tariff inputs" else hpp_engine
+    if needle not in contract_source:
         sys.exit(f"FAIL: missing HPP packaging calculation: {description}")
 print(f"PASS: {len(hpp_cost_contracts)} packaging and HPP calculation contracts")
 
