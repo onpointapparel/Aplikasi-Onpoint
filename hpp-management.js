@@ -71,7 +71,7 @@
     $('hpp-preview-material').value=materials.find(m=>m.active)?.material_id || '';
     if($('hpp-dtf-price')) $('hpp-dtf-price').value=Number(dtfMaster?.price_per_meter ?? 28000);
     if($('hpp-dtf-width')) $('hpp-dtf-width').value=dtfMaster?.roll_width_cm ?? '';
-    if($('hpp-dtf-efficiency')) $('hpp-dtf-efficiency').value=Number(dtfMaster?.efficiency_percent ?? 100);
+    if($('hpp-dtf-efficiency')) $('hpp-dtf-efficiency').value=dtfMaster?.efficiency_percent ?? '';
     updateDtfMasterPreview();
     preview();
   }
@@ -317,14 +317,15 @@
     const cost=price/(width*100*(efficiency/100));
     if($('hpp-dtf-cost-preview')) $('hpp-dtf-cost-preview').textContent = Number.isFinite(cost)&&cost>0
       ? 'Biaya efektif: '+money(cost)+' / cm² (sebelum pembulatan dan penataan desain).'
-      : 'Isi harga maklon, lebar roll dari vendor, dan efisiensi pemakaian untuk mengaktifkan HPP DTF.';
+      : 'Isi harga maklon, lebar roll, dan efisiensi yang sudah dikonfirmasi untuk mengaktifkan HPP DTF.';
   }
   async function saveDtfMaster(e) {
     e.preventDefault(); if(!ownerOnly()) return;
-    const data={singleton_id:1,price_per_meter:Number($('hpp-dtf-price').value),roll_width_cm:Number($('hpp-dtf-width').value),efficiency_percent:Number($('hpp-dtf-efficiency').value),active:true,updated_at:new Date().toISOString()};
+    const data={singleton_id:1,price_per_meter:Number($('hpp-dtf-price').value),roll_width_cm:Number($('hpp-dtf-width').value),efficiency_percent:Number($('hpp-dtf-efficiency').value),active:false,updated_at:new Date().toISOString()};
     if(!Number.isFinite(data.price_per_meter)||data.price_per_meter<0) return status('Harga maklon DTF tidak valid.',true);
     if(!Number.isFinite(data.roll_width_cm)||data.roll_width_cm<=0) return status('Lebar roll DTF harus diisi sesuai ukuran vendor.',true);
-    if(!Number.isFinite(data.efficiency_percent)||data.efficiency_percent<=0||data.efficiency_percent>100) return status('Efisiensi DTF harus di atas 0 dan maksimal 100%.',true);
+    if(!Number.isFinite(data.efficiency_percent)||data.efficiency_percent<=0||data.efficiency_percent>100) return status('Efisiensi DTF harus dikonfirmasi dan berada di atas 0 sampai maksimal 100%.',true);
+    data.active=true;
     const {error}=await supabaseClient.from('hpp_dtf_master').upsert(data,{onConflict:'singleton_id'});
     if(error) throw error;
     await load();
