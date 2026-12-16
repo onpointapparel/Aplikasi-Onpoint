@@ -247,3 +247,24 @@ if "item?.rate || e.rate" in source:
     sys.exit("FAIL: payroll UI must not display employee-specific tariff as fallback")
 print("PASS: legacy sewing payroll uses shared material tariffs and fails closed on unknown fabric")
 print("PASS: employee-specific tariffs are not exposed as current payroll rates")
+
+
+community_hpp_migration_path = Path("supabase/migrations/20261216140000_community_hpp_snapshots.sql")
+if not community_hpp_migration_path.exists():
+    sys.exit("FAIL: Order Komunitas HPP snapshot migration not found")
+community_hpp_migration = community_hpp_migration_path.read_text(encoding="utf-8")
+community_hpp_contracts = {
+    "community items store structured category, size, and sleeve": "add column if not exists category text",
+    "community items store bonus and DTF design metadata": "add column if not exists dtf_designs jsonb",
+    "community items persist HPP snapshots": "add column if not exists hpp_snapshot jsonb",
+    "community save RPC stores HPP snapshot": "community_add_deposit_with_hpp",
+    "community save RPC uses caller privileges": "language plpgsql",
+    "community quantity revisions reallocate per-order costs": "v_order_allocation := case when p_new_quantity > 0 then v_order_cost / p_new_quantity else 0 end",
+    "community quantity revisions refresh total HPP": "jsonb_set(v_snapshot,'{total_hpp}',to_jsonb(v_new_unit*p_new_quantity),true)",
+}
+for description, needle in community_hpp_contracts.items():
+    if needle not in community_hpp_migration:
+        sys.exit(f"FAIL: missing community HPP contract: {description}")
+if "security definer" in community_hpp_migration.lower():
+    sys.exit("FAIL: community HPP RPC must not bypass row-level security")
+print(f"PASS: {len(community_hpp_contracts)} Order Komunitas HPP snapshot contracts")
