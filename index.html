@@ -1900,6 +1900,7 @@
                 name: p.product_name || '',
                 fabric: p.fabric || '',
                 materialId: p.material_id || null,
+                materialGroupSnapshot: p.material_group_snapshot || '',
                 dtfDesigns: Array.isArray(p.dtf_designs) ? p.dtf_designs : [],
                 printMethod: p.print_method || '',
                 color: p.color || '',
@@ -4108,7 +4109,7 @@
                 const materialId=field('materialId'),material=orderMaterialMaster.find(m=>String(m.material_id)===String(materialId));
                 const dtfDesigns=[...card.querySelectorAll('.project-dtf-design-row')].map(r=>({position:r.querySelector('[data-dtf="position"]').value.trim(),width_cm:Number(r.querySelector('[data-dtf="width"]').value||0),height_cm:Number(r.querySelector('[data-dtf="height"]').value||0)})).filter(d=>d.width_cm>0&&d.height_cm>0);
                 const qtyTotal=sizes.reduce((a,z)=>a+z.qty,0),subtotal=sizes.reduce((a,z)=>a+(z.bonus?0:z.qty*z.price),0);
-                return{id:card.dataset.id,name:field('name'),materialId:materialId===ORDER_NO_FABRIC_VALUE?null:materialId,fabric:material?material.material_name:(materialId===ORDER_NO_FABRIC_VALUE?'Tanpa Kain (Bawa Sendiri)':''),materialGroupSnapshot:material?.material_group||'',printMethod:field('printMethod'),color:field('color'),specifications:field('specifications'),dtfDesigns,sizes,qtyTotal,subtotal,unitPrice:qtyTotal?subtotal/qtyTotal:0};
+                return{id:card.dataset.id,name:field('name'),materialId:materialId===ORDER_NO_FABRIC_VALUE?null:materialId,fabric:material?material.material_name:(materialId===ORDER_NO_FABRIC_VALUE?'Tanpa Kain (Bawa Sendiri)':''),materialGroupSnapshot:material?onpointMaterialGroup(material.material_group||material.material_name):'',printMethod:field('printMethod'),color:field('color'),specifications:field('specifications'),dtfDesigns,sizes,qtyTotal,subtotal,unitPrice:qtyTotal?subtotal/qtyTotal:0};
             });
         }
         function calculateProjectOrder(){
@@ -5522,7 +5523,7 @@
         }
         function refreshProjectSewingRateOptions(){
           const product=projectSewingProductIndex().get(String(document.getElementById('psc-product')?.value||''));
-          const group=onpointMaterialGroup(product?.fabric||product?.material||product?.bahan);
+          const group=onpointMaterialGroup(product?.materialGroupSnapshot||product?.fabric||product?.material||product?.bahan);
           const snapshot=getProjectProductHppSewingRate(product);
           const select=document.getElementById('psc-rate');
           if(select)select.innerHTML=snapshot&&group
@@ -5552,7 +5553,7 @@
           const paid=Number(document.getElementById('psc-paid').value);
           const bonus=Number(document.getElementById('psc-bonus').value);
           const product=projectSewingProductIndex().get(String(productId));
-          const productGroup=onpointMaterialGroup(product?.fabric||product?.material||product?.bahan);
+          const productGroup=onpointMaterialGroup(product?.materialGroupSnapshot||product?.fabric||product?.material||product?.bahan);
           const hppSewing=getProjectProductHppSewingRate(product);
           if(!product||!hppSewing||group!==productGroup||!Number.isInteger(paid)||!Number.isInteger(bonus)||paid<0||bonus<0||paid+bonus<1)
             return showToast('Snapshot HPP per ukuran belum lengkap atau jumlah komponen tidak valid. Lengkapi HPP produk terlebih dahulu.','error');
