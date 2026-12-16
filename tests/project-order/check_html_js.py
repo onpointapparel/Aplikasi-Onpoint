@@ -268,3 +268,52 @@ for description, needle in community_hpp_contracts.items():
 if "security definer" in community_hpp_migration.lower():
     sys.exit("FAIL: community HPP RPC must not bypass row-level security")
 print(f"PASS: {len(community_hpp_contracts)} Order Komunitas HPP snapshot contracts")
+
+
+financial_foundation_path = Path("supabase/migrations/20261215090000_financial_accounting_foundation.sql")
+financial_reports_path = Path("supabase/migrations/20261216150000_financial_accounting_reports.sql")
+if not financial_foundation_path.exists() or not financial_reports_path.exists():
+    sys.exit("FAIL: financial accounting migrations not found")
+financial_migration = financial_reports_path.read_text(encoding="utf-8")
+financial_contracts = {
+    "expense payment source is stored": "add column if not exists payment_method text",
+    "order revenue date and amount are stamped only on completion transition": "old.status is distinct from new.status",
+    "revenue amount is snapshotted at completion": "financial_revenue_amount:=coalesce(new.total_price,0)",
+    "posted journals are immutable": "Jurnal posted tidak dapat diedit atau dihapus",
+    "journal posting validates balanced lines": "abs(v_debit-v_credit) > 0.01",
+    "journal creation is owner-only": "lower(u.role)='owner' and u.active=true",
+    "journal entries only use leaf accounts": "not exists(select 1 from public.financial_accounts child where child.parent_code=a.account_code)",
+    "operational sync begins at official opening date": "p_start_date<>date '2027-01-01'",
+    "operational sync posts customer payments": "'customer_payment'",
+    "operational sync posts expenses": "'expense'",
+    "operational sync posts payroll payments": "'payroll_payment'",
+    "operational sync posts community invoices": "'community_invoice'",
+    "operational sync posts regular order revenue": "o.financial_revenue_date between p_start_date and p_end_date",
+    "regular order HPP is posted independently": "'order_cogs'",
+    "community invoice HPP is posted independently": "'community_invoice_cogs'",
+    "community HPP uses per-unit snapshot for billed quantity": "d.hpp_snapshot->>'unit_hpp'",
+    "reports include cash opening and closing balances": "'cash_closing'",
+    "cash flow lists journal-level activities": "cash_activity as (",
+    "reports include balance sheet and trial balance": "'balance_sheet'",
+    "closed periods block posting": "Periode keuangan sudah ditutup",
+}
+for description, needle in financial_contracts.items():
+    if needle not in financial_migration:
+        sys.exit(f"FAIL: missing financial accounting contract: {description}")
+if "security definer" in financial_migration.lower():
+    sys.exit("FAIL: financial accounting functions must respect caller RLS")
+finance_ui_contracts = {
+    "accounting menu is owner navigation": "{ id: 'akuntansi', label: 'Akuntansi'",
+    "official reports use the financial report RPC": "financial_get_reports",
+    "manual journal UI posts balanced journal": "accountingSaveJournal(event)",
+    "opening balance uses 31 December 2026": "2026-12-31",
+    "operational sync button calls sync RPC": "financial_sync_operational_transactions",
+    "expenses capture payment method": "id=\"exp-payment-method\"",
+    "reports export to Excel-compatible CSV": "function accountingExportCsv()",
+    "reports can print to PDF": "function accountingPrintReport()"
+}
+for description, needle in finance_ui_contracts.items():
+    if needle not in source:
+        sys.exit(f"FAIL: missing finance UI contract: {description}")
+print(f"PASS: {len(financial_contracts)} financial migration contracts")
+print(f"PASS: {len(finance_ui_contracts)} finance UI contracts")
