@@ -15,8 +15,11 @@ create table if not exists public.hpp_dtf_master (
 
 insert into public.hpp_dtf_master
   (singleton_id, price_per_meter, roll_width_cm, efficiency_percent, active)
-values (1, 28000, null, null, false)
-on conflict (singleton_id) do nothing;
+values (1, 28000, 58, 90, false)
+on conflict (singleton_id) do update
+set roll_width_cm = coalesce(public.hpp_dtf_master.roll_width_cm, excluded.roll_width_cm),
+    efficiency_percent = coalesce(public.hpp_dtf_master.efficiency_percent, excluded.efficiency_percent),
+    updated_at = now();
 
 alter table public.hpp_dtf_master enable row level security;
 drop policy if exists hpp_dtf_master_read_order_team on public.hpp_dtf_master;
