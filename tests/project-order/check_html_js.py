@@ -294,6 +294,7 @@ financial_contracts = {
     "expense payment source is stored": "add column if not exists payment_method text",
     "order revenue date and amount are stamped only on completion transition": "old.status is distinct from new.status",
     "revenue amount is snapshotted at completion": "financial_revenue_amount:=coalesce(new.total_price,0)",
+    "historically completed orders are exempt from 2027 recognition": "financial_revenue_exempt=true",
     "posted journals are immutable": "Jurnal posted tidak dapat diedit atau dihapus",
     "journal posting validates balanced lines": "abs(v_debit-v_credit) > 0.01",
     "journal creation is owner-only": "lower(u.role)='owner' and u.active=true",
