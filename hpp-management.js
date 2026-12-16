@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const money = (n) => (typeof formatRp === 'function' ? formatRp(Number(n || 0)) : 'Rp ' + Number(n || 0).toLocaleString('id-ID'));
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let materials = [], consumptions = [], rules = [];
+  let materials = [], consumptions = [], rules = [], dtfMaster = null;
   const appTypes = ['Sablon DTF','Sablon Plastisol','Jersey','Bordir'];
   const sizes = ['XS','S','M','L','XL','XXL','3XL','4XL'];
   const components = [
@@ -37,14 +37,15 @@
   async function load() {
     if(!ownerOnly()) return;
     status('Memuat konfigurasi HPP...');
-    const [m,c,r] = await Promise.all([
+    const [m,c,r,d] = await Promise.all([
       supabaseClient.from('hpp_material_rates').select('*').order('material_name'),
       supabaseClient.from('hpp_size_consumption').select('*, hpp_material_rates(material_name,price_per_kg,waste_percent)').order('category').order('size'),
-      supabaseClient.from('hpp_cost_rules').select('*').order('cost_component').order('application_type')
+      supabaseClient.from('hpp_cost_rules').select('*').order('cost_component').order('application_type'),
+      supabaseClient.from('hpp_dtf_master').select('*').eq('singleton_id',1).maybeSingle()
     ]);
-    const err = m.error || c.error || r.error;
+    const err = m.error || c.error || r.error || d.error;
     if(err) throw err;
-    materials=m.data||[]; consumptions=c.data||[]; rules=r.data||[];
+    materials=m.data||[]; consumptions=c.data||[]; rules=r.data||[]; dtfMaster=d.data||null;
     render();
     status('Konfigurasi HPP berhasil dimuat.');
   }
@@ -68,7 +69,27 @@
     }).join('') || '<tr><td colspan="5" class="p-3 text-center text-slate-400">Belum ada tarif biaya produksi.</td></tr>';
     $('hpp-cons-material').value=materials.find(m=>m.active)?.material_id || '';
     $('hpp-preview-material').value=materials.find(m=>m.active)?.material_id || '';
+    if($('hpp-dtf-price')) $('hpp-dtf-price').value=Number(dtfMaster?.price_per_meter ?? 28000);
+    if($('hpp-dtf-width')) $('hpp-dtf-width').value=Number(dtfMaster?.roll_width_cm ?? 58);
+    if($('hpp-dtf-efficiency')) $('hpp-dtf-efficiency').value=Number(dtfMaster?.efficiency_percent ?? 90);
+    updateDtfMasterPreview();
     preview();
+  }
+  function updateDtfMasterPreview() {
+    const price=Number($('hpp-dtf-price')?.value||0), width=Number($('hpp-dtf-width')?.value||0), efficiency=Number($('hpp-dtf-efficiency')?.value||0);
+    const cost=price/(width*100*(efficiency/100));
+    if($('hpp-dtf-cost-preview')) $('hpp-dtf-cost-preview').textContent = Number.isFinite(cost)&&cost>0 ? 'Biaya efektif: '+money(cost)+' / cm² · panjang film per 1.000 cm²: '+(1000/(width*100*(efficiency/100))).toFixed(4)+' meter.' : 'Lengkapi parameter DTF untuk melihat biaya efektif.';
+  }
+  async function saveDtfMaster(e) {
+    e.preventDefault(); if(!ownerOnly()) return;
+    const data={singleton_id:1,price_per_meter:Number($('hpp-dtf-price').value),roll_width_cm:Number($('hpp-dtf-width').value),efficiency_percent:Number($('hpp-dtf-efficiency').value),active:true,updated_at:new Date().toISOString()};
+    if(!Number.isFinite(data.price_per_meter)||data.price_per_meter<0) return status('Harga maklon DTF tidak valid.',true);
+    if(!Number.isFinite(data.roll_width_cm)||data.roll_width_cm<=0) return status('Lebar roll DTF harus lebih dari nol.',true);
+    if(!Number.isFinite(data.efficiency_percent)||data.efficiency_percent<=0||data.efficiency_percent>100) return status('Efisiensi DTF harus di atas 0 dan maksimal 100%.',true);
+    const {error}=await supabaseClient.from('hpp_dtf_master').upsert(data,{onConflict:'singleton_id'});
+    if(error) throw error;
+    await load();
+    status('Master DTF tersimpan. Perubahan hanya berlaku untuk perhitungan pesanan baru.');
   }
   function setMaterialFormMode(editing) {
     const submit=$('hpp-material-submit');
@@ -322,7 +343,10 @@
       $('hpp-preview-result').innerHTML='<p class="text-amber-700">Pilih bahan aktif dan pastikan modul kalkulasi HPP sudah dimuat.</p>';
       return;
     }
+    const dtfWidth=Number($('hpp-preview-dtf-width')?.value||0);
+    const dtfHeight=Number($('hpp-preview-dtf-height')?.value||0);
     const result=window.ONPOINT_HPP.calculateOrder({
+      dtfMaster,
       order:{
         id:'PREVIEW-HPP',
         sablon:app,
@@ -332,7 +356,7 @@
         fabricPricePerKgSnapshot:Number(material.price_per_kg||0),
         fabricWastePercentSnapshot:Number(material.waste_percent||0)
       },
-      items:[{item_id:'PREVIEW-HPP-ITEM',category,size,sleeve,qty:orderQty}],
+      items:[{item_id:'PREVIEW-HPP-ITEM',category,size,sleeve,qty:orderQty,dtfDesigns:app==='Sablon DTF'?[{position:'Preview',width_cm:dtfWidth,height_cm:dtfHeight}]:[]}],
       materials,
       consumptions,
       rules
@@ -344,6 +368,9 @@
     const s=result.snapshots[0];
     const rows=[
       ['Kebutuhan kain / pcs',Number(s.fabric_kg_per_piece).toFixed(5)+' kg'],
+      ['Luas desain DTF / pcs',Number(s.dtf_total_area_cm2||0).toFixed(2)+' cm²'],
+      ['Panjang film DTF / pcs',Number(s.dtf_film_length_meter||0).toFixed(5)+' m'],
+      ['Biaya maklon DTF / pcs',money(s.dtf_cost_per_piece||0)],
       ['Biaya kain + waste / pcs',money(s.fabric_cost_per_piece)],
       ['Potong',money(s.cut_cost_per_piece)],
       ['Jahit',money(s.sew_cost_per_piece)],
@@ -378,6 +405,8 @@
     $('hpp-rule-component')?.addEventListener('change',refreshRuleForm);
     $('hpp-rule-extra-basis')?.addEventListener('change',refreshRuleForm);
     refreshRuleForm();
-    ['hpp-preview-material','hpp-preview-category','hpp-preview-size','hpp-preview-sleeve','hpp-preview-app','hpp-preview-qty'].forEach(id=>$(id)?.addEventListener('change',preview));
+    ['hpp-preview-material','hpp-preview-category','hpp-preview-size','hpp-preview-sleeve','hpp-preview-app','hpp-preview-qty','hpp-preview-dtf-width','hpp-preview-dtf-height'].forEach(id=>$(id)?.addEventListener('change',preview));
+    ['hpp-dtf-price','hpp-dtf-width','hpp-dtf-efficiency'].forEach(id=>$(id)?.addEventListener('input',updateDtfMasterPreview));
+    $('hpp-dtf-master-form')?.addEventListener('submit',e=>saveDtfMaster(e).catch(err=>status(err.message,true)));
   });
 })();
