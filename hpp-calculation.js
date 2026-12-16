@@ -31,6 +31,7 @@
 
   function matchesRule(rule, component, app, category, size, sleeve, materialGroup) {
     if (rule.active === false || rule.cost_component !== component) return false;
+    if (rule.product_group && rule.product_group !== 'Kaos') return false;
     if (!['per_piece', null, undefined, ''].includes(rule.rate_basis || 'per_piece')) return false;
     if (rule.application_type && rule.application_type !== app) return false;
     if (rule.material_group && normalizeMaterialGroup(rule.material_group) !== materialGroup) return false;
