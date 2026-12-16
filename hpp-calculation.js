@@ -389,6 +389,11 @@
     };
   }
 
+  async function calculateProjectOrderWithClient(client, order, products, options) {
+    const config = await loadConfiguration(client);
+    return calculateProjectOrder({ ...(options || {}), order, products, ...config });
+  }
+
   async function calculateWithClient(client, order, items, options) {
     const config = await loadConfiguration(client);
     return calculateOrder({ ...(options || {}), order, items, ...config });
@@ -401,6 +406,7 @@
     normalizeDtfDesigns,
     calculateOrder,
     calculateProjectOrder,
+    calculateProjectOrderWithClient,
     loadConfiguration,
     calculateWithClient
   };
