@@ -1,0 +1,28 @@
+name: Community HPP Integration Tests
+
+on:
+  push:
+    branches:
+      - "feature/community-*"
+  pull_request:
+    paths:
+      - "index.html"
+      - "hpp-calculation.js"
+      - "supabase/migrations/*community*hpp*.sql"
+      - "tests/**"
+      - ".github/workflows/community-hpp-tests.yml"
+
+jobs:
+  community-hpp:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run HPP calculation tests
+        run: node --test tests/hpp-calculation.test.js
+      - name: Run application static validation
+        run: python3 tests/project-order/check_html_js.py
