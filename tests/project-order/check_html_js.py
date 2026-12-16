@@ -271,10 +271,12 @@ community_hpp_contracts = {
     "community items store structured category, size, and sleeve": "add column if not exists category text",
     "community items store bonus and DTF design metadata": "add column if not exists dtf_designs jsonb",
     "community items persist HPP snapshots": "add column if not exists hpp_snapshot jsonb",
-    "community save RPC stores HPP snapshot": "community_add_deposit_with_hpp",
+    "community save RPC stores HPP snapshot": "community_add_deposit_with_hpp_batch",
     "community save RPC uses caller privileges": "language plpgsql",
-    "community quantity revisions reallocate per-order costs": "v_order_allocation := case when p_new_quantity > 0 then v_order_cost / p_new_quantity else 0 end",
-    "community quantity revisions refresh total HPP": "jsonb_set(v_snapshot,'{total_hpp}',to_jsonb(v_new_unit*p_new_quantity),true)",
+    "community quantity revisions reallocate per-order costs across the whole deposit": "v_allocation:=case when v_total_qty>0 then v_order_cost/v_total_qty else 0 end",
+    "community saves all size rows under one deposit": "community_add_deposit_with_hpp_batch",
+    "community quantity revisions refresh sibling HPP snapshots": "where deposit_id=v_deposit_id",
+    "community quantity revisions refresh total HPP": "jsonb_set(v_snapshot,'{total_hpp}',to_jsonb(v_new_unit*v_item.quantity),true)",
 }
 for description, needle in community_hpp_contracts.items():
     if needle not in community_hpp_migration:
