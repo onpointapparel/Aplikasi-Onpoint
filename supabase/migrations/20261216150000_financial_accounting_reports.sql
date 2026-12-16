@@ -8,7 +8,13 @@ alter table public.expenses
 
 alter table public.orders
   add column if not exists financial_revenue_date date,
-  add column if not exists financial_revenue_amount numeric(14,2);
+  add column if not exists financial_revenue_amount numeric(14,2),
+  add column if not exists financial_revenue_exempt boolean not null default false;
+
+-- Existing completed orders belong to the pre-2027 history and must not be re-recognized by a later edit.
+update public.orders
+set financial_revenue_exempt=true
+where status='Selesai / Lunas' and financial_revenue_date is null;
 
 create or replace function public.financial_stamp_order_revenue_date()
 returns trigger
@@ -16,7 +22,7 @@ language plpgsql
 set search_path = public, pg_temp
 as $
 begin
-  if new.status='Selesai / Lunas' and new.financial_revenue_date is null then
+  if new.status='Selesai / Lunas' and new.financial_revenue_date is null and new.financial_revenue_exempt is not true then
     if tg_op='INSERT' or (tg_op='UPDATE' and old.status is distinct from new.status) then
       new.financial_revenue_date:=(now() at time zone 'Asia/Jakarta')::date;
       new.financial_revenue_amount:=coalesce(new.total_price,0);
