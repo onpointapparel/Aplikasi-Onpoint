@@ -380,6 +380,7 @@
       ['Finishing',money(s.finishing_cost_per_piece)],
       ['Aksesori',money(s.accessories_cost_per_piece)]
     ];
+    if(app !== 'Sablon DTF') rows.splice(1,3);
     $('hpp-preview-result').innerHTML=`<div class="space-y-3 text-sm">
       <div class="flex justify-between"><span class="text-slate-500">Jumlah produk dalam order</span><b>${orderQty} pcs</b></div>
       <div class="grid grid-cols-2 gap-2">${rows.map(x=>'<div class="text-slate-500">'+esc(x[0])+'</div><b class="text-right">'+esc(x[1])+'</b>').join('')}</div>
