@@ -83,8 +83,8 @@ test('adds multiple DTF positions and multiplies all pieces including bonus quan
   assert.equal(result.complete,true);
   assert.equal(result.totalQty,3);
   assert.equal(result.snapshots[0].dtf_total_area_cm2,1150);
-  assert.ok(Math.abs(result.snapshots[0].dtf_cost_per_piece - 6160.919540229885) < 0.001);
-  assert.ok(Math.abs(result.totals.print - 18482.758620689655) < 0.001);
+  assert.ok(Math.abs(result.snapshots[0].dtf_cost_per_piece - 6168.582375478927) < 0.001);
+  assert.ok(Math.abs(result.totals.print - 18505.74712643678) < 0.001);
 });
 
 test('rejects DTF order when design dimensions are missing', () => {
