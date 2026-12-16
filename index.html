@@ -2248,8 +2248,7 @@
                 const {data,error}=await supabaseClient.rpc('save_project_order_atomic',{
                     p_order:orderToRow({...order,orderType:'PROJECT'}),
                     p_products:products,
-                    p_initial_payment:payload.initialPayment||null,
-                    p_customer:payload.customer||null,
+                    p_initial_payment:payload.initialPayment||null,p_customer:payload.customer||null,
                     p_hpp_complete:hppResult.complete,
                     p_hpp_snapshots:hppResult.complete?hppResult.snapshots:[],
                     p_hpp_totals:hppResult.complete?hppResult.totals:{}
