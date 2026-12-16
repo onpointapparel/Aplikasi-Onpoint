@@ -2227,13 +2227,32 @@
             if (action === 'saveProjectOrder') {
                 const order=payload.order||{}, products=payload.products||[], row=orderToRow({...order,orderType:'PROJECT'});
                 if(!row.order_id||!products.length) throw new Error('Data Project Order tidak lengkap.');
+                if (!window.ONPOINT_HPP || typeof window.ONPOINT_HPP.calculateProjectOrderWithClient !== 'function') {
+                    throw new Error('Modul HPP Project Order belum dimuat.');
+                }
+                const hppResult = await window.ONPOINT_HPP.calculateProjectOrderWithClient(
+                    supabaseClient, order, products,
+                    { calculatedBy: appData.currentUserName || null }
+                );
+                if (hppResult.complete) {
+                    order.totalHpp = Number(hppResult.totals.total || 0);
+                    order.hppFabric = Number(hppResult.totals.fabric || 0);
+                    order.hppPrint = Number(hppResult.totals.print || 0);
+                    order.hppSew = Number(hppResult.totals.sew || 0);
+                    order.hppPack = Number(hppResult.totals.pack || 0);
+                }
                 const {data,error}=await supabaseClient.rpc('save_project_order_atomic',{
-                    p_order:row,p_products:products,
-                    p_initial_payment:payload.initialPayment||null,p_customer:payload.customer||null
+                    p_order:orderToRow({...order,orderType:'PROJECT'}),
+                    p_products:products,
+                    p_initial_payment:payload.initialPayment||null,
+                    p_customer:payload.customer||null,
+                    p_hpp_complete:hppResult.complete,
+                    p_hpp_snapshots:hppResult.complete?hppResult.snapshots:[],
+                    p_hpp_totals:hppResult.complete?hppResult.totals:{}
                 });
                 if(error) throw sbError(error,'Project Order gagal disimpan secara utuh.');
                 if(!data||data.ok!==true||data.order_id!==row.order_id) throw new Error('Verifikasi hasil simpan Project Order gagal.');
-                return data;
+                return {...data,hpp_complete:hppResult.complete,hpp_missing_inputs:hppResult.missingInputs||[]};
             }
 
             if (action === 'saveOrder') {
