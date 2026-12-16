@@ -981,6 +981,72 @@
                 </div>
             </section>
 
+            <style>
+                @media print {
+                    body * { visibility: hidden !important; }
+                    #view-akuntansi, #view-akuntansi * { visibility: visible !important; }
+                    #view-akuntansi { position: absolute; left: 0; top: 0; width: 100%; }
+                    #view-akuntansi button, #accounting-journal-modal { display: none !important; }
+                }
+            </style>
+            <!-- 7A. VIEW AKUNTANSI RESMI -->
+            <section id="view-akuntansi" class="space-y-5 hidden">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div><h2 class="text-2xl font-extrabold text-slate-900">Akuntansi & Laporan Keuangan</h2><p class="text-xs text-slate-500 mt-1">Buku besar resmi ONPOINT mulai 1 Januari 2027.</p></div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="accountingOpenJournal('manual')" class="bg-slate-900 text-white rounded-xl px-3 py-2.5 text-xs font-bold"><i class="fa-solid fa-plus mr-1"></i>Jurnal Umum</button>
+                        <button onclick="accountingOpenJournal('opening_balance')" class="bg-indigo-600 text-white rounded-xl px-3 py-2.5 text-xs font-bold"><i class="fa-solid fa-scale-balanced mr-1"></i>Saldo Awal</button>
+                        <button onclick="accountingClosePeriod()" class="border rounded-xl px-3 py-2.5 text-xs font-bold">Tutup Periode</button>
+                    </div>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+                    <b>Periode pembukuan resmi:</b> 1 Januari 2027 dan seterusnya. Saldo awal dimasukkan per 31 Desember 2026. Data transaksi historis tidak otomatis dipindahkan ke jurnal.
+                </div>
+                <div class="bg-white rounded-2xl border p-4 flex flex-wrap items-end gap-3">
+                    <label class="text-xs font-bold text-slate-600">Dari tanggal<input id="accounting-start-date" type="date" value="2027-01-01" class="block border rounded-lg p-2 mt-1"></label>
+                    <label class="text-xs font-bold text-slate-600">Sampai tanggal<input id="accounting-end-date" type="date" value="2027-12-31" class="block border rounded-lg p-2 mt-1"></label>
+                    <button onclick="accountingLoadReports()" class="bg-brand-600 text-white rounded-lg px-4 py-2.5 text-xs font-bold">Tampilkan Laporan</button>
+                    <button onclick="accountingSyncTransactions()" class="bg-emerald-700 text-white rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i>Sinkronkan Transaksi</button>
+                    <button onclick="accountingExportCsv()" class="border rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-file-excel mr-1"></i>Unduh Excel (CSV)</button>
+                    <button onclick="accountingPrintReport()" class="border rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-print mr-1"></i>Cetak / PDF</button>
+                </div>
+                <div id="accounting-sync-result" class="hidden rounded-xl border p-3 text-xs"></div>
+                <div id="accounting-kpis" class="grid grid-cols-2 xl:grid-cols-5 gap-3">
+                    <div class="bg-white border rounded-xl p-4"><p class="text-[10px] uppercase font-bold text-slate-500">Pendapatan</p><b id="accounting-kpi-revenue" class="block text-lg mt-1">Rp0</b></div>
+                    <div class="bg-white border rounded-xl p-4"><p class="text-[10px] uppercase font-bold text-slate-500">HPP</p><b id="accounting-kpi-cogs" class="block text-lg mt-1">Rp0</b></div>
+                    <div class="bg-white border rounded-xl p-4"><p class="text-[10px] uppercase font-bold text-slate-500">Beban Operasional</p><b id="accounting-kpi-expense" class="block text-lg mt-1">Rp0</b></div>
+                    <div class="bg-white border rounded-xl p-4"><p class="text-[10px] uppercase font-bold text-slate-500">Laba / Rugi Bersih</p><b id="accounting-kpi-profit" class="block text-lg mt-1">Rp0</b></div>
+                    <div class="bg-white border rounded-xl p-4"><p class="text-[10px] uppercase font-bold text-slate-500">Saldo Kas & Bank</p><b id="accounting-kpi-cash" class="block text-lg mt-1">Rp0</b></div>
+                </div>
+                <div class="bg-white border rounded-2xl overflow-hidden">
+                    <nav class="flex flex-wrap gap-1 border-b p-2 bg-slate-50">
+                        <button onclick="accountingSetTab('summary')" data-accounting-tab="summary" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold bg-slate-900 text-white">Ringkasan</button>
+                        <button onclick="accountingSetTab('profit_loss')" data-accounting-tab="profit_loss" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold">Laba Rugi</button>
+                        <button onclick="accountingSetTab('cash_flow')" data-accounting-tab="cash_flow" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold">Arus Kas</button>
+                        <button onclick="accountingSetTab('balance_sheet')" data-accounting-tab="balance_sheet" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold">Neraca</button>
+                        <button onclick="accountingSetTab('trial_balance')" data-accounting-tab="trial_balance" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold">Neraca Saldo</button>
+                        <button onclick="accountingSetTab('general_ledger')" data-accounting-tab="general_ledger" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold">Buku Besar</button>
+                        <button onclick="accountingSetTab('journals')" data-accounting-tab="journals" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold">Jurnal Umum</button>
+                    </nav>
+                    <div id="accounting-report-content" class="p-4 overflow-x-auto"><p class="text-sm text-slate-400">Memuat laporan...</p></div>
+                </div>
+            </section>
+
+            <!-- MODAL JURNAL AKUNTANSI -->
+            <div id="accounting-journal-modal" class="hidden fixed inset-0 bg-slate-950/60 z-[80] flex items-center justify-center p-3">
+                <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto">
+                    <div class="bg-slate-900 text-white p-4 flex items-center justify-between"><div><h3 id="accounting-journal-title" class="font-extrabold">Jurnal Umum</h3><p id="accounting-journal-subtitle" class="text-[10px] text-slate-300 mt-1">Pastikan total debit sama dengan kredit.</p></div><button type="button" onclick="accountingCloseJournal()" class="text-slate-300"><i class="fa-solid fa-xmark"></i></button></div>
+                    <form onsubmit="accountingSaveJournal(event)" class="p-4 space-y-3">
+                        <input type="hidden" id="accounting-journal-source-type" value="manual">
+                        <div class="grid sm:grid-cols-2 gap-3"><label class="text-xs font-bold">Tanggal<input id="accounting-journal-date" type="date" required class="block w-full border rounded-lg p-2 mt-1"></label><label class="text-xs font-bold">Keterangan<input id="accounting-journal-description" required class="block w-full border rounded-lg p-2 mt-1" placeholder="Keterangan jurnal"></label></div>
+                        <div class="flex items-center justify-between"><b class="text-sm">Rincian Akun</b><button type="button" onclick="accountingAddJournalLine()" class="text-xs font-bold text-brand-700">+ Tambah baris</button></div>
+                        <div class="overflow-x-auto"><table class="w-full min-w-[700px] text-xs"><thead class="bg-slate-50"><tr><th class="p-2 text-left">Akun</th><th class="p-2 text-left">Keterangan</th><th class="p-2 text-right">Debit</th><th class="p-2 text-right">Kredit</th><th></th></tr></thead><tbody id="accounting-journal-lines"></tbody></table></div>
+                        <div class="flex justify-between text-xs font-bold bg-slate-50 p-3 rounded-lg"><span id="accounting-journal-debit-total">Debit: Rp0</span><span id="accounting-journal-credit-total">Kredit: Rp0</span></div>
+                        <div class="flex justify-end gap-2"><button type="button" onclick="accountingCloseJournal()" class="border rounded-lg px-4 py-2 text-xs font-bold">Batal</button><button type="submit" class="bg-brand-600 text-white rounded-lg px-4 py-2 text-xs font-bold">Posting Jurnal</button></div>
+                    </form>
+                </div>
+            </div>
+
             <!-- 7B. VIEW GAJI KARYAWAN -->
             <section id="view-gaji-karyawan" class="space-y-6 hidden">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1526,6 +1592,16 @@
                         <option value="Konsumsi">Konsumsi</option>
                         <option value="Transportasi">Transportasi</option>
                         <option value="Pengeluaran Lainnya">Pengeluaran Lainnya</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="font-semibold text-slate-600">Sumber pembayaran</label>
+                    <select id="exp-payment-method" required class="w-full border p-2 rounded mt-1">
+                        <option value="Cash / Tunai">Cash / Tunai</option>
+                        <option value="Transfer BCA">Transfer BCA</option>
+                        <option value="Transfer Mandiri">Transfer Mandiri</option>
+                        <option value="Transfer BRI">Transfer BRI</option>
+                        <option value="QRIS">QRIS</option>
                     </select>
                 </div>
                 <div>
@@ -2185,7 +2261,7 @@
                     communityFinanceTransactions: communityFinanceTransactions.map(x => ({...x,amount:Number(x.amount||0)})),
                     payments,
                     customers,
-                    expenses: expenses.map(x => ({ id:x.expense_id, date:x.date, category:x.category, desc:x.description, amount:Number(x.amount||0), createdBy:x.created_by||'', status:x.status||'Approved' })),
+                    expenses: expenses.map(x => ({ id:x.expense_id, date:x.date, category:x.category, desc:x.description, amount:Number(x.amount||0), paymentMethod:x.payment_method||'', createdBy:x.created_by||'', status:x.status||'Approved' })),
                     stock: stock.map(x => ({ id:x.stock_id, type:x.type, name:x.name, qty:Number(x.qty||0), unit:x.unit||'', minQty:Number(x.min_qty||0), supplier:x.supplier||'', note:x.note||'' })),
                     defects: defects.map(x => ({ id:x.defect_id, orderId:x.order_id||'', date:x.date||x.created_at||'', division:x.type||'', defectType:x.type||'', qty:Number(x.qty||0), action:x.description||'', status:x.status||'Open' }))
                 }, config: {} };
@@ -2404,7 +2480,7 @@
                 const src = payload[key] || {};
                 let row;
                 if (action === 'savePayment') row = { payment_id:src.id||src.payment_id, order_id:src.orderId||src.order_id, date:src.date||new Date().toISOString().slice(0,10), amount:Number(src.amount||0), method:src.method||'', note:src.note||'', payer_name:src.payerName||src.payer_name||'', payment_type:src.paymentType||src.payment_type||'', created_by:src.createdBy||appData.currentUserName||'', created_at:src.created_at||new Date().toISOString() };
-                if (action === 'saveExpense') row = { expense_id:src.id||src.expense_id, date:src.date||'', category:src.category||'Operasional', description:src.desc||src.description||'', amount:Number(src.amount||0), created_by:src.createdBy||appData.currentUserName||'', status:src.status||'Approved', created_at:src.created_at||new Date().toISOString(), updated_at:new Date().toISOString() };
+                if (action === 'saveExpense') row = { expense_id:src.id||src.expense_id, date:src.date||'', category:src.category||'Operasional', description:src.desc||src.description||'', amount:Number(src.amount||0), payment_method:src.paymentMethod||src.payment_method||'Cash / Tunai', created_by:src.createdBy||appData.currentUserName||'', status:src.status||'Approved', created_at:src.created_at||new Date().toISOString(), updated_at:new Date().toISOString() };
                 if (action === 'saveStock') row = { stock_id:src.id||src.stock_id, type:src.type||'', name:src.name||'', qty:Number(src.qty||0), unit:src.unit||'', min_qty:Number(src.minQty??src.min_qty??0), supplier:src.supplier||'', note:src.note||'', updated_at:new Date().toISOString() };
                 if (action === 'saveDefect') row = { defect_id:src.id||src.defect_id, order_id:src.orderId||src.order_id||'', date:src.date||new Date().toISOString().slice(0,10), type:src.type||src.defectType||'', qty:Number(src.qty||0), description:src.description||src.action||'', status:src.status||'Open', created_by:src.createdBy||appData.currentUserName||'', created_at:src.created_at||new Date().toISOString() };
                 if (action === 'saveCustomer') row = { customer_id:src.id||src.customer_id, name:src.name||'', phone:src.phone||'', address:src.address||'', notes:src.notes||'', created_at:src.created_at||new Date().toISOString(), updated_at:new Date().toISOString() };
@@ -2581,6 +2657,7 @@
                     category: x.category || 'Operasional',
                     desc: x.desc || x.description || '',
                     amount: Number(x.amount || 0),
+                    paymentMethod: x.payment_method || x.paymentMethod || '',
                     createdBy: x.createdBy || x.created_by || '',
                     status: x.status || 'Approved'
                 })) : [];
@@ -2979,6 +3056,7 @@
                     { id: 'project-sewing', label: 'Project Order Jahit', icon: 'fa-scissors' },
                     { id: 'crm', label: 'Pelanggan', icon: 'fa-users' },
                     { id: 'pengeluaran', label: 'Keuangan', icon: 'fa-wallet' },
+                    { id: 'akuntansi', label: 'Akuntansi', icon: 'fa-scale-balanced' },
                     { id: 'gaji-karyawan', label: 'Gaji Karyawan', icon: 'fa-users-gear' },
                     { id: 'stok', label: 'Stok & PO', icon: 'fa-boxes-stacked' },
                     { id: 'total-produksi', label: 'Laporan Produksi', icon: 'fa-chart-column' },
@@ -3033,6 +3111,10 @@
             loadOrderMaterialOptions().catch(err => showToast('Gagal memuat Master Bahan: ' + err.message, 'error'));
         }
 
+        let accountingReport = null;
+        let accountingAccounts = [];
+        let accountingTab = 'summary';
+
         function switchTab(tabId, options = {}) {
             document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
             document.querySelectorAll('.nav-btn-item').forEach(b => {
@@ -3062,6 +3144,195 @@
             if (tabId === 'total-produksi') renderProductionSummary();
             if (tabId === 'gaji-karyawan') { loadPayrollData().catch(err => showToast('Gagal memuat payroll: ' + err.message, 'error')); }
             if (tabId === 'hpp-management') loadHppSettings();
+            if (tabId === 'akuntansi') accountingLoadReports().catch(err=>showToast('Gagal memuat laporan akuntansi: '+err.message,'error'));
+        }
+
+        function accountingEsc(value){
+            return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        }
+        function accountingMoney(value){return formatRp(Number(value||0));}
+        function accountingTypeLabel(value){
+            return ({asset:'Aset',liability:'Liabilitas',equity:'Ekuitas',revenue:'Pendapatan',cogs:'HPP',expense:'Beban Operasional',other_income:'Pendapatan Lain-lain',other_expense:'Beban Lain-lain'})[value]||value||'-';
+        }
+        function accountingSourceLabel(value){
+            return ({manual:'Jurnal Manual',opening_balance:'Saldo Awal',order_revenue:'Pendapatan Order',order_cogs:'HPP Order',customer_payment:'Pembayaran Order',expense:'Pengeluaran',payroll:'Akrual Upah',payroll_payment:'Pembayaran Upah',community_invoice:'Pendapatan Komunitas',community_invoice_cogs:'HPP Komunitas',community_invoice_payment:'Pembayaran Invoice Komunitas',adjustment:'Penyesuaian',reversal:'Jurnal Pembalik'})[value]||value||'-';
+        }
+        async function accountingLoadAccounts(){
+            const {data,error}=await supabaseClient.from('financial_accounts').select('account_code,account_name,account_type,parent_code,is_active').eq('is_active',true).order('account_code');
+            if(error)throw sbError(error,'Daftar akun akuntansi gagal dimuat.');
+            const parentCodes=new Set((data||[]).map(a=>a.parent_code).filter(Boolean));
+            accountingAccounts=(data||[]).filter(a=>!parentCodes.has(a.account_code));
+            return accountingAccounts;
+        }
+        async function accountingLoadReports(){
+            const start=document.getElementById('accounting-start-date')?.value||'2027-01-01';
+            const end=document.getElementById('accounting-end-date')?.value||'2027-12-31';
+            if(start<'2027-01-01'||end<'2027-01-01'||start>end){showToast('Rentang laporan harus berada pada periode pembukuan resmi mulai 1 Januari 2027.','error');return;}
+            const [result]=await Promise.all([
+                supabaseClient.rpc('financial_get_reports',{p_start_date:start,p_end_date:end}),
+                accountingLoadAccounts()
+            ]);
+            if(result.error)throw sbError(result.error,'Laporan akuntansi gagal dimuat.');
+            accountingReport=result.data||{};
+            accountingRender();
+        }
+        function accountingSetTab(tab){
+            accountingTab=tab;
+            document.querySelectorAll('.accounting-tab').forEach(b=>{
+                const active=b.dataset.accountingTab===tab;
+                b.classList.toggle('bg-slate-900',active);b.classList.toggle('text-white',active);
+                b.classList.toggle('text-slate-600',!active);
+            });
+            accountingRender();
+        }
+        function accountingTable(headers,rows,empty='Belum ada data pada periode ini.'){
+            if(!rows||!rows.length)return '<p class="text-xs text-slate-400 py-6 text-center">'+empty+'</p>';
+            return '<div class="overflow-x-auto"><table class="w-full min-w-[640px] text-xs"><thead class="bg-slate-50 text-slate-500 uppercase"><tr>'+headers.map(h=>'<th class="p-3 text-left">'+h+'</th>').join('')+'</tr></thead><tbody class="divide-y">'+rows.join('')+'</tbody></table></div>';
+        }
+        function accountingRender(){
+            if(!accountingReport)return;
+            const t=accountingReport.totals||{};
+            const set=(id,val)=>{const el=document.getElementById(id);if(el)el.textContent=accountingMoney(val);};
+            set('accounting-kpi-revenue',t.revenue);set('accounting-kpi-cogs',t.cogs);set('accounting-kpi-expense',t.expenses);
+            set('accounting-kpi-profit',t.net_profit);set('accounting-kpi-cash',t.cash_closing);
+            const host=document.getElementById('accounting-report-content');if(!host)return;
+            const profitRows=(accountingReport.profit_loss||[]).map(x=>'<tr><td class="p-3 font-mono">'+accountingEsc(x.account_code)+'</td><td class="p-3">'+accountingEsc(x.account_name)+'</td><td class="p-3">'+accountingEsc(accountingTypeLabel(x.account_type))+'</td><td class="p-3 text-right font-bold">'+accountingMoney(x.amount)+'</td></tr>');
+            const tbRows=(accountingReport.trial_balance||[]).map(x=>'<tr><td class="p-3 font-mono">'+accountingEsc(x.account_code)+'</td><td class="p-3">'+accountingEsc(x.account_name)+'</td><td class="p-3">'+accountingEsc(accountingTypeLabel(x.account_type))+'</td><td class="p-3 text-right">'+accountingMoney(x.total_debit)+'</td><td class="p-3 text-right">'+accountingMoney(x.total_credit)+'</td><td class="p-3 text-right font-bold">'+accountingMoney(x.balance_debit)+'</td><td class="p-3 text-right font-bold">'+accountingMoney(x.balance_credit)+'</td></tr>');
+            const bsRows=(accountingReport.balance_sheet||[]).map(x=>'<tr><td class="p-3 font-mono">'+accountingEsc(x.account_code)+'</td><td class="p-3">'+accountingEsc(x.account_name)+'</td><td class="p-3">'+accountingEsc(accountingTypeLabel(x.account_type))+'</td><td class="p-3 text-right font-bold">'+accountingMoney(x.balance)+'</td></tr>');
+            const cashRows=(accountingReport.cash_flow||[]).map(x=>'<tr><td class="p-3">'+accountingEsc(String(x.journal_date||'').slice(0,10))+'</td><td class="p-3 font-mono">'+accountingEsc(x.journal_number)+'</td><td class="p-3">'+accountingEsc(x.activity_type)+'<div class="text-[10px] text-slate-400">'+accountingEsc(x.description)+'</div></td><td class="p-3">'+accountingEsc(x.account_name)+'</td><td class="p-3 text-right text-emerald-700">'+accountingMoney(x.amount_in)+'</td><td class="p-3 text-right text-rose-700">'+accountingMoney(x.amount_out)+'</td><td class="p-3 text-right font-bold">'+accountingMoney(x.net)+'</td></tr>');
+            const glRows=(accountingReport.general_ledger||[]).map(x=>'<tr><td class="p-3">'+accountingEsc(String(x.journal_date||'').slice(0,10))+'</td><td class="p-3 font-mono">'+accountingEsc(x.journal_number)+'</td><td class="p-3 font-mono">'+accountingEsc(x.account_code)+'</td><td class="p-3">'+accountingEsc(x.account_name)+'<div class="text-[10px] text-slate-400">'+accountingEsc(x.description||x.line_description||'')+'</div></td><td class="p-3 text-right">'+accountingMoney(x.debit)+'</td><td class="p-3 text-right">'+accountingMoney(x.credit)+'</td></tr>');
+            const journalRows=(accountingReport.journals||[]).map(x=>'<tr><td class="p-3">'+accountingEsc(String(x.journal_date||'').slice(0,10))+'</td><td class="p-3 font-mono">'+accountingEsc(x.journal_number)+'</td><td class="p-3">'+accountingEsc(x.description)+'</td><td class="p-3">'+accountingEsc(accountingSourceLabel(x.source_type))+'</td><td class="p-3 text-right">'+accountingMoney(x.total_debit)+'</td><td class="p-3 text-right">'+accountingMoney(x.total_credit)+'</td></tr>');
+            const table=(headers,rows)=>accountingTable(headers,rows);
+            if(accountingTab==='summary'){
+                host.innerHTML='<div class="grid sm:grid-cols-2 gap-4"><div class="rounded-xl bg-slate-50 p-4"><h3 class="font-extrabold mb-2">Laba Rugi Periode</h3><p class="text-xs text-slate-500">Pendapatan dikurangi HPP, beban operasional, dan beban lain-lain.</p><b class="text-2xl mt-3 block '+(Number(t.net_profit)>=0?'text-emerald-700':'text-rose-700')+'">'+accountingMoney(t.net_profit)+'</b></div><div class="rounded-xl bg-slate-50 p-4"><h3 class="font-extrabold mb-2">Posisi Kas & Bank</h3><p class="text-xs text-slate-500">Saldo sampai akhir periode terpilih.</p><b class="text-2xl mt-3 block">'+accountingMoney(t.cash_closing)+'</b><p class="text-[10px] text-slate-500 mt-2">Saldo awal '+accountingMoney(t.cash_opening)+' · Kas masuk '+accountingMoney(t.cash_in)+' · Kas keluar '+accountingMoney(t.cash_out)+'</p></div></div><div class="mt-5"><h3 class="font-extrabold mb-2">Ringkasan Laba Rugi</h3>'+table(['Kode','Akun','Kelompok','Jumlah'],profitRows)+'</div><div class="mt-5"><h3 class="font-extrabold mb-2">Posisi Neraca</h3>'+table(['Kode','Akun','Kelompok','Saldo'],bsRows)+'</div>';
+            }else if(accountingTab==='profit_loss'){
+                host.innerHTML='<h3 class="font-extrabold mb-3">Laporan Laba Rugi</h3>'+table(['Kode','Akun','Kelompok','Jumlah'],profitRows)+'<div class="mt-4 text-right font-extrabold">Laba / Rugi Bersih: '+accountingMoney(t.net_profit)+'</div>';
+            }else if(accountingTab==='cash_flow'){
+                host.innerHTML='<h3 class="font-extrabold mb-2">Laporan Arus Kas</h3><p class="text-xs text-slate-500 mb-3">Saldo awal '+accountingMoney(t.cash_opening)+' · Saldo akhir '+accountingMoney(t.cash_closing)+'</p>'+table(['Tanggal','No. Jurnal','Aktivitas','Akun Kas/Bank','Kas Masuk','Kas Keluar','Perubahan Bersih'],cashRows);
+            }else if(accountingTab==='balance_sheet'){
+                host.innerHTML='<h3 class="font-extrabold mb-3">Neraca per '+accountingEsc(document.getElementById('accounting-end-date').value)+'</h3>'+table(['Kode','Akun','Kelompok','Saldo'],bsRows)+'<div class="grid sm:grid-cols-3 gap-3 mt-4 text-xs"><div class="bg-slate-50 rounded-lg p-3">Total Aset <b class="block mt-1">'+accountingMoney(t.assets)+'</b></div><div class="bg-slate-50 rounded-lg p-3">Total Liabilitas <b class="block mt-1">'+accountingMoney(t.liabilities)+'</b></div><div class="bg-slate-50 rounded-lg p-3">Total Ekuitas termasuk laba berjalan <b class="block mt-1">'+accountingMoney(t.equity)+'</b></div></div><p class="text-xs mt-3 '+(Math.abs(Number(t.balance_check||0))<0.01?'text-emerald-700':'text-rose-700')+'">Pemeriksaan keseimbangan neraca: '+accountingMoney(t.balance_check)+' '+(Math.abs(Number(t.balance_check||0))<0.01?'(seimbang)':'(perlu pemeriksaan)')+'</p><p class="text-[10px] text-slate-500 mt-2">Laba/rugi berjalan disajikan sebagai bagian ekuitas sampai jurnal penutupan dibuat.</p>';
+            }else if(accountingTab==='trial_balance'){
+                host.innerHTML='<h3 class="font-extrabold mb-3">Neraca Saldo</h3>'+table(['Kode','Akun','Kelompok','Total Debit','Total Kredit','Saldo Debit','Saldo Kredit'],tbRows);
+            }else if(accountingTab==='general_ledger'){
+                host.innerHTML='<h3 class="font-extrabold mb-3">Buku Besar</h3>'+table(['Tanggal','No. Jurnal','Kode Akun','Akun / Keterangan','Debit','Kredit'],glRows);
+            }else{
+                host.innerHTML='<div class="flex items-center justify-between mb-3"><h3 class="font-extrabold">Jurnal Umum</h3><button onclick="accountingOpenJournal(\'manual\')" class="bg-brand-600 text-white rounded-lg px-3 py-2 text-xs font-bold">+ Jurnal Manual</button></div>'+table(['Tanggal','No. Jurnal','Keterangan','Sumber','Debit','Kredit'],journalRows);
+            }
+        }
+        async function accountingSyncTransactions(){
+            const end=document.getElementById('accounting-end-date').value||'2027-12-31';
+            const resultEl=document.getElementById('accounting-sync-result');
+            try{
+                const {data,error}=await supabaseClient.rpc('financial_sync_operational_transactions',{p_start_date:'2027-01-01',p_end_date:end});
+                if(error)throw sbError(error,'Sinkronisasi jurnal gagal.');
+                const skipped=Number(data?.skipped_count||0);
+                resultEl.classList.remove('hidden');resultEl.className='rounded-xl border p-3 text-xs '+(skipped?'bg-amber-50 border-amber-200 text-amber-900':'bg-emerald-50 border-emerald-200 text-emerald-900');
+                resultEl.innerHTML='<b>Sinkronisasi selesai.</b> '+Number(data?.created||0)+' jurnal dibuat. '+skipped+' transaksi perlu pemeriksaan.'+(skipped?'<ul class="list-disc pl-5 mt-2">'+(data.skipped||[]).map(x=>'<li>'+accountingEsc(x.source)+' '+accountingEsc(x.id)+': '+accountingEsc(x.reason)+'</li>').join('')+'</ul>':'');
+                await accountingLoadReports();showToast('Sinkronisasi transaksi selesai.','success');
+            }catch(err){showToast(err.message,'error');}
+        }
+        function accountingExportCsv(){
+            if(!accountingReport){showToast('Muat laporan terlebih dahulu.','error');return;}
+            let headers=[],rows=[];
+            if(accountingTab==='profit_loss'){
+                headers=['Kode Akun','Nama Akun','Kelompok','Jumlah'];
+                rows=(accountingReport.profit_loss||[]).map(x=>[x.account_code,x.account_name,x.account_type,x.amount]);
+            }else if(accountingTab==='cash_flow'){
+                headers=['Tanggal','No. Jurnal','Aktivitas','Keterangan','Akun','Kas Masuk','Kas Keluar','Perubahan Bersih'];
+                rows=(accountingReport.cash_flow||[]).map(x=>[x.journal_date,x.journal_number,x.activity_type,x.description,x.account_name,x.amount_in,x.amount_out,x.net]);
+            }else if(accountingTab==='balance_sheet'){
+                headers=['Kode Akun','Nama Akun','Kelompok','Saldo'];
+                rows=(accountingReport.balance_sheet||[]).map(x=>[x.account_code,x.account_name,x.account_type,x.balance]);
+            }else if(accountingTab==='trial_balance'){
+                headers=['Kode Akun','Nama Akun','Kelompok','Total Debit','Total Kredit','Saldo Debit','Saldo Kredit'];
+                rows=(accountingReport.trial_balance||[]).map(x=>[x.account_code,x.account_name,x.account_type,x.total_debit,x.total_credit,x.balance_debit,x.balance_credit]);
+            }else if(accountingTab==='journals'){
+                headers=['Tanggal','Nomor Jurnal','Keterangan','Sumber','Debit','Kredit'];
+                rows=(accountingReport.journals||[]).map(x=>[x.journal_date,x.journal_number,x.description,x.source_type,x.total_debit,x.total_credit]);
+            }else{
+                headers=['Tanggal','Nomor Jurnal','Kode Akun','Nama Akun','Keterangan','Debit','Kredit'];
+                rows=(accountingReport.general_ledger||[]).map(x=>[x.journal_date,x.journal_number,x.account_code,x.account_name,x.description,x.debit,x.credit]);
+            }
+            const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+            const csv='\uFEFF'+[headers,...rows].map(r=>r.map(cell).join(',')).join('\r\n');
+            const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+            const url=URL.createObjectURL(blob),a=document.createElement('a');
+            a.href=url;a.download='ONPOINT_'+accountingTab+'_'+(document.getElementById('accounting-start-date').value)+'_'+(document.getElementById('accounting-end-date').value)+'.csv';
+            document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+        }
+        function accountingPrintReport(){window.print();}
+        async function accountingOpenJournal(sourceType='manual'){
+            try{
+                if(!accountingAccounts.length)await accountingLoadAccounts();
+                const isOpening=sourceType==='opening_balance';
+                document.getElementById('accounting-journal-source-type').value=sourceType;
+                document.getElementById('accounting-journal-title').textContent=isOpening?'Input Saldo Awal':'Jurnal Umum';
+                document.getElementById('accounting-journal-subtitle').textContent=isOpening?'Masukkan saldo akun rincian Neraca per 31 Desember 2026 (bukan akun induk). Total debit harus sama dengan kredit.':'Catat jurnal manual dengan total debit sama dengan kredit.';
+                const date=document.getElementById('accounting-journal-date');date.value=isOpening?'2026-12-31':(document.getElementById('accounting-start-date').value||'2027-01-01');date.disabled=isOpening;
+                document.getElementById('accounting-journal-description').value=isOpening?'Saldo awal per 31 Desember 2026':'';
+                document.getElementById('accounting-journal-lines').innerHTML='';
+                accountingAddJournalLine();accountingAddJournalLine();
+                document.getElementById('accounting-journal-modal').classList.remove('hidden');
+            }catch(err){showToast(err.message,'error');}
+        }
+        function accountingAddJournalLine(){
+            const host=document.getElementById('accounting-journal-lines');if(!host)return;
+            const isOpening=document.getElementById('accounting-journal-source-type')?.value==='opening_balance';
+            const accounts=accountingAccounts.filter(a=>!isOpening||(['asset','liability','equity'].includes(a.account_type)&&a.account_code!=='3900'));
+            const row=document.createElement('tr');row.className='accounting-journal-line border-b';
+            row.innerHTML='<td class="p-2"><select class="accounting-line-account border rounded p-2 w-full">'+accounts.map(a=>'<option value="'+accountingEsc(a.account_code)+'">'+accountingEsc(a.account_code+' · '+a.account_name)+'</option>').join('')+'</select></td><td class="p-2"><input class="accounting-line-description border rounded p-2 w-full" placeholder="Keterangan baris"></td><td class="p-2"><input class="accounting-line-debit border rounded p-2 w-full text-right" type="number" min="0" step="0.01" value="0"></td><td class="p-2"><input class="accounting-line-credit border rounded p-2 w-full text-right" type="number" min="0" step="0.01" value="0"></td><td class="p-2"><button type="button" class="text-rose-600 font-bold">×</button></td>';
+            row.querySelector('button').addEventListener('click',()=>{row.remove();accountingUpdateJournalTotals();});
+            row.querySelectorAll('input').forEach(el=>el.addEventListener('input',accountingUpdateJournalTotals));
+            host.appendChild(row);accountingUpdateJournalTotals();
+        }
+        function accountingUpdateJournalTotals(){
+            const rows=[...document.querySelectorAll('.accounting-journal-line')];
+            const debit=rows.reduce((sum,r)=>sum+Number(r.querySelector('.accounting-line-debit').value||0),0);
+            const credit=rows.reduce((sum,r)=>sum+Number(r.querySelector('.accounting-line-credit').value||0),0);
+            document.getElementById('accounting-journal-debit-total').textContent='Debit: '+accountingMoney(debit);
+            document.getElementById('accounting-journal-credit-total').textContent='Kredit: '+accountingMoney(credit);
+        }
+        function accountingCloseJournal(){document.getElementById('accounting-journal-modal').classList.add('hidden');}
+        async function accountingSaveJournal(e){
+            e.preventDefault();
+            const sourceType=document.getElementById('accounting-journal-source-type').value;
+            if(sourceType==='opening_balance'){
+                const {data:existingOpening,error:openingError}=await supabaseClient.from('financial_journals').select('journal_id').eq('source_type','opening_balance').eq('source_id','OPENING-2026-12-31').neq('status','void').maybeSingle();
+                if(openingError){showToast(openingError.message,'error');return;}
+                if(existingOpening){showToast('Saldo awal 31 Desember 2026 sudah pernah diposting. Koreksi gunakan jurnal penyesuaian, bukan membuat saldo awal kedua.','error');return;}
+            }
+            const lines=[...document.querySelectorAll('.accounting-journal-line')].map(r=>({
+                account_code:r.querySelector('.accounting-line-account').value,
+                description:r.querySelector('.accounting-line-description').value,
+                debit:Number(r.querySelector('.accounting-line-debit').value||0),
+                credit:Number(r.querySelector('.accounting-line-credit').value||0)
+            })).filter(x=>x.debit>0||x.credit>0);
+            const debit=lines.reduce((sum,x)=>sum+x.debit,0),credit=lines.reduce((sum,x)=>sum+x.credit,0);
+            if(lines.length<2||Math.abs(debit-credit)>0.01){showToast('Jurnal harus memiliki minimal dua baris dan total debit harus sama dengan kredit.','error');return;}
+            try{
+                const {data,error}=await supabaseClient.rpc('financial_create_journal',{
+                    p_journal_date:document.getElementById('accounting-journal-date').value,
+                    p_description:document.getElementById('accounting-journal-description').value.trim(),
+                    p_source_type:sourceType,
+                    p_source_id:sourceType==='opening_balance'?'OPENING-2026-12-31':null,
+                    p_lines:lines,p_status:'posted'
+                });
+                if(error)throw sbError(error,'Jurnal gagal diposting.');
+                accountingCloseJournal();showToast('Jurnal berhasil diposting ('+data+').','success');await accountingLoadReports();
+            }catch(err){showToast(err.message,'error');}
+        }
+        async function accountingClosePeriod(){
+            const start=prompt('Tanggal awal periode yang akan ditutup (YYYY-MM-DD):',document.getElementById('accounting-start-date').value);
+            if(start===null)return;
+            const end=prompt('Tanggal akhir periode (YYYY-MM-DD):',document.getElementById('accounting-end-date').value);
+            if(end===null)return;
+            const note=prompt('Catatan penutupan periode:','');
+            if(note===null)return;
+            try{
+                const {error}=await supabaseClient.rpc('financial_close_period',{p_period_start:start,p_period_end:end,p_notes:note});
+                if(error)throw sbError(error,'Periode gagal ditutup.');
+                showToast('Periode berhasil ditutup.','success');await accountingLoadReports();
+            }catch(err){showToast(err.message,'error');}
         }
 
         function getDeadlineBadge(deadlineStr, orderStatus = '') {
@@ -6204,6 +6475,7 @@ async function openPieceworkCompletionModal() {
                 document.getElementById('exp-category').value = exp.category || 'Pengeluaran Lainnya';
                 document.getElementById('exp-desc').value = exp.desc || '';
                 document.getElementById('exp-amount').value = Number(exp.amount || 0);
+                document.getElementById('exp-payment-method').value = exp.paymentMethod || 'Cash / Tunai';
                 document.getElementById('exp-submit-btn').innerText = 'Simpan Perubahan';
             }
             openModal('modalExpense');
@@ -6220,6 +6492,7 @@ async function openPieceworkCompletionModal() {
                 category: document.getElementById('exp-category').value,
                 desc: document.getElementById('exp-desc').value.trim(),
                 amount: Number(document.getElementById('exp-amount').value),
+                paymentMethod: document.getElementById('exp-payment-method').value,
                 createdBy: existing?.createdBy || appData.role.toUpperCase(),
                 status: existing?.status || 'Approved'
             };
@@ -8168,9 +8441,12 @@ async function openPieceworkCompletionModal() {
             const amount=Number(raw);if(!Number.isFinite(amount)||amount<=0||amount>due){showToast('Nominal pembayaran tidak valid atau melebihi sisa tagihan.','error');return;}
             const payer=prompt('Nama pembayar:');if(payer===null)return;
             if(!payer.trim()){showToast('Nama pembayar wajib diisi.','error');return;}
-            const method=prompt('Metode pembayaran (TRANSFER/TUNAI):','TRANSFER');if(method===null)return;
+            const method=prompt('Metode pembayaran:\\n1. Transfer BCA\\n2. Transfer Mandiri\\n3. Transfer BRI\\n4. QRIS\\n5. Cash / Tunai','1');if(method===null)return;
+            const methodMap={'1':'Transfer BCA','2':'Transfer Mandiri','3':'Transfer BRI','4':'QRIS','5':'Cash / Tunai'};
+            const paymentMethod=methodMap[method.trim()]||method.trim();
+            if(!['Transfer BCA','Transfer Mandiri','Transfer BRI','QRIS','Cash / Tunai'].includes(paymentMethod)){showToast('Pilih metode pembayaran yang tersedia.','error');return;}
             try{
-                const {error}=await supabaseClient.rpc('community_record_invoice_payment',{p_invoice_id:invoiceId,p_payment_date:new Date().toISOString().slice(0,10),p_payer_name:payer.trim(),p_amount:amount,p_method:method.trim()||'TRANSFER',p_note:null});
+                const {error}=await supabaseClient.rpc('community_record_invoice_payment',{p_invoice_id:invoiceId,p_payment_date:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date()),p_payer_name:payer.trim(),p_amount:amount,p_method:paymentMethod,p_note:null});
                 if(error)throw sbError(error,'Gagal mencatat pembayaran.');
                 await communityLoadProjects();communityOpenProject(p.id);
                 showToast('Pembayaran berhasil dicatat.','success');
