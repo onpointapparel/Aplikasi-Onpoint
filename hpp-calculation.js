@@ -105,12 +105,17 @@
     const missing = [];
     const totalQty = items.reduce((sum, item) => sum + Math.max(0, Math.floor(num(item.qty))), 0);
     const perOrderExtras = matchingExtraRules(rules, 'per_order', app, group);
-    const perOrderPacking = perOrderExtras.reduce((sum, r) => sum + Math.max(0, num(r.rate_amount)), 0);
+    const perOrderPacking = input.perOrderCostTotal != null
+      ? Math.max(0, num(input.perOrderCostTotal))
+      : perOrderExtras.reduce((sum, r) => sum + Math.max(0, num(r.rate_amount)), 0);
     const perPieceExtras = matchingExtraRules(rules, 'per_piece', app, group);
     const perKgExtras = matchingExtraRules(rules, 'per_kg', app, group);
     const perPiecePacking = perPieceExtras.reduce((sum, r) => sum + Math.max(0, num(r.rate_amount)), 0);
     const perKgPackingRate = perKgExtras.reduce((sum, r) => sum + Math.max(0, num(r.rate_amount)), 0);
-    const perOrderPackingPerPiece = totalQty > 0 ? perOrderPacking / totalQty : 0;
+    const perOrderAllocationQty = input.perOrderAllocationQty != null
+      ? Math.max(0, num(input.perOrderAllocationQty))
+      : totalQty;
+    const perOrderPackingPerPiece = perOrderAllocationQty > 0 ? perOrderPacking / perOrderAllocationQty : 0;
 
     if (!items.length) missing.push('Item order belum tersedia.');
     if (!app) missing.push('Jenis aplikasi/sablon belum ditentukan.');
@@ -266,6 +271,107 @@
     };
   }
 
+  function calculateProjectOrder(input) {
+    const source = input || {};
+    const order = source.order || {};
+    const products = Array.isArray(source.products) ? source.products : [];
+    const materials = Array.isArray(source.materials) ? source.materials : [];
+    const rules = Array.isArray(source.rules) ? source.rules : [];
+    const totalQty = products.reduce((sum, product) =>
+      sum + (Array.isArray(product.sizes) ? product.sizes : []).reduce((sub, size) => sub + Math.max(0, Math.floor(num(size.qty))), 0), 0);
+    const missing = [];
+    if (!products.length) missing.push('Project Order belum memiliki produk.');
+    if (totalQty <= 0) missing.push('Total qty Project Order harus lebih dari 0.');
+
+    const prepared = products.map((product, productIndex) => {
+      const fabric = product.fabric || product.kain || '';
+      const materialId = product.materialId || product.material_id ||
+        (materials.find(m => norm(m.material_id) === norm(fabric) || norm(m.material_name) === norm(fabric)) || {}).material_id || null;
+      const app = product.printMethod || product.print_method || '';
+      const group = product.materialGroupSnapshot || product.material_group_snapshot || fabric;
+      const sizes = (product.sizes || []).map((size, sizeIndex) => ({
+        ...size,
+        item_id: String(size.id || size.product_size_id || (product.id || product.product_id || ('PRODUCT-' + (productIndex + 1))) + '-SIZE-' + (sizeIndex + 1)),
+        category: size.category || 'Dewasa',
+        size: size.size || '',
+        sleeve: size.sleeve || 'Pendek',
+        qty: size.qty,
+        bonus: size.bonus === true || size.bonus === 'true',
+        dtfDesigns: size.dtfDesigns || size.dtf_designs || product.dtfDesigns || product.dtf_designs || []
+      }));
+      if (!materialId && !/tanpa kain|bawa sendiri/i.test(String(fabric))) {
+        missing.push((product.name || product.product_name || ('Produk ' + (productIndex + 1))) + ': pilih bahan dari Master Harga Bahan agar konsumsi kain per ukuran dapat dihitung.');
+      }
+      return {
+        product,
+        materialId,
+        sizes,
+        order: {
+          ...order,
+          id: order.id || order.order_id,
+          materialId,
+          kain: fabric,
+          materialGroupSnapshot: group,
+          fabricPricePerKgSnapshot: product.fabricPricePerKgSnapshot ?? product.fabric_price_per_kg_snapshot ?? order.fabricPricePerKgSnapshot,
+          fabricWastePercentSnapshot: product.fabricWastePercentSnapshot ?? product.fabric_waste_percent_snapshot ?? order.fabricWastePercentSnapshot,
+          sablon: app
+        }
+      };
+    });
+
+    // One shared per-order charge is counted once even when several products
+    // match the same generic rule (e.g. one shopping bag charge per project).
+    const sharedRules = new Map();
+    prepared.forEach(({ order: productOrder }) => {
+      const app = normalizeApplication(productOrder.sablon);
+      const material = materials.find(m => String(m.material_id) === String(productOrder.materialId));
+      const group = normalizeMaterialGroup(productOrder.materialGroupSnapshot || material?.material_group || material?.material_name || '');
+      matchingExtraRules(rules, 'per_order', app, group).forEach(rule => {
+        const key = [
+          rule.cost_rule_id || rule.rule_id || rule.cost_label || '',
+          rule.cost_component || '',
+          rule.application_type || '',
+          rule.material_group || '',
+          num(rule.rate_amount)
+        ].join('|');
+        if (!sharedRules.has(key)) sharedRules.set(key, rule);
+      });
+    });
+    const sharedPerOrderCost = [...sharedRules.values()].reduce((sum, rule) => sum + Math.max(0, num(rule.rate_amount)), 0);
+
+    const snapshots = [];
+    const totals = { fabric: 0, print: 0, sew: 0, pack: 0, overhead: 0, finishing: 0, accessories: 0, total: 0 };
+    prepared.forEach(({ product, order: productOrder, sizes }, productIndex) => {
+      const result = calculateOrder({
+        ...source,
+        order: productOrder,
+        items: sizes,
+        perOrderCostTotal: sharedPerOrderCost,
+        perOrderAllocationQty: totalQty
+      });
+      result.snapshots.forEach(snapshot => snapshots.push({
+        ...snapshot,
+        product_id: String(product.id || product.product_id || ''),
+        product_name_snapshot: String(product.name || product.product_name || ''),
+        product_size_id: snapshot.item_id
+      }));
+      Object.keys(totals).forEach(key => { totals[key] += num(result.totals[key]); });
+      missing.push(...result.missingInputs.map(message =>
+        (product.name || product.product_name || ('Produk ' + (productIndex + 1))) + ': ' + message
+      ));
+    });
+    const uniqueMissing = [...new Set(missing)];
+    return {
+      complete: uniqueMissing.length === 0,
+      missingInputs: uniqueMissing,
+      snapshots: uniqueMissing.length ? [] : snapshots,
+      totalQty,
+      totals: uniqueMissing.length ? { fabric: 0, print: 0, sew: 0, pack: 0, overhead: 0, finishing: 0, accessories: 0, total: 0 } : totals,
+      perOrderCostTotal: sharedPerOrderCost,
+      version: VERSION
+    };
+  }
+
   async function loadConfiguration(client) {
     const [m, c, r, d] = await Promise.all([
       client.from('hpp_material_rates').select('*'),
@@ -294,6 +400,7 @@
     normalizeApplication,
     normalizeDtfDesigns,
     calculateOrder,
+    calculateProjectOrder,
     loadConfiguration,
     calculateWithClient
   };
