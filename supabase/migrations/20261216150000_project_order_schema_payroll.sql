@@ -629,8 +629,15 @@ begin
 end $$;
 
 -- Payroll source table is already declared in the base Project Order draft.
+  if exists (
+    select 1 from public.project_order_payroll_sources
+    where amount <> qty * rate_per_piece
+  ) then
+    raise exception 'PREFLIGHT FAILED: existing Project Order payroll source amounts do not equal qty x rate. No changes applied.';
+  end if;
+
 -- Add validated foreign keys to existing ONPOINT payroll masters idempotently.
-do $$
+do $
 begin
   if not exists (select 1 from pg_constraint where conname = 'project_order_payroll_sources_period_fk') then
     alter table public.project_order_payroll_sources
@@ -647,10 +654,19 @@ begin
       add constraint project_order_payroll_sources_item_fk
       foreign key (payroll_item_id) references public.payroll_items(payroll_item_id) on delete restrict;
   end if;
-  if not exists (select 1 from pg_constraint where conname = 'project_order_payroll_sources_amount_check') then
+  -- The live database already uses project_order_payroll_sources_amount_check
+  -- for the weaker invariant amount >= 0. Use a distinct name for the exact
+  -- amount = qty * rate invariant instead of mistaking that constraint as equal.
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'project_order_payroll_sources_amount_matches_qty_rate_check'
+      and conrelid = 'public.project_order_payroll_sources'::regclass
+  ) then
     alter table public.project_order_payroll_sources
-      add constraint project_order_payroll_sources_amount_check
-      check (amount = qty * rate_per_piece);
+      add constraint project_order_payroll_sources_amount_matches_qty_rate_check
+      check (amount = qty * rate_per_piece) not valid;
+    alter table public.project_order_payroll_sources
+      validate constraint project_order_payroll_sources_amount_matches_qty_rate_check;
   end if;
 end $$;
 
