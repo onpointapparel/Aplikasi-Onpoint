@@ -843,11 +843,24 @@ begin
     group by account_code,account_name
   ),
   cash_activity as (
-    select journal_id,journal_number,journal_date,description,source_type,
-      account_code,account_name,sum(debit) amount_in,sum(credit) amount_out
-    from period_lines
-    where account_code in ('1110','1121','1122','1123','1124')
-    group by journal_id,journal_number,journal_date,description,source_type,account_code,account_name
+    select c.journal_id,c.journal_number,c.journal_date,c.description,c.source_type,
+      c.account_code,c.account_name,
+      case
+        when bool_or(cp.account_code in ('1510','1590')) then 'Investasi'
+        when bool_or(cp.account_code in ('2400','3100','3200')) then 'Pendanaan'
+        when c.source_type in (
+          'customer_payment','community_invoice_payment','expense','payroll_payment',
+          'inventory','order_revenue','order_cogs','community_invoice','community_invoice_cogs'
+        ) then 'Operasi'
+        else 'Perlu klasifikasi Owner'
+      end activity_type,
+      sum(c.debit) amount_in,sum(c.credit) amount_out
+    from period_lines c
+    left join period_lines cp
+      on cp.journal_id=c.journal_id
+      and cp.account_code not in ('1110','1121','1122','1123','1124')
+    where c.account_code in ('1110','1121','1122','1123','1124')
+    group by c.journal_id,c.journal_number,c.journal_date,c.description,c.source_type,c.account_code,c.account_name
   ),
   journal_totals as (
     select journal_id,journal_number,journal_date,description,source_type,source_id,
@@ -869,12 +882,7 @@ begin
       select jsonb_agg(jsonb_build_object(
         'journal_date',journal_date,'journal_number',journal_number,
         'description',description,'source_type',source_type,
-        'activity_type',case
-          when source_type in ('customer_payment','community_invoice_payment') then 'Penerimaan pelanggan'
-          when source_type in ('expense','payroll_payment') then 'Pengeluaran operasional'
-          when source_type='manual' then 'Aktivitas lain'
-          else 'Aktivitas lainnya'
-        end,
+        'activity_type',activity_type,
         'account_code',account_code,'account_name',account_name,
         'amount_in',amount_in,'amount_out',amount_out,'net',amount_in-amount_out
       ) order by journal_date,journal_number,account_code) from cash_activity
