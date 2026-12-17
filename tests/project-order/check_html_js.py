@@ -322,6 +322,11 @@ financial_contracts = {
     "cash flow classifies fixed assets as investing": "then 'Investasi'",
     "cash flow classifies owner capital and loans as financing": "then 'Pendanaan'",
     "unmapped manual cash flow requires Owner classification": "'Perlu klasifikasi Owner'",
+    "database enforces one non-void opening balance journal": "financial_journals_single_opening_balance_idx",
+    "opening balance accepts only balance-sheet leaf accounts": "v_account_type not in ('asset','liability','equity') or v_line->>'account_code'='3900'",
+    "opening balance is fixed to 31 December 2026": "Saldo awal harus bertanggal 31 Desember 2026.",
+    "balance sheet exposes an accounting equation check": "'balance_check'",
+    "balance sheet UI visibly flags an imbalance": "perlu pemeriksaan",
     "reports include balance sheet and trial balance": "'balance_sheet'",
     "closed periods block posting": "Periode keuangan sudah ditutup",
 }
