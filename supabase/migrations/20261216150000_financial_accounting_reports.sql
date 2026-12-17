@@ -37,6 +37,12 @@ create trigger financial_stamp_order_revenue_date_trg
 before insert or update of status on public.orders
 for each row execute function public.financial_stamp_order_revenue_date();
 
+-- Enforce one active opening-balance journal at the database level.
+-- The UI also uses a fixed source_id, but this index protects direct RPC/concurrent calls.
+create unique index if not exists financial_journals_single_opening_balance_idx
+  on public.financial_journals(source_type)
+  where source_type='opening_balance' and status<>'void';
+
 alter table public.financial_journals
   drop constraint if exists financial_journals_source_type_check;
 alter table public.financial_journals
