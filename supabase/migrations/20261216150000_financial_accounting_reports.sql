@@ -443,13 +443,19 @@ begin
     end if;
     v_ar_part:=0;
     v_advance_part:=coalesce(r.amount,0);
-    if exists(select 1 from public.financial_journals j where j.source_type='order_revenue' and j.source_id=r.order_id and j.status='posted') then
+    if exists(
+      select 1 from public.financial_journals j
+      where j.source_type='order_revenue' and j.source_id=r.order_id
+        and j.status='posted'
+        and j.journal_date<=(coalesce(r.date,r.created_at) at time zone 'Asia/Jakarta')::date
+    ) then
       select coalesce(sum(l.debit-l.credit),0) into v_prior_paid
       from public.financial_journal_lines l
       join public.financial_journals j on j.journal_id=l.journal_id
       join public.financial_accounts a on a.account_id=l.account_id
       left join public.payments p2 on j.source_type='customer_payment' and p2.payment_id=j.source_id
       where a.account_code='1200' and j.status='posted'
+        and j.journal_date<=(coalesce(r.date,r.created_at) at time zone 'Asia/Jakarta')::date
         and ((j.source_type='order_revenue' and j.source_id=r.order_id)
           or (j.source_type='customer_payment' and p2.order_id=r.order_id));
       v_ar_part:=least(coalesce(r.amount,0),greatest(coalesce(v_prior_paid,0),0));
@@ -563,9 +569,28 @@ begin
       and not exists(select 1 from public.financial_journals j where j.source_type='community_invoice' and j.source_id=i.invoice_id::text and j.status<>'void')
     order by i.issued_at,i.invoice_id
   loop
+    -- Apply customer prepayments received on/before invoice recognition; remaining amount becomes receivable.
+    select coalesce(sum(p.amount),0) into v_received
+    from public.community_invoice_payments p
+    where p.invoice_id=r.invoice_id
+      and p.payment_date<=(r.issued_at at time zone 'Asia/Jakarta')::date
+      and (
+        p.payment_date<date '2027-01-01'
+        or exists(
+          select 1 from public.financial_journals pj
+          where pj.source_type='community_invoice_payment'
+            and pj.source_id=p.payment_id::text
+            and pj.status='posted'
+        )
+      );
+
+    v_total:=coalesce(r.total_amount,0);
+    v_advance_part:=least(v_total,coalesce(v_received,0));
+    v_ar_part:=greatest(v_total-v_advance_part,0);
     v_lines:=jsonb_build_array(
-      jsonb_build_object('account_code','1200','debit',r.total_amount,'credit',0,'description','Piutang invoice komunitas'),
-      jsonb_build_object('account_code','4100','debit',0,'credit',r.total_amount,'description','Pendapatan proyek komunitas')
+      jsonb_build_object('account_code','2300','debit',v_advance_part,'credit',0,'description','Pengakuan uang muka invoice komunitas'),
+      jsonb_build_object('account_code','1200','debit',v_ar_part,'credit',0,'description','Piutang sisa invoice komunitas'),
+      jsonb_build_object('account_code','4100','debit',0,'credit',v_total,'description','Pendapatan proyek komunitas')
     );
     perform public.financial_create_journal(
       (r.issued_at at time zone 'Asia/Jakarta')::date,
@@ -633,29 +658,31 @@ begin
       continue;
     end if;
 
-    if exists(select 1 from public.financial_journals j where j.source_type='community_invoice' and j.source_id=r.invoice_id::text and j.status='posted') then
+    if exists(
+      select 1 from public.financial_journals j
+      where j.source_type='community_invoice'
+        and j.source_id=r.invoice_id::text
+        and j.status='posted'
+        and j.journal_date<=r.payment_date
+    ) then
+      -- Only receivables already recognized by the payment date may be settled.
       select coalesce(sum(l.debit-l.credit),0) into v_prior_paid
       from public.financial_journal_lines l
       join public.financial_journals j on j.journal_id=l.journal_id
       join public.financial_accounts a on a.account_id=l.account_id
-      left join public.community_invoice_payments p2 on j.source_type='community_invoice_payment' and p2.payment_id::text=j.source_id
-      where a.account_code='1200' and j.status='posted'
-        and ((j.source_type='community_invoice' and j.source_id=r.invoice_id::text)
-          or (j.source_type='community_invoice_payment' and p2.invoice_id=r.invoice_id));
+      left join public.community_invoice_payments p2
+        on j.source_type='community_invoice_payment' and p2.payment_id::text=j.source_id
+      where a.account_code='1200'
+        and j.status='posted'
+        and j.journal_date<=r.payment_date
+        and (
+          (j.source_type='community_invoice' and j.source_id=r.invoice_id::text)
+          or (j.source_type='community_invoice_payment' and p2.invoice_id=r.invoice_id)
+        );
       v_ar_part:=least(r.amount,greatest(coalesce(v_prior_paid,0),0));
     else
-      select coalesce(sum(p2.amount),0) into v_prior_paid
-      from public.community_invoice_payments p2
-      where p2.invoice_id=r.invoice_id
-        and (p2.payment_date,p2.created_at,p2.payment_id)<(r.payment_date,r.created_at,r.payment_id)
-        and (
-          p2.payment_date<date '2027-01-01'
-          or exists(
-            select 1 from public.financial_journals pj
-            where pj.source_type='community_invoice_payment' and pj.source_id=p2.payment_id::text and pj.status='posted'
-          )
-        );
-      v_ar_part:=least(r.amount,greatest(coalesce(r.total_amount,0)-coalesce(v_prior_paid,0),0));
+      -- A receipt before revenue recognition remains a customer advance.
+      v_ar_part:=0;
     end if;
     v_advance_part:=greatest(r.amount-v_ar_part,0);
     v_lines:=jsonb_build_array(
