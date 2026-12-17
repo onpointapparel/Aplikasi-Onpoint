@@ -359,6 +359,12 @@ begin
   if v_end>(now() at time zone 'Asia/Jakarta')::date then
     raise exception 'Tahun buku belum berakhir. Penutupan hanya dapat dilakukan setelah 31 Desember tahun tersebut.';
   end if;
+  if not exists(
+    select 1 from public.financial_journals j
+    where j.source_type='opening_balance' and j.status='posted'
+  ) then
+    raise exception 'Saldo awal per 31 Desember 2026 harus diposting sebelum penutupan tahun buku.';
+  end if;
   if p_year>2027 and not exists(
     select 1 from public.financial_period_closures c
     where c.closure_type='fiscal_year' and c.status='closed'
