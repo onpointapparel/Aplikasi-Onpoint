@@ -1,5 +1,99 @@
 -- ONPOINT Project Order atomic persistence + immutable HPP snapshots.
 -- Prepared for review on feature branch only. Do not apply to production without approval.
+
+-- Fail closed when adopting an already-provisioned Project Order schema.
+-- This preflight is read-only and runs before the migration transaction/DDL.
+do $preflight$
+declare
+  missing text[] := array[]::text[];
+  bad_type boolean := false;
+begin
+  if to_regclass('public.project_order_products') is null
+     or to_regclass('public.project_order_product_sizes') is null
+     or to_regclass('public.project_order_sewing_components') is null
+     or to_regclass('public.hpp_material_rates') is null then
+    raise exception 'PREFLIGHT FAILED: Project Order base tables or HPP master are missing. Apply the reviewed base migration first.';
+  end if;
+
+  if exists (
+    select 1 from (values
+      ('project_order_products','product_id'),
+      ('project_order_products','order_id'),
+      ('project_order_products','product_name'),
+      ('project_order_products','fabric'),
+      ('project_order_products','print_method'),
+      ('project_order_product_sizes','product_size_id'),
+      ('project_order_product_sizes','product_id'),
+      ('project_order_product_sizes','category'),
+      ('project_order_product_sizes','size'),
+      ('project_order_product_sizes','sleeve'),
+      ('project_order_product_sizes','qty'),
+      ('project_order_product_sizes','unit_price'),
+      ('project_order_product_sizes','subtotal'),
+      ('project_order_product_sizes','bonus'),
+      ('project_order_sewing_components','component_id'),
+      ('project_order_sewing_components','product_id'),
+      ('project_order_sewing_components','rate_snapshot'),
+      ('hpp_material_rates','material_id')
+    ) required(table_name,column_name)
+    where not exists (
+      select 1 from information_schema.columns c
+      where c.table_schema='public' and c.table_name=required.table_name
+        and c.column_name=required.column_name
+    )
+  ) then
+    raise exception 'PREFLIGHT FAILED: existing Project Order/HPP schema is missing required columns.';
+  end if;
+
+  select exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='project_order_products'
+      and column_name='material_id' and data_type <> 'uuid'
+    union all
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='project_order_products'
+      and column_name='dtf_designs' and data_type <> 'jsonb'
+    union all
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='project_order_products'
+      and column_name='material_group_snapshot' and data_type <> 'text'
+    union all
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='project_order_sewing_components'
+      and column_name='material_group_snapshot' and data_type <> 'text'
+  ) into bad_type;
+  if bad_type then
+    raise exception 'PREFLIGHT FAILED: an existing HPP extension column has an incompatible type.';
+  end if;
+
+  if to_regclass('public.project_order_product_hpp_snapshots') is not null then
+    select array_agg(required.column_name) into missing
+    from (values
+      ('snapshot_id'),('order_id'),('product_id'),('product_size_id'),('qty'),
+      ('material_id'),('material_name_snapshot'),('fabric_kg_per_piece'),
+      ('fabric_price_per_kg'),('fabric_waste_percent'),('fabric_cost_per_piece'),
+      ('cut_cost_per_piece'),('sew_cost_per_piece'),('application_type'),
+      ('application_cost_per_piece'),('dtf_designs_snapshot'),('dtf_total_area_cm2'),
+      ('dtf_roll_width_cm'),('dtf_price_per_meter'),('dtf_efficiency_percent'),
+      ('dtf_film_length_meter'),('dtf_cost_per_piece'),('packing_cost_per_piece'),
+      ('per_order_cost_total'),('per_order_allocation_per_piece'),
+      ('unit_hpp_before_per_order'),('packing_cost_before_per_order_per_piece'),
+      ('overhead_cost_per_piece'),('finishing_cost_per_piece'),
+      ('accessories_cost_per_piece'),('total_unit_hpp'),('total_hpp'),
+      ('calculation_version'),('calculated_at'),('calculated_by'),('created_at')
+    ) required(column_name)
+    where not exists (
+      select 1 from information_schema.columns c
+      where c.table_schema='public' and c.table_name='project_order_product_hpp_snapshots'
+        and c.column_name=required.column_name
+    );
+    if coalesce(array_length(missing,1),0)>0 then
+      raise exception 'PREFLIGHT FAILED: existing HPP snapshot table is incomplete; missing columns: %',array_to_string(missing,', ');
+    end if;
+  end if;
+end
+$preflight$;
+
 begin;
 
 alter table public.project_order_products
