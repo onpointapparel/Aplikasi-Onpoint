@@ -241,6 +241,9 @@ begin
   if p_status not in ('draft','posted') then
     raise exception 'Status jurnal tidak valid.';
   end if;
+  if p_source_type='year_end_closing' then
+    raise exception 'Jurnal penutupan tahun hanya dapat dibuat melalui proses Tutup Tahun Buku.';
+  end if;
   if coalesce(jsonb_typeof(p_lines),'') <> 'array' then
     raise exception 'Baris jurnal harus berupa daftar.';
   end if;
@@ -344,6 +347,14 @@ declare
   v_journal_id uuid;
   v_closure_id uuid;
   v_description text;
+  v_number text;
+  v_line jsonb;
+  v_account_id uuid;
+  v_debit numeric(18,2);
+  v_credit numeric(18,2);
+  v_total_debit numeric(18,2):=0;
+  v_total_credit numeric(18,2):=0;
+  v_line_count integer:=0;
 begin
   if not exists(
     select 1 from public.users u
@@ -430,10 +441,48 @@ begin
   end if;
 
   if jsonb_array_length(v_lines)>0 then
+    if exists(
+      select 1 from public.financial_journals j
+      where j.source_type='year_end_closing' and j.source_id='YEAR-END-'||p_year and j.status<>'void'
+    ) then
+      raise exception 'Jurnal penutupan tahun buku sudah ada. Periksa jurnal dan status penutupan sebelum melanjutkan.';
+    end if;
     v_description:='Jurnal penutupan tahun buku '||p_year;
-    v_journal_id:=public.financial_create_journal(
-      v_end,v_description,'year_end_closing','YEAR-END-'||p_year,v_lines,'posted'
-    );
+    v_number:='FIN-'||to_char(v_end,'YYYYMMDD')||'-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,8));
+    insert into public.financial_journals(
+      journal_number,journal_date,description,source_type,source_id,status,created_by
+    ) values (
+      v_number,v_end,v_description,'year_end_closing','YEAR-END-'||p_year,'draft',auth.uid()
+    ) returning journal_id into v_journal_id;
+
+    for v_line in select value from jsonb_array_elements(v_lines) loop
+      v_debit:=coalesce(nullif(v_line->>'debit','')::numeric,0);
+      v_credit:=coalesce(nullif(v_line->>'credit','')::numeric,0);
+      if v_debit<0 or v_credit<0 or (v_debit>0 and v_credit>0) or (v_debit=0 and v_credit=0) then
+        raise exception 'Baris jurnal penutupan tidak valid.';
+      end if;
+      select a.account_id into v_account_id
+      from public.financial_accounts a
+      where a.account_code=trim(coalesce(v_line->>'account_code',''))
+        and a.is_active=true
+        and not exists(select 1 from public.financial_accounts child where child.parent_code=a.account_code);
+      if not found then raise exception 'Akun penutupan % tidak ditemukan atau tidak aktif.',v_line->>'account_code'; end if;
+      insert into public.financial_journal_lines(
+        journal_id,line_number,account_id,line_description,debit,credit
+      ) values (
+        v_journal_id,v_line_count+1,v_account_id,
+        nullif(trim(coalesce(v_line->>'description','')),''),v_debit,v_credit
+      );
+      v_line_count:=v_line_count+1;
+      v_total_debit:=v_total_debit+v_debit;
+      v_total_credit:=v_total_credit+v_credit;
+    end loop;
+    if v_line_count<2 or abs(v_total_debit-v_total_credit)>0.01 then
+      raise exception 'Jurnal penutupan tidak seimbang. Debit % dan kredit %.',v_total_debit,v_total_credit;
+    end if;
+    update public.financial_journals
+    set status='posted',posted_at=now(),posted_by=auth.uid(),updated_at=now()
+    where journal_id=v_journal_id;
   end if;
 
   insert into public.financial_period_closures(
