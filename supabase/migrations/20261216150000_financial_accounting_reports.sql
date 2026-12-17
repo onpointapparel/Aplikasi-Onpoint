@@ -566,7 +566,7 @@ begin
     select p.*
     from public.community_invoice_payments p
     join public.community_invoices i on i.invoice_id=p.invoice_id
-    where p.payment_date<i.issued_at::date
+    where p.payment_date<(i.issued_at at time zone 'Asia/Jakarta')::date
       and p.payment_date between p_start_date and p_end_date
       and p.amount>0
       and not exists(
