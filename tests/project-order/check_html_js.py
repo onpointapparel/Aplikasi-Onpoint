@@ -326,7 +326,6 @@ financial_contracts = {
     "opening balance accepts only balance-sheet leaf accounts": "v_account_type not in ('asset','liability','equity') or v_line->>'account_code'='3900'",
     "opening balance is fixed to 31 December 2026": "Saldo awal harus bertanggal 31 Desember 2026.",
     "balance sheet exposes an accounting equation check": "'balance_check'",
-    "balance sheet UI visibly flags an imbalance": "perlu pemeriksaan",
     "reports include balance sheet and trial balance": "'balance_sheet'",
     "closed periods block posting": "Periode keuangan sudah ditutup",
 }
@@ -344,6 +343,7 @@ finance_ui_contracts = {
     "comparison does not include periods before official opening": "candidate.end>='2027-01-01'",
     "financial notes can be exported": "rows=[\n                    ['Periode laporan'",
     "financial reports include notes to financial statements": "Catatan atas Laporan Keuangan",
+    "balance sheet UI visibly flags an imbalance": "perlu pemeriksaan",
     "financial notes disclose inventory valuation limitation": "belum menyimpan nilai pembelian dan kartu mutasi persediaan",
     "manual journal UI posts balanced journal": "accountingSaveJournal(event)",
     "opening balance uses 31 December 2026": "2026-12-31",
