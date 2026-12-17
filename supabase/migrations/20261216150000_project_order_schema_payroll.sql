@@ -76,6 +76,58 @@ begin
   if not exists(select 1 from public.users where coalesce(active,true)=true and lower(role) in ('owner','cs','produksi')) then
     raise exception 'PREFLIGHT FAILED: no active ONPOINT role mapping found in public.users.';
   end if;
+
+  -- Match the live ONPOINT column types used by the atomic Project Order RPC.
+  if not exists(select 1 from information_schema.columns where table_schema='public' and table_name='orders' and column_name='deadline' and data_type='timestamp with time zone')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='orders' and column_name='design_version' and data_type='text')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='orders' and column_name='approved_by_customer' and data_type='text')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='payments' and column_name='date' and data_type='timestamp with time zone')
+     or not exists(select 1 from information_schema.columns where table_schema='public' and table_name='hpp_material_rates' and column_name='material_id' and data_type='uuid') then
+    raise exception 'PREFLIGHT FAILED: ONPOINT live column types differ from the reviewed RPC contract. No changes applied.';
+  end if;
+
+  -- Existing Project Order tables are adopted in place. If present, validate
+  -- their required columns before CREATE TABLE IF NOT EXISTS can skip them.
+  if exists(select 1 from information_schema.tables where table_schema='public' and table_name='project_order_products')
+     and exists (
+       select 1 from (values
+         ('project_order_products','product_id'),('project_order_products','order_id'),
+         ('project_order_products','product_name'),('project_order_products','fabric'),
+         ('project_order_products','print_method'),('project_order_products','qty_total'),
+         ('project_order_products','unit_price'),('project_order_products','subtotal'),
+         ('project_order_products','production_status'),('project_order_products','sort_order'),
+         ('project_order_products','created_at'),('project_order_products','updated_at')
+       ) required(table_name,column_name)
+       where not exists(select 1 from information_schema.columns c where c.table_schema='public'
+         and c.table_name=required.table_name and c.column_name=required.column_name)
+     ) then
+    raise exception 'PREFLIGHT FAILED: existing project_order_products schema is incomplete.';
+  end if;
+
+  if exists(select 1 from information_schema.tables where table_schema='public' and table_name='project_order_product_sizes')
+     and exists (
+       select 1 from (values
+         ('product_size_id'),('product_id'),('category'),('size'),('sleeve'),
+         ('qty'),('unit_price'),('subtotal'),('bonus'),('created_at')
+       ) required(column_name)
+       where not exists(select 1 from information_schema.columns c where c.table_schema='public'
+         and c.table_name='project_order_product_sizes' and c.column_name=required.column_name)
+     ) then
+    raise exception 'PREFLIGHT FAILED: existing project_order_product_sizes schema is incomplete.';
+  end if;
+
+  if exists(select 1 from information_schema.tables where table_schema='public' and table_name='project_order_sewing_components')
+     and exists (
+       select 1 from (values
+         ('component_id'),('product_id'),('component_name'),('component_type'),
+         ('paid_qty'),('bonus_qty'),('sewing_target_qty'),('rate_id'),('rate_snapshot'),
+         ('rate_snapshot_at'),('rate_source'),('sewing_status'),('created_at'),('updated_at')
+       ) required(column_name)
+       where not exists(select 1 from information_schema.columns c where c.table_schema='public'
+         and c.table_name='project_order_sewing_components' and c.column_name=required.column_name)
+     ) then
+    raise exception 'PREFLIGHT FAILED: existing project_order_sewing_components schema is incomplete.';
+  end if;
 end
 $preflight$;
 
