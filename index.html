@@ -3227,18 +3227,19 @@
             const end=document.getElementById('accounting-end-date')?.value||'2027-01-31';
             if(start<'2027-01-01'||end<'2027-01-01'||start>end){showToast('Rentang laporan harus berada pada periode pembukuan resmi mulai 1 Januari 2027.','error');return;}
             const compare=document.getElementById('accounting-compare-period')?.checked===true;
-            const previous=compare?accountingPreviousPeriodRange(start,end):null;
+            const candidate=compare?accountingPreviousPeriodRange(start,end):null;
+            const previous=candidate&&candidate.end>='2027-01-01'?candidate:null;
             const requests=[
                 supabaseClient.rpc('financial_get_reports',{p_start_date:start,p_end_date:end}),
                 accountingLoadAccounts()
             ];
-            if(compare)requests.push(supabaseClient.rpc('financial_get_reports',{p_start_date:previous.start,p_end_date:previous.end}));
+            if(previous)requests.push(supabaseClient.rpc('financial_get_reports',{p_start_date:previous.start,p_end_date:previous.end}));
             const results=await Promise.all(requests);
             if(results[0].error)throw sbError(results[0].error,'Laporan keuangan gagal dimuat.');
-            if(compare&&results[2].error)throw sbError(results[2].error,'Laporan pembanding gagal dimuat.');
+            if(previous&&results[2].error)throw sbError(results[2].error,'Laporan pembanding gagal dimuat.');
             accountingReport=results[0].data||{};
-            accountingComparisonReport=compare?(results[2].data||{}):null;
-            accountingComparisonRange=compare?previous:null;
+            accountingComparisonReport=previous?(results[2].data||{}):null;
+            accountingComparisonRange=previous;
             accountingRender();
         }
         function accountingSetTab(tab){
@@ -3272,7 +3273,7 @@
             const table=(headers,rows)=>accountingTable(headers,rows);
             if(accountingTab==='summary'){
                 const comparison=accountingComparisonReport?.totals;
-                const comparisonHtml=comparison?'<div class="mt-5 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4"><div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h3 class="font-extrabold text-slate-800">Perbandingan dengan Periode Sebelumnya</h3><span class="text-[10px] text-slate-500">'+accountingEsc(accountingComparisonRange.start)+' s.d. '+accountingEsc(accountingComparisonRange.end)+'</span></div><div class="grid sm:grid-cols-3 gap-3 text-xs"><div><span class="text-slate-500">Pendapatan</span><b class="block mt-1">'+accountingComparisonMetric(t.revenue,comparison.revenue)+'</b></div><div><span class="text-slate-500">Laba / Rugi Bersih</span><b class="block mt-1">'+accountingComparisonMetric(t.net_profit,comparison.net_profit)+'</b></div><div><span class="text-slate-500">Saldo Kas & Bank</span><b class="block mt-1">'+accountingComparisonMetric(t.cash_closing,comparison.cash_closing)+'</b></div></div></div>':'';
+                const comparisonHtml=comparison?'<div class="mt-5 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4"><div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h3 class="font-extrabold text-slate-800">Perbandingan dengan Periode Sebelumnya</h3><span class="text-[10px] text-slate-500">'+accountingEsc(accountingComparisonRange.start)+' s.d. '+accountingEsc(accountingComparisonRange.end)+'</span></div><div class="grid sm:grid-cols-3 gap-3 text-xs"><div><span class="text-slate-500">Pendapatan</span><b class="block mt-1">'+accountingComparisonMetric(t.revenue,comparison.revenue)+'</b></div><div><span class="text-slate-500">Laba / Rugi Bersih</span><b class="block mt-1">'+accountingComparisonMetric(t.net_profit,comparison.net_profit)+'</b></div><div><span class="text-slate-500">Saldo Kas & Bank</span><b class="block mt-1">'+accountingComparisonMetric(t.cash_closing,comparison.cash_closing)+'</b></div></div></div>':(document.getElementById('accounting-compare-period')?.checked?'<p class="mt-5 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">Belum tersedia periode pembanding karena pembukuan resmi baru dimulai 1 Januari 2027.</p>':'');
                 host.innerHTML='<div class="grid sm:grid-cols-2 gap-4"><div class="rounded-xl bg-slate-50 p-4"><h3 class="font-extrabold mb-2">Laba Rugi Periode</h3><p class="text-xs text-slate-500">Pendapatan dikurangi HPP, beban operasional, dan beban lain-lain.</p><b class="text-2xl mt-3 block '+(Number(t.net_profit)>=0?'text-emerald-700':'text-rose-700')+'">'+accountingMoney(t.net_profit)+'</b></div><div class="rounded-xl bg-slate-50 p-4"><h3 class="font-extrabold mb-2">Posisi Kas & Bank</h3><p class="text-xs text-slate-500">Saldo sampai akhir periode terpilih.</p><b class="text-2xl mt-3 block">'+accountingMoney(t.cash_closing)+'</b><p class="text-[10px] text-slate-500 mt-2">Saldo awal '+accountingMoney(t.cash_opening)+' · Kas masuk '+accountingMoney(t.cash_in)+' · Kas keluar '+accountingMoney(t.cash_out)+'</p></div></div>'+comparisonHtml+'<div class="mt-5"><h3 class="font-extrabold mb-2">Ringkasan Laba Rugi</h3>'+table(['Kode','Akun','Kelompok','Jumlah'],profitRows)+'</div><div class="mt-5"><h3 class="font-extrabold mb-2">Posisi Neraca</h3>'+table(['Kode','Akun','Kelompok','Saldo'],bsRows)+'</div>';
             }else if(accountingTab==='profit_loss'){
                 host.innerHTML='<h3 class="font-extrabold mb-3">Laporan Laba Rugi</h3>'+table(['Kode','Akun','Kelompok','Jumlah'],profitRows)+'<div class="mt-4 text-right font-extrabold">Laba / Rugi Bersih: '+accountingMoney(t.net_profit)+'</div>';
