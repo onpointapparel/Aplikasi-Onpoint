@@ -320,6 +320,13 @@ $$;
 revoke all on function public.financial_create_journal(date,text,text,text,jsonb,text) from public,anon;
 grant execute on function public.financial_create_journal(date,text,text,text,jsonb,text) to authenticated;
 
+alter table public.financial_period_closures
+  add column if not exists closure_type text not null default 'period';
+alter table public.financial_period_closures
+  drop constraint if exists financial_period_closures_type_check;
+alter table public.financial_period_closures
+  add constraint financial_period_closures_type_check check (closure_type in ('period','fiscal_year'));
+
 create or replace function public.financial_close_fiscal_year(
   p_year integer,
   p_notes text default null
