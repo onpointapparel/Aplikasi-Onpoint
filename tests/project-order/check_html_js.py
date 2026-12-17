@@ -312,6 +312,9 @@ financial_contracts = {
     "inconsistent HPP snapshots are skipped with an actionable reason": "Rincian HPP bahan dan jahit melebihi total HPP snapshot",
     "reports include cash opening and closing balances": "'cash_closing'",
     "cash flow lists journal-level activities": "cash_activity as (",
+    "cash flow classifies fixed assets as investing": "then 'Investasi'",
+    "cash flow classifies owner capital and loans as financing": "then 'Pendanaan'",
+    "unmapped manual cash flow requires Owner classification": "'Perlu klasifikasi Owner'",
     "reports include balance sheet and trial balance": "'balance_sheet'",
     "closed periods block posting": "Periode keuangan sudah ditutup",
 }
@@ -335,6 +338,7 @@ finance_ui_contracts = {
     "operational sync button calls sync RPC": "financial_sync_operational_transactions",
     "expenses capture payment method": "id=\"exp-payment-method\"",
     "reports export to Excel-compatible CSV": "function accountingExportCsv()",
+    "cash flow summarizes activity categories": "cashSummaryData=Object.values",
     "reports can print to PDF": "function accountingPrintReport()",
     "general ledger filters by account": "accounting-gl-account-filter",
     "journal rows support transaction drill-down": "function accountingOpenJournalDetail(journalId)"
