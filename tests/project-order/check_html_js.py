@@ -319,8 +319,12 @@ for description, needle in financial_contracts.items():
 if "security definer" in financial_migration.lower():
     sys.exit("FAIL: financial accounting functions must respect caller RLS")
 finance_ui_contracts = {
-    "accounting menu is owner navigation": "{ id: 'akuntansi', label: 'Akuntansi'",
+    "accounting menu is owner navigation": "{ id: 'akuntansi', label: 'Laporan Keuangan'",
     "official reports use the financial report RPC": "financial_get_reports",
+    "financial reports provide monthly, quarterly, annual and custom periods": "accountingApplyPeriodPreset()",
+    "financial reports compare the previous period": "accountingComparisonMetric(t.revenue,comparison.revenue)",
+    "financial reports include notes to financial statements": "Catatan atas Laporan Keuangan",
+    "financial notes disclose inventory valuation limitation": "belum menyimpan nilai pembelian dan kartu mutasi persediaan",
     "manual journal UI posts balanced journal": "accountingSaveJournal(event)",
     "opening balance uses 31 December 2026": "2026-12-31",
     "operational sync button calls sync RPC": "financial_sync_operational_transactions",
