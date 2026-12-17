@@ -327,6 +327,13 @@ financial_contracts = {
     "opening balance is fixed to 31 December 2026": "Saldo awal harus bertanggal 31 Desember 2026.",
     "balance sheet exposes an accounting equation check": "'balance_check'",
     "reports include balance sheet and trial balance": "'balance_sheet'",
+    "annual close transfers temporary account balances": "financial_close_fiscal_year",
+    "annual close requires previous year to be closed first": "Tutup tahun buku sebelumnya terlebih dahulu",
+    "annual close creates a fiscal-year lock": "v_start,v_end,'fiscal_year'",
+    "annual close is restricted to completed years": "Tahun buku belum berakhir",
+    "annual close is protected from reopening": "Tahun buku yang sudah ditutup tidak dapat dibuka kembali",
+    "annual closing journal has a dedicated source type": "'year_end_closing'",
+    "profit and loss excludes closing journals": "where source_type<>'year_end_closing'",
     "closed periods block posting": "Periode keuangan sudah ditutup",
 }
 for description, needle in financial_contracts.items():
@@ -351,6 +358,8 @@ finance_ui_contracts = {
     "expenses capture payment method": "id=\"exp-payment-method\"",
     "reports export to Excel-compatible CSV": "function accountingExportCsv()",
     "cash flow summarizes activity categories": "cashSummaryData=Object.values",
+    "Owner can initiate fiscal year closing": "accountingCloseFiscalYear()",
+    "fiscal year closing requires explicit confirmation": "Penutupan tahun tidak dapat dibuka kembali.",
     "reports can print to PDF": "function accountingPrintReport()",
     "general ledger filters by account": "accounting-gl-account-filter",
     "journal rows support transaction drill-down": "function accountingOpenJournalDetail(journalId)"
