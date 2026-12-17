@@ -559,6 +559,44 @@ begin
     v_created:=v_created+1;
   end loop;
 
+  -- Post community invoice prepayments before revenue recognition so the revenue journal can clear the advance.
+  for r in
+    select p.*
+    from public.community_invoice_payments p
+    join public.community_invoices i on i.invoice_id=p.invoice_id
+    where p.payment_date<i.issued_at::date
+      and p.payment_date between p_start_date and p_end_date
+      and p.amount>0
+      and not exists(
+        select 1 from public.financial_journals j
+        where j.source_type='community_invoice_payment'
+          and j.source_id=p.payment_id::text and j.status<>'void'
+      )
+    order by p.payment_date,p.created_at,p.payment_id
+  loop
+    v_cash_code:=public.financial_cash_account(r.method);
+    if v_cash_code is null then
+      v_skipped_count:=v_skipped_count+1;
+      if v_skipped_count<=50 then
+        v_skipped:=v_skipped||jsonb_build_array(jsonb_build_object(
+          'source','community_invoice_payment','id',r.payment_id,
+          'reason','Metode pembayaran uang muka invoice komunitas belum dipetakan.'
+        ));
+      end if;
+      continue;
+    end if;
+    v_lines:=jsonb_build_array(
+      jsonb_build_object('account_code',v_cash_code,'debit',r.amount,'credit',0,'description','Penerimaan uang muka invoice komunitas'),
+      jsonb_build_object('account_code','2300','debit',0,'credit',r.amount,'description','Uang muka invoice komunitas')
+    );
+    perform public.financial_create_journal(
+      r.payment_date,
+      'Uang muka invoice komunitas '||r.invoice_id::text,
+      'community_invoice_payment',r.payment_id::text,v_lines,'posted'
+    );
+    v_created:=v_created+1;
+  end loop;
+
   -- Community invoices recognize revenue. Cost of goods is posted separately so an incomplete HPP snapshot can be completed later.
   for r in
     select i.*
