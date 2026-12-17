@@ -308,6 +308,8 @@ financial_contracts = {
     "regular order HPP is posted independently": "'order_cogs'",
     "community invoice HPP is posted independently": "'community_invoice_cogs'",
     "community HPP uses per-unit snapshot for billed quantity": "d.hpp_snapshot->>'unit_hpp'",
+    "regular and community HPP totals cannot be posted below their component costs": "v_fabric+v_sew<=v_hpp+0.01",
+    "inconsistent HPP snapshots are skipped with an actionable reason": "Rincian HPP bahan dan jahit melebihi total HPP snapshot",
     "reports include cash opening and closing balances": "'cash_closing'",
     "cash flow lists journal-level activities": "cash_activity as (",
     "reports include balance sheet and trial balance": "'balance_sheet'",
