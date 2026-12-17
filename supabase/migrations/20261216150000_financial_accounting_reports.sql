@@ -427,10 +427,12 @@ begin
 
   -- Regular customer payments: cash/bank against customer advances, or receivables after revenue recognition.
   for r in
-    select p.*,o.total_price
+    select p.*,o.total_price,o.financial_revenue_date
     from public.payments p
     left join public.orders o on o.order_id=p.order_id
     where (coalesce(p.date,p.created_at) at time zone 'Asia/Jakarta')::date between p_start_date and p_end_date
+      and (o.financial_revenue_date is null
+        or (coalesce(p.date,p.created_at) at time zone 'Asia/Jakarta')::date<=o.financial_revenue_date)
       and coalesce(p.amount,0)>0
       and not exists(select 1 from public.financial_journals j where j.source_type='customer_payment' and j.source_id=p.payment_id and j.status<>'void')
     order by coalesce(p.date,p.created_at),p.created_at,p.payment_id
@@ -771,6 +773,62 @@ begin
       r.financial_revenue_date,
       'Pengakuan pendapatan order '||r.order_id,
       'order_revenue',r.order_id,v_lines,'posted'
+    );
+    v_created:=v_created+1;
+  end loop;
+
+  -- Payments received after revenue recognition settle receivables, with any excess retained as customer advances.
+  for r in
+    select p.*,o.financial_revenue_date
+    from public.payments p
+    join public.orders o on o.order_id=p.order_id
+    where o.financial_revenue_date is not null
+      and (coalesce(p.date,p.created_at) at time zone 'Asia/Jakarta')::date>o.financial_revenue_date
+      and (coalesce(p.date,p.created_at) at time zone 'Asia/Jakarta')::date between p_start_date and p_end_date
+      and coalesce(p.amount,0)>0
+      and not exists(
+        select 1 from public.financial_journals j
+        where j.source_type='customer_payment' and j.source_id=p.payment_id and j.status<>'void'
+      )
+    order by coalesce(p.date,p.created_at),p.created_at,p.payment_id
+  loop
+    v_cash_code:=public.financial_cash_account(r.method);
+    if v_cash_code is null then
+      v_skipped_count:=v_skipped_count+1;
+      if v_skipped_count<=50 then
+        v_skipped:=v_skipped||jsonb_build_array(jsonb_build_object(
+          'source','customer_payment','id',r.payment_id,
+          'reason','Metode pembayaran belum dipetakan ke akun kas/bank.'
+        ));
+      end if;
+      continue;
+    end if;
+
+    select coalesce(sum(l.debit-l.credit),0) into v_prior_paid
+    from public.financial_journal_lines l
+    join public.financial_journals j on j.journal_id=l.journal_id
+    join public.financial_accounts a on a.account_id=l.account_id
+    left join public.payments p2
+      on j.source_type='customer_payment' and p2.payment_id=j.source_id
+    where a.account_code='1200'
+      and j.status='posted'
+      and j.journal_date<=(coalesce(r.date,r.created_at) at time zone 'Asia/Jakarta')::date
+      and (
+        (j.source_type='order_revenue' and j.source_id=r.order_id)
+        or (j.source_type='customer_payment' and p2.order_id=r.order_id)
+      );
+
+    v_ar_part:=least(coalesce(r.amount,0),greatest(coalesce(v_prior_paid,0),0));
+    v_advance_part:=greatest(coalesce(r.amount,0)-v_ar_part,0);
+    v_lines:=jsonb_build_array(
+      jsonb_build_object('account_code',v_cash_code,'debit',coalesce(r.amount,0),'credit',0,'description','Penerimaan pembayaran order'),
+      jsonb_build_object('account_code','1200','debit',0,'credit',v_ar_part,'description','Pelunasan piutang pelanggan'),
+      jsonb_build_object('account_code','2300','debit',0,'credit',v_advance_part,'description','Kelebihan pembayaran pelanggan')
+    );
+    perform public.financial_create_journal(
+      (coalesce(r.date,r.created_at) at time zone 'Asia/Jakarta')::date,
+      'Pembayaran order '||r.order_id||' ('||coalesce(r.method,'')||')',
+      'customer_payment',r.payment_id,v_lines,'posted'
     );
     v_created:=v_created+1;
   end loop;
