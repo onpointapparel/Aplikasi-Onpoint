@@ -420,10 +420,10 @@ create policy project_logs_read on public.project_order_production_logs
 for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
 drop policy if exists sewing_rates_read on public.sewing_rate_catalog;
 create policy sewing_rates_read on public.sewing_rate_catalog
-for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs'));
 drop policy if exists sewing_components_read on public.project_order_sewing_components;
 create policy sewing_components_read on public.project_order_sewing_components
-for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
+for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs'));
 drop policy if exists sewing_component_sizes_read on public.project_order_sewing_component_sizes;
 create policy sewing_component_sizes_read on public.project_order_sewing_component_sizes
 for select to authenticated using (public.onpoint_project_current_role() in ('owner','cs','produksi'));
