@@ -330,6 +330,8 @@ alter table public.financial_period_closures
 alter table public.financial_period_closures
   add constraint financial_period_closures_type_check check (closure_type in ('period','fiscal_year'));
 
+-- Annual close zeroes temporary P&L accounts and transfers the net result into retained earnings (3300).
+-- The fiscal-year lock is permanent; later corrections must be posted in a subsequent open period.
 create or replace function public.financial_close_fiscal_year(
   p_year integer,
   p_notes text default null
