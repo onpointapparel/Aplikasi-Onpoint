@@ -1089,7 +1089,6 @@ begin
            else 0 end
     ),0) value
     from asof_lines
-    where source_type<>'year_end_closing'
   ),
   cash as (
     select account_code,account_name,
