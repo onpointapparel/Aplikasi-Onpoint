@@ -3153,12 +3153,25 @@
             document.getElementById('accounting-end-date').value=accountingDateString(end);
             return accountingLoadReports().catch(err=>showToast('Gagal memuat laporan: '+err.message,'error'));
         }
-        function accountingPreviousPeriodRange(start,end){
+        function accountingPreviousPeriodRange(start,end,preset='custom'){
             const startDate=new Date(start+'T00:00:00');
             const endDate=new Date(end+'T00:00:00');
-            const duration=Math.round((endDate-startDate)/86400000)+1;
-            const previousEnd=new Date(startDate);previousEnd.setDate(previousEnd.getDate()-1);
-            const previousStart=new Date(previousEnd);previousStart.setDate(previousStart.getDate()-duration+1);
+            let previousStart,previousEnd;
+            if(preset==='month'){
+                previousStart=new Date(startDate.getFullYear(),startDate.getMonth()-1,1);
+                previousEnd=new Date(startDate.getFullYear(),startDate.getMonth(),0);
+            }else if(preset==='quarter'){
+                const quarterStart=Math.floor(startDate.getMonth()/3)*3;
+                previousStart=new Date(startDate.getFullYear(),quarterStart-3,1);
+                previousEnd=new Date(startDate.getFullYear(),quarterStart,0);
+            }else if(preset==='year'){
+                previousStart=new Date(startDate.getFullYear()-1,0,1);
+                previousEnd=new Date(startDate.getFullYear()-1,11,31);
+            }else{
+                const duration=Math.round((endDate-startDate)/86400000)+1;
+                previousEnd=new Date(startDate);previousEnd.setDate(previousEnd.getDate()-1);
+                previousStart=new Date(previousEnd);previousStart.setDate(previousStart.getDate()-duration+1);
+            }
             return {start:accountingDateString(previousStart),end:accountingDateString(previousEnd)};
         }
         function accountingComparisonMetric(current,previous){
@@ -3227,7 +3240,7 @@
             const end=document.getElementById('accounting-end-date')?.value||'2027-01-31';
             if(start<'2027-01-01'||end<'2027-01-01'||start>end){showToast('Rentang laporan harus berada pada periode pembukuan resmi mulai 1 Januari 2027.','error');return;}
             const compare=document.getElementById('accounting-compare-period')?.checked===true;
-            const candidate=compare?accountingPreviousPeriodRange(start,end):null;
+            const candidate=compare?accountingPreviousPeriodRange(start,end,document.getElementById('accounting-period-preset')?.value||'custom'):null;
             const previous=candidate&&candidate.end>='2027-01-01'?candidate:null;
             const requests=[
                 supabaseClient.rpc('financial_get_reports',{p_start_date:start,p_end_date:end}),
