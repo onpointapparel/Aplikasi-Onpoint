@@ -3323,6 +3323,17 @@
             }else if(accountingTab==='journals'){
                 headers=['Tanggal','Nomor Jurnal','Keterangan','Sumber','Debit','Kredit'];
                 rows=(accountingReport.journals||[]).map(x=>[x.journal_date,x.journal_number,x.description,x.source_type,x.total_debit,x.total_credit]);
+            }else if(accountingTab==='notes'){
+                headers=['Catatan','Penjelasan'];
+                rows=[
+                    ['Periode laporan',document.getElementById('accounting-start-date').value+' s.d. '+document.getElementById('accounting-end-date').value],
+                    ['Dasar penyusunan','Basis akrual; rancangan kebijakan mengacu SAK EMKM.'],
+                    ['Awal pembukuan','1 Januari 2027; saldo awal per 31 Desember 2026.'],
+                    ['Pengakuan pendapatan','Order reguler diakui saat transisi pertama ke status Selesai / Lunas.'],
+                    ['HPP','Diposting terpisah dan memerlukan snapshot HPP lengkap.'],
+                    ['Persediaan','Nilai pembelian dan kartu mutasi stok belum terintegrasi otomatis.'],
+                    ['Saldo kas dan bank',accountingMoney(accountingReport.totals?.cash_closing)]
+                ];
             }else{
                 headers=['Tanggal','Nomor Jurnal','Kode Akun','Nama Akun','Keterangan','Debit','Kredit'];
                 rows=(accountingReport.general_ledger||[]).filter(x=>!document.getElementById('accounting-gl-account-filter')?.value||x.account_code===document.getElementById('accounting-gl-account-filter').value).map(x=>[x.journal_date,x.journal_number,x.account_code,x.account_name,x.description,x.debit,x.credit]);
