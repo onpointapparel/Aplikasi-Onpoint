@@ -629,6 +629,9 @@ begin
 end $$;
 
 -- Payroll source table is already declared in the base Project Order draft.
+-- Add validated foreign keys to existing ONPOINT payroll masters idempotently.
+do $$
+begin
   if exists (
     select 1 from public.project_order_payroll_sources
     where amount <> qty * rate_per_piece
@@ -636,9 +639,6 @@ end $$;
     raise exception 'PREFLIGHT FAILED: existing Project Order payroll source amounts do not equal qty x rate. No changes applied.';
   end if;
 
--- Add validated foreign keys to existing ONPOINT payroll masters idempotently.
-do $
-begin
   if not exists (select 1 from pg_constraint where conname = 'project_order_payroll_sources_period_fk') then
     alter table public.project_order_payroll_sources
       add constraint project_order_payroll_sources_period_fk
