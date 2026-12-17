@@ -595,7 +595,8 @@ begin
     join public.community_deposit_items d on d.deposit_item_id=ii.deposit_item_id
     where ii.invoice_id=r.invoice_id;
 
-    if v_invoice_count>0 and v_complete_count=v_invoice_count and v_hpp>0 then
+    if v_invoice_count>0 and v_complete_count=v_invoice_count and v_hpp>0
+       and v_fabric+v_sew<=v_hpp+0.01 then
       v_other:=greatest(v_hpp-v_fabric-v_sew,0);
       v_lines:=jsonb_build_array(
         jsonb_build_object('account_code','5100','debit',v_fabric,'credit',0,'description','HPP bahan komunitas'),
@@ -611,7 +612,7 @@ begin
       v_created:=v_created+1;
     else
       v_skipped_count:=v_skipped_count+1;
-      if v_skipped_count<=50 then v_skipped:=v_skipped||jsonb_build_array(jsonb_build_object('source','community_invoice_cogs','id',r.invoice_id,'reason','Snapshot HPP invoice komunitas belum lengkap; HPP belum diposting. Lengkapi HPP lalu sinkronkan ulang.')); end if;
+      if v_skipped_count<=50 then v_skipped:=v_skipped||jsonb_build_array(jsonb_build_object('source','community_invoice_cogs','id',r.invoice_id,'reason',case when v_complete_count<>v_invoice_count or v_invoice_count=0 then 'Snapshot HPP invoice komunitas belum lengkap; HPP belum diposting. Lengkapi HPP lalu sinkronkan ulang.' else 'Rincian HPP bahan dan jahit melebihi total HPP snapshot; periksa snapshot sebelum sinkronisasi ulang.' end)); end if;
     end if;
   end loop;
 
@@ -728,7 +729,8 @@ begin
     from public.order_item_hpp_snapshots
     where order_id=r.order_id;
 
-    if v_item_count>0 and v_snapshot_count=v_item_count and v_hpp>0 then
+    if v_item_count>0 and v_snapshot_count=v_item_count and v_hpp>0
+       and v_fabric+v_sew<=v_hpp+0.01 then
       v_other:=greatest(v_hpp-v_fabric-v_sew,0);
       v_lines:=jsonb_build_array(
         jsonb_build_object('account_code','5100','debit',v_fabric,'credit',0,'description','HPP bahan baku'),
@@ -744,7 +746,7 @@ begin
       v_created:=v_created+1;
     else
       v_skipped_count:=v_skipped_count+1;
-      if v_skipped_count<=50 then v_skipped:=v_skipped||jsonb_build_array(jsonb_build_object('source','order_cogs','id',r.order_id,'reason','Snapshot HPP order belum lengkap; HPP belum diposting. Lengkapi HPP lalu sinkronkan ulang.')); end if;
+      if v_skipped_count<=50 then v_skipped:=v_skipped||jsonb_build_array(jsonb_build_object('source','order_cogs','id',r.order_id,'reason',case when v_snapshot_count<>v_item_count or v_item_count=0 then 'Snapshot HPP order belum lengkap; HPP belum diposting. Lengkapi HPP lalu sinkronkan ulang.' else 'Rincian HPP bahan dan jahit melebihi total HPP snapshot; periksa snapshot sebelum sinkronisasi ulang.' end)); end if;
     end if;
   end loop;
 
