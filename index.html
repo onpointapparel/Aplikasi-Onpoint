@@ -3221,7 +3221,7 @@
             return ({asset:'Aset',liability:'Liabilitas',equity:'Ekuitas',revenue:'Pendapatan',cogs:'HPP',expense:'Beban Operasional',other_income:'Pendapatan Lain-lain',other_expense:'Beban Lain-lain'})[value]||value||'-';
         }
         function accountingSourceLabel(value){
-            return ({manual:'Jurnal Manual',opening_balance:'Saldo Awal',order_revenue:'Pendapatan Order',order_cogs:'HPP Order',customer_payment:'Pembayaran Order',expense:'Pengeluaran',payroll:'Akrual Upah',payroll_payment:'Pembayaran Upah',community_invoice:'Pendapatan Komunitas',community_invoice_cogs:'HPP Komunitas',community_invoice_payment:'Pembayaran Invoice Komunitas',adjustment:'Penyesuaian',reversal:'Jurnal Pembalik'})[value]||value||'-';
+            return ({manual:'Jurnal Manual',opening_balance:'Saldo Awal',year_end_closing:'Penutupan Tahun Buku',order_revenue:'Pendapatan Order',order_cogs:'HPP Order',customer_payment:'Pembayaran Order',expense:'Pengeluaran',payroll:'Akrual Upah',payroll_payment:'Pembayaran Upah',community_invoice:'Pendapatan Komunitas',community_invoice_cogs:'HPP Komunitas',community_invoice_payment:'Pembayaran Invoice Komunitas',adjustment:'Penyesuaian',reversal:'Jurnal Pembalik'})[value]||value||'-';
         }
         async function accountingLoadAccounts(){
             const {data,error}=await supabaseClient.from('financial_accounts').select('account_code,account_name,account_type,parent_code,is_active').eq('is_active',true).order('account_code');
@@ -3467,7 +3467,7 @@
             const selectedYear=(document.getElementById('accounting-end-date')?.value||'2027-12-31').slice(0,4);
             const yearInput=prompt('Tahun buku yang akan ditutup (contoh: 2027):',selectedYear);
             if(yearInput===null)return;
-            if(!/^\\d{4}$/.test(yearInput)||Number(yearInput)<2027){showToast('Tahun buku tidak valid. Pembukuan resmi dimulai 2027.','error');return;}
+            if(!/^\d{4}$/.test(yearInput)||Number(yearInput)<2027){showToast('Tahun buku tidak valid. Pembukuan resmi dimulai 2027.','error');return;}
             const confirmed=confirm('Tutup tahun buku '+yearInput+'? Sistem akan memindahkan saldo laba/rugi akun sementara ke Saldo Laba (3300). Penutupan tahun tidak dapat dibuka kembali. Pastikan seluruh transaksi dan HPP sudah disinkronkan serta diperiksa.');
             if(!confirmed)return;
             const note=prompt('Catatan penutupan tahun buku (opsional):','');
