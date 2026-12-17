@@ -1837,10 +1837,10 @@
          * Auth: Supabase Auth (email/password)
          * UI login tetap memilih ROLE, email tidak ditampilkan.
          * =======================================================*/
-        // FEATURE PREVIEW ONLY: connected to ONPOINT Production for controlled owner testing.
-        // Main branch and Production deployment configuration are not modified.
-        const SUPABASE_URL = 'https://feuycibgkdiyzvrvltbc.supabase.co';
-        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_TqQ1aiV1c66AdZQpVPzI4w_MKgPDoam';
+        // FEATURE PREVIEW ONLY: connected to the isolated konveksi-management-system-dev Supabase project.
+        // Never use this branch to write to ONPOINT Production.
+        const SUPABASE_URL = 'https://dugpkhguktgbmpnlzpfi.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_AHRjCl-pEDe7hVj_yZiALQ__PmQJ784';
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
             auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
         });
@@ -8363,4 +8363,3 @@ async function openPieceworkCompletionModal() {
     <script src="hpp-management.js"></script>
 </body>
 </html>
-
