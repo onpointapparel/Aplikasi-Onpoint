@@ -50,7 +50,7 @@ alter table public.financial_journals
     source_type in (
       'manual','opening_balance','order_revenue','order_cogs','customer_payment','expense',
       'payroll','payroll_payment','community_invoice','community_invoice_cogs','community_invoice_payment',
-      'inventory','fixed_asset','adjustment','reversal'
+      'inventory','fixed_asset','adjustment','reversal','year_end_closing'
     )
   );
 
@@ -320,6 +320,128 @@ $$;
 revoke all on function public.financial_create_journal(date,text,text,text,jsonb,text) from public,anon;
 grant execute on function public.financial_create_journal(date,text,text,text,jsonb,text) to authenticated;
 
+create or replace function public.financial_close_fiscal_year(
+  p_year integer,
+  p_notes text default null
+)
+returns jsonb
+language plpgsql
+set search_path = public, auth, pg_temp
+as $
+declare
+  v_start date;
+  v_end date;
+  v_net_debit numeric(18,2):=0;
+  v_net_profit numeric(18,2):=0;
+  v_lines jsonb:='[]'::jsonb;
+  v_journal_id uuid;
+  v_closure_id uuid;
+  v_description text;
+begin
+  if not exists(
+    select 1 from public.users u
+    where u.auth_user_id=auth.uid() and lower(u.role)='owner' and u.active=true
+  ) then
+    raise exception 'Hanya Owner yang dapat menutup tahun buku.';
+  end if;
+  if p_year is null or p_year<2027 then
+    raise exception 'Tahun buku resmi dimulai pada 2027.';
+  end if;
+  v_start:=make_date(p_year,1,1);
+  v_end:=make_date(p_year,12,31);
+  if v_end>(now() at time zone 'Asia/Jakarta')::date then
+    raise exception 'Tahun buku belum berakhir. Penutupan hanya dapat dilakukan setelah 31 Desember tahun tersebut.';
+  end if;
+  if p_year>2027 and not exists(
+    select 1 from public.financial_period_closures c
+    where c.closure_type='fiscal_year' and c.status='closed'
+      and c.period_start=make_date(p_year-1,1,1)
+      and c.period_end=make_date(p_year-1,12,31)
+  ) then
+    raise exception 'Tutup tahun buku sebelumnya terlebih dahulu agar saldo laba tidak terakumulasi ganda.';
+  end if;
+  if exists(
+    select 1 from public.financial_period_closures c
+    where c.closure_type='fiscal_year' and c.period_start=v_start
+  ) then
+    raise exception 'Tahun buku ini sudah pernah ditutup.';
+  end if;
+  if exists(
+    select 1 from public.financial_period_closures c
+    where c.status='closed' and v_end between c.period_start and c.period_end
+  ) then
+    raise exception 'Tanggal 31 Desember masih berada dalam periode yang terkunci. Buka kembali periode Desember sebelum menjalankan penutupan tahun.';
+  end if;
+  if exists(
+    select 1 from public.financial_journals j
+    where j.status='draft' and j.journal_date between v_start and v_end
+  ) then
+    raise exception 'Masih ada jurnal draft pada tahun buku ini. Selesaikan atau batalkan sebelum penutupan.';
+  end if;
+
+  select coalesce(sum(l.debit-l.credit),0)
+    into v_net_debit
+  from public.financial_journals j
+  join public.financial_journal_lines l on l.journal_id=j.journal_id
+  join public.financial_accounts a on a.account_id=l.account_id
+  where j.status='posted'
+    and j.journal_date between v_start and v_end
+    and a.account_type in ('revenue','other_income','cogs','expense','other_expense');
+  v_net_profit:=-v_net_debit;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'account_code',x.account_code,
+    'description','Penutupan saldo akun sementara tahun '||p_year,
+    'debit',greatest(-x.net_debit,0),
+    'credit',greatest(x.net_debit,0)
+  ) order by x.account_code),'[]'::jsonb)
+  into v_lines
+  from (
+    select a.account_code,coalesce(sum(l.debit-l.credit),0) net_debit
+    from public.financial_accounts a
+    join public.financial_journals j on j.status='posted' and j.journal_date between v_start and v_end
+    join public.financial_journal_lines l on l.journal_id=j.journal_id and l.account_id=a.account_id
+    where a.account_type in ('revenue','other_income','cogs','expense','other_expense')
+      and not exists(select 1 from public.financial_accounts child where child.parent_code=a.account_code)
+    group by a.account_code
+    having abs(sum(l.debit-l.credit))>0.005
+  ) x;
+
+  if abs(v_net_profit)>0.005 then
+    v_lines:=v_lines||jsonb_build_array(jsonb_build_object(
+      'account_code','3300',
+      'description','Pemindahan laba/rugi bersih tahun buku '||p_year,
+      'debit',greatest(-v_net_profit,0),
+      'credit',greatest(v_net_profit,0)
+    ));
+  end if;
+
+  if jsonb_array_length(v_lines)>0 then
+    v_description:='Jurnal penutupan tahun buku '||p_year;
+    v_journal_id:=public.financial_create_journal(
+      v_end,v_description,'year_end_closing','YEAR-END-'||p_year,v_lines,'posted'
+    );
+  end if;
+
+  insert into public.financial_period_closures(
+    period_start,period_end,closure_type,notes,closed_by
+  ) values (
+    v_start,v_end,'fiscal_year',nullif(trim(coalesce(p_notes,'')),''),auth.uid()
+  ) returning closure_id into v_closure_id;
+
+  return jsonb_build_object(
+    'closure_id',v_closure_id,
+    'closing_journal_id',v_journal_id,
+    'fiscal_year',p_year,
+    'net_profit_transferred',v_net_profit,
+    'closing_journal_created',v_journal_id is not null
+  );
+end;
+$;
+
+revoke all on function public.financial_close_fiscal_year(integer,text) from public,anon;
+grant execute on function public.financial_close_fiscal_year(integer,text) to authenticated;
+
 create or replace function public.financial_close_period(
   p_period_start date,
   p_period_end date,
@@ -364,6 +486,9 @@ begin
   end if;
   if length(trim(coalesce(p_reason,'')))=0 then
     raise exception 'Alasan pembukaan periode wajib diisi.';
+  end if;
+  if exists(select 1 from public.financial_period_closures where closure_id=p_closure_id and closure_type='fiscal_year') then
+    raise exception 'Tahun buku yang sudah ditutup tidak dapat dibuka kembali. Koreksi dilakukan melalui jurnal penyesuaian pada periode berikutnya.';
   end if;
   update public.financial_period_closures
   set status='reopened',notes=concat_ws(E'\n',notes,'Dibuka kembali: '||trim(p_reason)),
@@ -932,7 +1057,8 @@ begin
       case when account_type in ('revenue','other_income') then sum(credit-debit)
            else sum(debit-credit) end amount
     from period_lines
-    where account_type in ('revenue','cogs','expense','other_income','other_expense')
+    where source_type<>'year_end_closing'
+      and account_type in ('revenue','cogs','expense','other_income','other_expense')
     group by account_code,account_name,account_type
   ),
   tb as (
@@ -963,6 +1089,7 @@ begin
            else 0 end
     ),0) value
     from asof_lines
+    where source_type<>'year_end_closing'
   ),
   cash as (
     select account_code,account_name,
