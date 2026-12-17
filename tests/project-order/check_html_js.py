@@ -334,6 +334,7 @@ financial_contracts = {
     "annual close is protected from reopening": "Tahun buku yang sudah ditutup tidak dapat dibuka kembali",
     "annual closing journal has a dedicated source type": "'year_end_closing'",
     "profit and loss excludes closing journals": "where source_type<>'year_end_closing'",
+    "balance sheet net income includes closing offsets": "    from asof_lines\n  ),\n  cash as (",
     "closed periods block posting": "Periode keuangan sudah ditutup",
 }
 for description, needle in financial_contracts.items():
