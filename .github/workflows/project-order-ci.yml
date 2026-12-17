@@ -5,9 +5,11 @@ on:
       - main
       - release/onpoint-unified-2026-12-14
       - feature/shared-production-rates
+      - feature/project-order-hpp-snapshots
   pull_request:
     branches:
       - main
+      - feature/hpp-dtf-area-atomic-save-v2
   workflow_dispatch:
 
 permissions:
@@ -26,3 +28,41 @@ jobs:
         run: python3 tests/project-order/check_html_js.py
       - name: Check HPP module JavaScript
         run: node --check hpp-management.js
+
+  sql-grammar-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PostgreSQL SQL parser
+        run: python -m pip install --disable-pip-version-check pglast
+      - name: Parse Project Order migrations
+        run: python tests/project-order/check_project_order_sql.py
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: onpoint_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d onpoint_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Apply synthetic baseline and Project Order migrations, then test
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d onpoint_test -v ON_ERROR_STOP=1 -f tests/project-order/postgres_integration.sql
