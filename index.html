@@ -3468,7 +3468,7 @@
             const yearInput=prompt('Tahun buku yang akan ditutup (contoh: 2027):',selectedYear);
             if(yearInput===null)return;
             if(!/^\d{4}$/.test(yearInput)||Number(yearInput)<2027){showToast('Tahun buku tidak valid. Pembukuan resmi dimulai 2027.','error');return;}
-            const confirmed=confirm('Tutup tahun buku '+yearInput+'? Sistem akan memindahkan saldo laba/rugi akun sementara ke Saldo Laba (3300). Penutupan tahun tidak dapat dibuka kembali. Pastikan seluruh transaksi dan HPP sudah disinkronkan serta diperiksa.');
+            const confirmed=confirm('Tutup tahun buku '+yearInput+'? Sistem akan memindahkan saldo laba/rugi akun sementara ke Saldo Laba (3300). Penutupan tahun tidak dapat dibuka kembali. Pastikan saldo awal sudah diposting serta seluruh transaksi dan HPP sudah disinkronkan dan diperiksa.');
             if(!confirmed)return;
             const note=prompt('Catatan penutupan tahun buku (opsional):','');
             if(note===null)return;
