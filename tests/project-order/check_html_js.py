@@ -334,6 +334,8 @@ financial_contracts = {
     "annual close requires a posted opening balance": "Saldo awal per 31 Desember 2026 harus diposting",
     "annual close is protected from reopening": "Tahun buku yang sudah ditutup tidak dapat dibuka kembali",
     "annual closing journal has a dedicated source type": "'year_end_closing'",
+    "annual closing journal cannot be created through generic journal RPC": "Jurnal penutupan tahun hanya dapat dibuat melalui proses Tutup Tahun Buku.",
+    "period closure distinguishes fiscal-year locks": "add column if not exists closure_type text not null default 'period'",
     "profit and loss excludes closing journals": "where source_type<>'year_end_closing'",
     "balance sheet net income includes closing offsets": "    from asof_lines\n  ),\n  cash as (",
     "closed periods block posting": "Periode keuangan sudah ditutup",
