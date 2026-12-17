@@ -997,6 +997,7 @@
                         <button onclick="accountingOpenJournal('manual')" class="bg-slate-900 text-white rounded-xl px-3 py-2.5 text-xs font-bold"><i class="fa-solid fa-plus mr-1"></i>Jurnal Umum</button>
                         <button onclick="accountingOpenJournal('opening_balance')" class="bg-indigo-600 text-white rounded-xl px-3 py-2.5 text-xs font-bold"><i class="fa-solid fa-scale-balanced mr-1"></i>Saldo Awal</button>
                         <button onclick="accountingClosePeriod()" class="border rounded-xl px-3 py-2.5 text-xs font-bold">Tutup Periode</button>
+                        <button onclick="accountingCloseFiscalYear()" class="border border-amber-300 text-amber-800 rounded-xl px-3 py-2.5 text-xs font-bold">Tutup Tahun Buku</button>
                     </div>
                 </div>
                 <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
@@ -3459,6 +3460,24 @@
                 const {error}=await supabaseClient.rpc('financial_close_period',{p_period_start:start,p_period_end:end,p_notes:note});
                 if(error)throw sbError(error,'Periode gagal ditutup.');
                 showToast('Periode berhasil ditutup.','success');await accountingLoadReports();
+            }catch(err){showToast(err.message,'error');}
+        }
+
+        async function accountingCloseFiscalYear(){
+            const selectedYear=(document.getElementById('accounting-end-date')?.value||'2027-12-31').slice(0,4);
+            const yearInput=prompt('Tahun buku yang akan ditutup (contoh: 2027):',selectedYear);
+            if(yearInput===null)return;
+            if(!/^\\d{4}$/.test(yearInput)||Number(yearInput)<2027){showToast('Tahun buku tidak valid. Pembukuan resmi dimulai 2027.','error');return;}
+            const confirmed=confirm('Tutup tahun buku '+yearInput+'? Sistem akan memindahkan saldo laba/rugi akun sementara ke Saldo Laba (3300). Penutupan tahun tidak dapat dibuka kembali. Pastikan seluruh transaksi dan HPP sudah disinkronkan serta diperiksa.');
+            if(!confirmed)return;
+            const note=prompt('Catatan penutupan tahun buku (opsional):','');
+            if(note===null)return;
+            try{
+                const {data,error}=await supabaseClient.rpc('financial_close_fiscal_year',{p_year:Number(yearInput),p_notes:note});
+                if(error)throw sbError(error,'Tahun buku gagal ditutup.');
+                const amount=accountingMoney(data?.net_profit_transferred||0);
+                showToast((data?.closing_journal_created?'Jurnal penutupan berhasil dibuat. ':'Tidak ada saldo laba/rugi yang perlu dipindahkan. ')+'Nilai dipindahkan ke Saldo Laba: '+amount+'.','success');
+                await accountingLoadReports();
             }catch(err){showToast(err.message,'error');}
         }
 
