@@ -323,6 +323,8 @@ finance_ui_contracts = {
     "official reports use the financial report RPC": "financial_get_reports",
     "financial reports provide monthly, quarterly, annual and custom periods": "accountingApplyPeriodPreset()",
     "financial reports compare the previous period": "accountingComparisonMetric(t.revenue,comparison.revenue)",
+    "comparison does not include periods before official opening": "candidate.end>='2027-01-01'",
+    "financial notes can be exported": "rows=[\n                    ['Periode laporan'";
     "financial reports include notes to financial statements": "Catatan atas Laporan Keuangan",
     "financial notes disclose inventory valuation limitation": "belum menyimpan nilai pembelian dan kartu mutasi persediaan",
     "manual journal UI posts balanced journal": "accountingSaveJournal(event)",
