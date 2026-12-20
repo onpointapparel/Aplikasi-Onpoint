@@ -2249,6 +2249,12 @@
                     const isBonus = x.bonus === true || x.bonus === 'true';
                     const qty = Number(x.qty || 0);
                     const price = isBonus ? 0 : Number(x.price || 0);
+                    const rawDesigns = Array.isArray(x.dtfDesigns) ? x.dtfDesigns : (Array.isArray(x.dtf_designs) ? x.dtf_designs : []);
+                    const dtfDesigns = rawDesigns.map((d, designIndex) => ({
+                        position: String(d?.position || d?.name || ('Posisi ' + (designIndex + 1))).trim(),
+                        width_cm: Number.parseFloat(d?.width_cm ?? d?.width ?? ''),
+                        height_cm: Number.parseFloat(d?.height_cm ?? d?.height ?? '')
+                    })).filter(d => Number.isFinite(d.width_cm) && d.width_cm > 0 && Number.isFinite(d.height_cm) && d.height_cm > 0);
                     return {
                         item_id: `${orderId}-ITEM-${i+1}`,
                         order_id: orderId,
@@ -2259,9 +2265,13 @@
                         price,
                         subtotal: qty * price,
                         bonus: isBonus,
-                        dtf_designs: Array.isArray(x.dtfDesigns) ? x.dtfDesigns : []
+                        dtf_designs: dtfDesigns
                     };
                 });
+                if (String(orderPayload.sablon || '').toLowerCase().includes('dtf') &&
+                    itemRows.some(item => item.qty > 0 && item.dtf_designs.length === 0)) {
+                    throw new Error('Penyimpanan dibatalkan: dimensi DTF tidak ikut terbawa ke proses cloud. Data form dipertahankan; periksa kembali lebar dan tinggi desain.');
+                }
 
                 const [existingOrderResult, existingItemsResult] = await Promise.all([
                     supabaseClient.from('orders')
@@ -4102,11 +4112,13 @@
             e.preventDefault();
             const sizes = [];
             document.querySelectorAll('#sizes-container > div').forEach(row => {
-                const dtfDesigns = [...row.querySelectorAll('.dtf-position-row')].map(positionRow => {
-                    const width = Number(positionRow.querySelector('.dtf-width')?.value);
-                    const height = Number(positionRow.querySelector('.dtf-height')?.value);
+                const dtfDesigns = Array.from(row.querySelectorAll('.dtf-design-list .dtf-position-row')).map(positionRow => {
+                    const widthInput = positionRow.querySelector('input.dtf-width');
+                    const heightInput = positionRow.querySelector('input.dtf-height');
+                    const width = Number.parseFloat(widthInput?.value ?? '');
+                    const height = Number.parseFloat(heightInput?.value ?? '');
                     return {
-                        position: String(positionRow.querySelector('.dtf-position')?.value || 'Lainnya').trim(),
+                        position: String(positionRow.querySelector('select.dtf-position')?.value || 'Lainnya').trim(),
                         width_cm: Number.isFinite(width) ? width : 0,
                         height_cm: Number.isFinite(height) ? height : 0
                     };
