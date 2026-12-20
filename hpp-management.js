@@ -41,7 +41,7 @@
       supabaseClient.from('hpp_material_rates').select('*').order('material_name'),
       supabaseClient.from('hpp_size_consumption').select('*, hpp_material_rates(material_name,price_per_kg,waste_percent)').order('category').order('size'),
       supabaseClient.from('hpp_cost_rules').select('*').order('cost_component').order('application_type'),
-      supabaseClient.from('hpp_dtf_master').select('*').eq('singleton_id',1).maybeSingle()
+      supabaseClient.from('hpp_dtf_master').select('*').maybeSingle()
     ]);
     const err = m.error || c.error || r.error || d.error;
     if(err) throw err;
