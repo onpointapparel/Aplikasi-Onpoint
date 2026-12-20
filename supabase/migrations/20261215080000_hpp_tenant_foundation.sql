@@ -252,6 +252,6 @@ begin
       references public.hpp_material_rates (tenant_id, material_id)
       on update cascade on delete restrict;
   end if;
-end $;
+end $block$;
 
 commit;
