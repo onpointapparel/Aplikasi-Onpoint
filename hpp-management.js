@@ -164,11 +164,19 @@
   }
   async function addConsumption(e) {
     e.preventDefault(); if(!ownerOnly()) return;
-    const data={product_group:'Kaos',material_id:$('hpp-cons-material').value,category:$('hpp-cons-category').value,size:$('hpp-cons-size').value,sleeve:$('hpp-cons-sleeve').value,kg_per_piece:Number($('hpp-cons-kg').value||0),updated_at:new Date().toISOString()};
-    if(!data.material_id || data.kg_per_piece<=0) return status('Pilih bahan dan masukkan konsumsi kg per pcs lebih dari nol.',true);
-    const {error}=await supabaseClient.from('hpp_size_consumption').upsert(data,{onConflict:'product_group,material_id,category,size,sleeve'});
+    const materialId=$('hpp-cons-material')?.value;
+    const kgPerPiece=Number($('hpp-cons-kg')?.value||0);
+    if(!materialId || !Number.isFinite(kgPerPiece) || kgPerPiece<=0) return status('Pilih bahan dan masukkan konsumsi kg per pcs lebih dari nol.',true);
+
+    // The unique key is tenant-scoped; include the active tenant in the upsert conflict target.
+    const {data:tenantId,error:tenantError}=await supabaseClient.rpc('app_current_tenant_id');
+    if(tenantError) throw tenantError;
+    if(!tenantId) return status('Tenant aktif tidak ditemukan. Silakan login ulang sebagai Owner Staging.',true);
+    const data={tenant_id:tenantId,product_group:'Kaos',material_id:materialId,category:$('hpp-cons-category').value,size:$('hpp-cons-size').value,sleeve:$('hpp-cons-sleeve').value,kg_per_piece:kgPerPiece,active:true,updated_at:new Date().toISOString()};
+    const {error}=await supabaseClient.from('hpp_size_consumption').upsert(data,{onConflict:'tenant_id,product_group,material_id,category,size,sleeve'});
     if(error) throw error;
     $('hpp-cons-kg').value=''; await load();
+    status('Konsumsi kain per ukuran berhasil disimpan.');
   }
   async function addRule(e) {
     e.preventDefault(); if(!ownerOnly()) return;
