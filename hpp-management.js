@@ -321,12 +321,11 @@
   }
   async function saveDtfMaster(e) {
     e.preventDefault(); if(!ownerOnly()) return;
-    const data={singleton_id:1,price_per_meter:Number($('hpp-dtf-price').value),roll_width_cm:Number($('hpp-dtf-width').value),efficiency_percent:Number($('hpp-dtf-efficiency').value),active:false,updated_at:new Date().toISOString()};
+    const data={price_per_meter:Number($('hpp-dtf-price').value),roll_width_cm:Number($('hpp-dtf-width').value),efficiency_percent:Number($('hpp-dtf-efficiency').value),active:true,updated_at:new Date().toISOString()};
     if(!Number.isFinite(data.price_per_meter)||data.price_per_meter<0) return status('Harga maklon DTF tidak valid.',true);
     if(!Number.isFinite(data.roll_width_cm)||data.roll_width_cm<=0) return status('Lebar roll DTF harus diisi sesuai ukuran vendor.',true);
     if(!Number.isFinite(data.efficiency_percent)||data.efficiency_percent<=0||data.efficiency_percent>100) return status('Efisiensi DTF harus dikonfirmasi dan berada di atas 0 sampai maksimal 100%.',true);
-    data.active=true;
-    const {error}=await supabaseClient.from('hpp_dtf_master').upsert(data,{onConflict:'singleton_id'});
+    const {error}=await supabaseClient.from('hpp_dtf_master').upsert(data,{onConflict:'tenant_id'});
     if(error) throw error;
     await load();
     status('Master DTF tersimpan. Perubahan hanya berlaku untuk perhitungan pesanan baru.');
