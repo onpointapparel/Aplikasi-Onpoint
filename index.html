@@ -4102,20 +4102,31 @@
             e.preventDefault();
             const sizes = [];
             document.querySelectorAll('#sizes-container > div').forEach(row => {
+                const dtfDesigns = [...row.querySelectorAll('.dtf-position-row')].map(positionRow => {
+                    const width = Number(positionRow.querySelector('.dtf-width')?.value);
+                    const height = Number(positionRow.querySelector('.dtf-height')?.value);
+                    return {
+                        position: String(positionRow.querySelector('.dtf-position')?.value || 'Lainnya').trim(),
+                        width_cm: Number.isFinite(width) ? width : 0,
+                        height_cm: Number.isFinite(height) ? height : 0
+                    };
+                }).filter(d => d.width_cm > 0 && d.height_cm > 0);
                 sizes.push({
                     category: row.querySelector('.size-category')?.value || 'Dewasa',
                     sleeve: normalizeSleeveValue(row.querySelector('.sleeve-val')?.value),
-                    size: row.querySelector('.size-val').value,
-                    qty: Number(row.querySelector('.qty-val').value || 0),
-                    price: Number(row.querySelector('.price-val').value || 0),
+                    size: row.querySelector('.size-val')?.value || '',
+                    qty: Number(row.querySelector('.qty-val')?.value || 0),
+                    price: Number(row.querySelector('.price-val')?.value || 0),
                     bonus: !!row.querySelector('.bonus-val')?.checked,
-                    dtfDesigns: [...row.querySelectorAll('.dtf-position-row')].map(positionRow => ({
-                        position: positionRow.querySelector('.dtf-position')?.value || 'Lainnya',
-                        width_cm: Number(positionRow.querySelector('.dtf-width')?.value || 0),
-                        height_cm: Number(positionRow.querySelector('.dtf-height')?.value || 0)
-                    })).filter(d => d.width_cm > 0 && d.height_cm > 0)
+                    dtfDesigns
                 });
             });
+
+            const isDtfOrder = document.getElementById('ord-sablon')?.value === 'Sablon DTF';
+            if (isDtfOrder && sizes.some(item => !item.dtfDesigns.length)) {
+                showToast('Dimensi DTF belum lengkap. Isi lebar dan tinggi minimal satu posisi pada setiap baris ukuran sebelum menyimpan.', 'error');
+                return;
+            }
 
             const totalQty = sizes.reduce((s, i) => s + i.qty, 0);
             const totalPrice = sizes.reduce((s, i) => s + (i.qty * i.price), 0);
@@ -4186,21 +4197,29 @@
                 appData.orders.unshift(orderObj);
             }
 
-            // Simpan lokal lebih dahulu agar form tidak menunggu server.
+            // Simpan lokal sebagai cadangan, lalu tunggu konfirmasi Supabase sebelum
+            // menampilkan invoice / meninggalkan form. Ini mencegah data DTF hilang
+            // ketika pengguna membuka kembali order sebelum sinkronisasi selesai.
             saveLocalState();
-            saveOrderToCloud(orderObj);
-            saveCustomerToCloud({
-                id: 'CUS-' + String(orderObj.phone || orderObj.customer).replace(/\D/g, '').slice(-12),
-                name: orderObj.customer,
-                phone: orderObj.phone,
-                notes: ''
-            });
-            
-            // Generate Invoice silently or print directly
-            openPrintModal('invoice', orderObj.id);
-            
-            showToast(`Order ${orderObj.id} berhasil disimpan!`, 'success');
-            setTimeout(() => switchTab('daftar-pesanan'), 500); // switch tab after a delay to show print modal
+            try {
+                if (!isCloudConfigured() || !cloudSessionToken) {
+                    throw new Error('Koneksi Supabase atau sesi login tidak tersedia. Order tersimpan lokal, tetapi belum terkonfirmasi di cloud.');
+                }
+                const saveResult = await cloudRequest('saveOrder', { order: orderObj });
+                if (!saveResult?.ok) throw new Error('Server belum mengonfirmasi penyimpanan order.');
+                saveCustomerToCloud({
+                    id: 'CUS-' + String(orderObj.phone || orderObj.customer).replace(/\D/g, '').slice(-12),
+                    name: orderObj.customer,
+                    phone: orderObj.phone,
+                    notes: ''
+                });
+                showToast(`Order ${orderObj.id} berhasil disimpan dan dikonfirmasi di cloud!`, 'success');
+                openPrintModal('invoice', orderObj.id);
+                setTimeout(() => switchTab('daftar-pesanan'), 500);
+            } catch (err) {
+                console.error('Gagal menyimpan order ke cloud:', err);
+                showToast('Order belum terkonfirmasi di cloud: ' + (err?.message || 'Kesalahan tidak diketahui') + '. Data lokal dipertahankan; jangan buat order duplikat.', 'error');
+            }
         }
 
         function renderOrdersTable() {
