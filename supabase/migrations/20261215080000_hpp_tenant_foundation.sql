@@ -239,7 +239,7 @@ grant select, insert, update, delete on public.hpp_size_consumption to authentic
 grant select, insert, update, delete on public.hpp_dtf_master to authenticated;
 grant select, insert, update, delete on public.order_item_hpp_snapshots to authenticated;
 
-do $
+do $block$
 begin
   if not exists (
     select 1 from pg_constraint
