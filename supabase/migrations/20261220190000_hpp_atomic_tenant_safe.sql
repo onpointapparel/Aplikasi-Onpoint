@@ -230,7 +230,7 @@ begin
           v_snapshot.application_cost_per_piece,v_snapshot.packing_cost_per_piece,
           v_snapshot.overhead_cost_per_piece,v_snapshot.finishing_cost_per_piece,
           v_snapshot.accessories_cost_per_piece,v_snapshot.total_unit_hpp,v_snapshot.total_hpp,
-          v_snapshot.calculation_version,v_snapshot.calculated_at,v_snapshot.calculated_by,
+          coalesce(v_snapshot.calculation_version,'HPP-V1'),coalesce(v_snapshot.calculated_at,now()),v_snapshot.calculated_by,
           v_snapshot.fabric_waste_percent,v_snapshot.dtf_designs_snapshot,v_snapshot.dtf_total_area_cm2,
           v_snapshot.dtf_roll_width_cm,v_snapshot.dtf_price_per_meter,v_snapshot.dtf_efficiency_percent,
           v_snapshot.dtf_film_length_meter,v_snapshot.dtf_cost_per_piece
