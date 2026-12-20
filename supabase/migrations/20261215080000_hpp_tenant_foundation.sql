@@ -239,10 +239,19 @@ grant select, insert, update, delete on public.hpp_size_consumption to authentic
 grant select, insert, update, delete on public.hpp_dtf_master to authenticated;
 grant select, insert, update, delete on public.order_item_hpp_snapshots to authenticated;
 
-alter table public.orders
-  add constraint orders_tenant_material_fk
-  foreign key (tenant_id, material_id)
-  references public.hpp_material_rates (tenant_id, material_id)
-  on update cascade on delete restrict;
+do $
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'orders_tenant_material_fk'
+      and conrelid = 'public.orders'::regclass
+  ) then
+    alter table public.orders
+      add constraint orders_tenant_material_fk
+      foreign key (tenant_id, material_id)
+      references public.hpp_material_rates (tenant_id, material_id)
+      on update cascade on delete restrict;
+  end if;
+end $;
 
 commit;
