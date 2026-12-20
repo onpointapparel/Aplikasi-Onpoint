@@ -3776,7 +3776,15 @@
             const row = document.createElement('div');
             row.className = 'dtf-position-row grid grid-cols-2 sm:grid-cols-4 gap-2 items-end bg-white rounded-lg border p-2';
             const position = String(design.position || design.name || 'Dada');
-            row.innerHTML = '<label class="text-[10px] font-bold text-slate-500 col-span-2 sm:col-span-1">Posisi<select class="dtf-position w-full border rounded p-2 text-xs mt-1"><option>Dada</option><option>Punggung</option><option>Lengan Kiri</option><option>Lengan Kanan</option><option>Lainnya</option></select></label><label class="text-[10px] font-bold text-slate-500">Lebar (cm)<input class="dtf-width w-full border rounded p-2 text-xs mt-1" type="number" min="0.1" step="0.1" value="'+(Number(design.width_cm || design.width) || '')+'"></label><label class="text-[10px] font-bold text-slate-500">Tinggi (cm)<input class="dtf-height w-full border rounded p-2 text-xs mt-1" type="number" min="0.1" step="0.1" value="'+(Number(design.height_cm || design.height) || '')+'"></label><button type="button" class="text-rose-600 text-xs font-bold p-2">Hapus</button>';
+            const widthValue = design.width_cm ?? design.width ?? '';
+            const heightValue = design.height_cm ?? design.height ?? '';
+            row.innerHTML = '<label class="text-[11px] font-bold text-slate-700 col-span-2 sm:col-span-1">Posisi<select class="dtf-position w-full border border-slate-300 bg-white text-slate-900 rounded-lg p-2.5 text-sm mt-1 focus:ring-2 focus:ring-brand-500 focus:border-brand-500"><option>Dada</option><option>Punggung</option><option>Lengan Kiri</option><option>Lengan Kanan</option><option>Lainnya</option></select></label><label class="text-[11px] font-bold text-slate-700">Lebar (cm)<input class="dtf-width w-full border border-slate-300 bg-white text-slate-900 rounded-lg p-2.5 text-sm mt-1 focus:ring-2 focus:ring-brand-500 focus:border-brand-500" type="number" min="0.1" step="0.1" inputmode="decimal" autocomplete="off" aria-label="Lebar desain DTF dalam cm" value="'+(widthValue === '' ? '' : String(widthValue))+'"></label><label class="text-[11px] font-bold text-slate-700">Tinggi (cm)<input class="dtf-height w-full border border-slate-300 bg-white text-slate-900 rounded-lg p-2.5 text-sm mt-1 focus:ring-2 focus:ring-brand-500 focus:border-brand-500" type="number" min="0.1" step="0.1" inputmode="decimal" autocomplete="off" aria-label="Tinggi desain DTF dalam cm" value="'+(heightValue === '' ? '' : String(heightValue))+'"></label><button type="button" class="text-rose-600 text-xs font-bold p-2">Hapus</button>';
+            row.querySelectorAll('input,select').forEach(el => {
+                el.disabled = false;
+                el.readOnly = false;
+                el.style.opacity = '1';
+                el.style.pointerEvents = 'auto';
+            });
             const select = row.querySelector('.dtf-position');
             if (!Array.from(select.options).some(o => o.value === position)) select.value = 'Lainnya'; else select.value = position;
             row.querySelector('button').addEventListener('click', () => { row.remove(); calculateOrderTotal(); });
@@ -4112,15 +4120,18 @@
             e.preventDefault();
             const sizes = [];
             document.querySelectorAll('#sizes-container > div').forEach(row => {
-                const dtfDesigns = Array.from(row.querySelectorAll('.dtf-design-list .dtf-position-row')).map(positionRow => {
-                    const widthInput = positionRow.querySelector('input.dtf-width');
-                    const heightInput = positionRow.querySelector('input.dtf-height');
-                    const width = Number.parseFloat(widthInput?.value ?? '');
-                    const height = Number.parseFloat(heightInput?.value ?? '');
+                const dtfDesigns = Array.from(row.querySelectorAll('.dtf-position-row')).map(positionRow => {
+                    const widthInput = positionRow.querySelector('.dtf-width');
+                    const heightInput = positionRow.querySelector('.dtf-height');
+                    const parseDimension = input => {
+                        const raw = String(input?.value ?? '').trim().replace(',', '.');
+                        const parsed = Number.parseFloat(raw);
+                        return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+                    };
                     return {
-                        position: String(positionRow.querySelector('select.dtf-position')?.value || 'Lainnya').trim(),
-                        width_cm: Number.isFinite(width) ? width : 0,
-                        height_cm: Number.isFinite(height) ? height : 0
+                        position: String(positionRow.querySelector('.dtf-position')?.value || 'Lainnya').trim(),
+                        width_cm: parseDimension(widthInput),
+                        height_cm: parseDimension(heightInput)
                     };
                 }).filter(d => d.width_cm > 0 && d.height_cm > 0);
                 sizes.push({
