@@ -108,8 +108,9 @@ begin
     raise exception 'RPC ini hanya untuk order reguler.';
   end if;
   v_order.order_type := 'REGULAR';
-  -- Never trust tenant_id supplied by the browser.
+  -- Never trust tenant_id supplied by the browser; tolerate absent optional color input.
   v_order.tenant_id := v_tenant_id;
+  v_order.color := coalesce(v_order.color, '');
 
   select o.order_type into v_existing_order_type
   from public.orders o
