@@ -223,17 +223,17 @@ begin
           fabric_waste_percent,dtf_designs_snapshot,dtf_total_area_cm2,dtf_roll_width_cm,
           dtf_price_per_meter,dtf_efficiency_percent,dtf_film_length_meter,dtf_cost_per_piece
         ) values (
-          v_snapshot.tenant_id,v_snapshot.order_id,v_snapshot.item_id,v_snapshot.category,v_snapshot.size,
-          v_snapshot.sleeve,v_snapshot.qty,v_snapshot.material_id,v_snapshot.material_name_snapshot,
-          v_snapshot.fabric_kg_per_piece,v_snapshot.fabric_price_per_kg,v_snapshot.fabric_cost_per_piece,
-          v_snapshot.cut_cost_per_piece,v_snapshot.sew_cost_per_piece,v_snapshot.application_type,
-          v_snapshot.application_cost_per_piece,v_snapshot.packing_cost_per_piece,
-          v_snapshot.overhead_cost_per_piece,v_snapshot.finishing_cost_per_piece,
-          v_snapshot.accessories_cost_per_piece,v_snapshot.total_unit_hpp,v_snapshot.total_hpp,
+          v_snapshot.tenant_id,v_snapshot.order_id,v_snapshot.item_id,coalesce(v_snapshot.category,'Dewasa'),coalesce(v_snapshot.size,''),
+          coalesce(v_snapshot.sleeve,'Pendek'),coalesce(v_snapshot.qty,0),v_snapshot.material_id,v_snapshot.material_name_snapshot,
+          coalesce(v_snapshot.fabric_kg_per_piece,0),coalesce(v_snapshot.fabric_price_per_kg,0),coalesce(v_snapshot.fabric_cost_per_piece,0),
+          coalesce(v_snapshot.cut_cost_per_piece,0),coalesce(v_snapshot.sew_cost_per_piece,0),v_snapshot.application_type,
+          coalesce(v_snapshot.application_cost_per_piece,0),coalesce(v_snapshot.packing_cost_per_piece,0),
+          coalesce(v_snapshot.overhead_cost_per_piece,0),coalesce(v_snapshot.finishing_cost_per_piece,0),
+          coalesce(v_snapshot.accessories_cost_per_piece,0),coalesce(v_snapshot.total_unit_hpp,0),coalesce(v_snapshot.total_hpp,0),
           coalesce(v_snapshot.calculation_version,'HPP-V1'),coalesce(v_snapshot.calculated_at,now()),v_snapshot.calculated_by,
-          v_snapshot.fabric_waste_percent,v_snapshot.dtf_designs_snapshot,v_snapshot.dtf_total_area_cm2,
+          coalesce(v_snapshot.fabric_waste_percent,0),coalesce(v_snapshot.dtf_designs_snapshot,'[]'::jsonb),coalesce(v_snapshot.dtf_total_area_cm2,0),
           v_snapshot.dtf_roll_width_cm,v_snapshot.dtf_price_per_meter,v_snapshot.dtf_efficiency_percent,
-          v_snapshot.dtf_film_length_meter,v_snapshot.dtf_cost_per_piece
+          coalesce(v_snapshot.dtf_film_length_meter,0),coalesce(v_snapshot.dtf_cost_per_piece,0)
         );
       end loop;
     end if;
