@@ -271,7 +271,7 @@
       client.from('hpp_material_rates').select('*'),
       client.from('hpp_size_consumption').select('*'),
       client.from('hpp_cost_rules').select('*'),
-      client.from('hpp_dtf_master').select('*').eq('singleton_id', 1).maybeSingle()
+      client.from('hpp_dtf_master').select('*').maybeSingle()
     ]);
     const error = m.error || c.error || r.error || d.error;
     if (error) throw error;
