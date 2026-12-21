@@ -41,7 +41,7 @@
       supabaseClient.from('hpp_material_rates').select('*').order('material_name'),
       supabaseClient.from('hpp_size_consumption').select('*, hpp_material_rates(material_name,price_per_kg,waste_percent)').order('category').order('size'),
       supabaseClient.from('hpp_cost_rules').select('*').order('cost_component').order('application_type'),
-      supabaseClient.from('hpp_dtf_master').select('*').eq('singleton_id',1).maybeSingle()
+      supabaseClient.from('hpp_dtf_master').select('*').maybeSingle()
     ]);
     const err = m.error || c.error || r.error || d.error;
     if(err) throw err;
@@ -321,11 +321,12 @@
   }
   async function saveDtfMaster(e) {
     e.preventDefault(); if(!ownerOnly()) return;
-    const data={singleton_id:1,price_per_meter:Number($('hpp-dtf-price').value),roll_width_cm:Number($('hpp-dtf-width').value),efficiency_percent:Number($('hpp-dtf-efficiency').value),active:true,updated_at:new Date().toISOString()};
+    const data={price_per_meter:Number($('hpp-dtf-price').value),roll_width_cm:Number($('hpp-dtf-width').value),efficiency_percent:Number($('hpp-dtf-efficiency').value),active:true,updated_at:new Date().toISOString()};
     if(!Number.isFinite(data.price_per_meter)||data.price_per_meter<0) return status('Harga maklon DTF tidak valid.',true);
     if(!Number.isFinite(data.roll_width_cm)||data.roll_width_cm<=0) return status('Lebar roll DTF harus diisi sesuai ukuran vendor.',true);
     if(!Number.isFinite(data.efficiency_percent)||data.efficiency_percent<=0||data.efficiency_percent>100) return status('Efisiensi DTF harus di atas 0 dan maksimal 100%.',true);
-    const {error}=await supabaseClient.from('hpp_dtf_master').upsert(data,{onConflict:'singleton_id'});
+    if(!dtfMaster?.tenant_id) throw new Error('Master DTF untuk tenant aktif belum tersedia. Muat ulang konfigurasi atau hubungi Owner.');
+    const {error}=await supabaseClient.from('hpp_dtf_master').update(data).eq('tenant_id',dtfMaster.tenant_id);
     if(error) throw error;
     await load();
     status('Master DTF tersimpan. Perubahan hanya berlaku untuk perhitungan pesanan baru.');
