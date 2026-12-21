@@ -1,0 +1,2 @@
+revoke all on function public.save_project_order_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) from public, anon;
+grant execute on function public.save_project_order_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) to authenticated;
