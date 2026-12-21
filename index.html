@@ -3128,6 +3128,9 @@
                     { id: 'total-produksi', label: 'Laporan Produksi', icon: 'fa-chart-column' },
                     { id: 'hpp-management', label: 'Pengaturan HPP', icon: 'fa-calculator' }
                 ];
+                // Sistem Owner Management tidak menampilkan tombol lonceng notifikasi CS.
+                document.getElementById('nav-notification-btn')?.classList.add('hidden');
+                document.getElementById('cs-notification-panel')?.classList.add('hidden');
                 // Tombol Buat Order hanya tersedia pada sistem Owner Management.
                 document.querySelectorAll('.owner-only').forEach(el => el.classList.remove('hidden'));
                 const ownerOrderButton = document.getElementById('sidebar-owner-profile');
@@ -3143,7 +3146,7 @@
                     { id: 'crm', label: 'Data Customer', icon: 'fa-address-book' }
                 ];
                 document.querySelectorAll('.owner-only').forEach(el => el.classList.add('hidden'));
-                document.getElementById('nav-notification-btn').classList.remove('hidden');
+                document.getElementById('nav-notification-btn')?.classList.remove('hidden');
             } else { // produksi
                 document.getElementById('sidebar-owner-profile')?.classList.add('hidden');
                 tabs = [
@@ -3155,6 +3158,8 @@
                     { id: 'stok', label: 'Update Stok', icon: 'fa-boxes-stacked' }
                 ];
                 document.querySelectorAll('.owner-only').forEach(el => el.classList.add('hidden'));
+                document.getElementById('nav-notification-btn')?.classList.add('hidden');
+                document.getElementById('cs-notification-panel')?.classList.add('hidden');
             }
 
             navContainer.innerHTML = '';
@@ -8290,17 +8295,46 @@ async function openPieceworkCompletionModal() {
                 upload = await uploadMockupToCloud(pendingMockupFile, orderId);
             }
 
+            // Capture dimensi DTF di handler final (window.handleSaveOrder).
+            // Handler ini yang aktif; handler lama di atas sudah tertimpa.
+            const applicationRaw = document.getElementById('ord-sablon')?.value || '';
+            const applicationNormalized = window.ONPOINT_HPP?.normalizeApplication
+                ? window.ONPOINT_HPP.normalizeApplication(applicationRaw)
+                : String(applicationRaw).trim();
+            const isDtfOrder = applicationNormalized === 'Sablon DTF';
             const sizes = [];
-            document.querySelectorAll('#sizes-container > div').forEach(function(row) {
+            const invalidDtfInputs = [];
+            document.querySelectorAll('#sizes-container > div').forEach(function(row, rowIndex) {
+                const dtfDesigns = [...row.querySelectorAll('.dtf-position-row')].map(function(positionRow, designIndex) {
+                    const widthRaw = String(positionRow.querySelector('.dtf-width')?.value ?? '').trim();
+                    const heightRaw = String(positionRow.querySelector('.dtf-height')?.value ?? '').trim();
+                    const width = Number(widthRaw);
+                    const height = Number(heightRaw);
+                    const blank = !widthRaw && !heightRaw;
+                    const complete = !!widthRaw && !!heightRaw && Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
+                    if (!blank && !complete) invalidDtfInputs.push('Ukuran ' + (row.querySelector('.size-val')?.value || (rowIndex + 1)) + ', posisi ' + (designIndex + 1));
+                    return {
+                        position: positionRow.querySelector('.dtf-position')?.value || 'Lainnya',
+                        width_cm: complete ? width : 0,
+                        height_cm: complete ? height : 0
+                    };
+                }).filter(function(design) { return design.width_cm > 0 && design.height_cm > 0; });
                 sizes.push({
                     category: row.querySelector('.size-category')?.value || 'Dewasa',
                     sleeve: normalizeSleeveValue(row.querySelector('.sleeve-val')?.value),
-                    size: row.querySelector('.size-val').value,
-                    qty: Number(row.querySelector('.qty-val').value || 0),
-                    price: row.querySelector('.bonus-val')?.checked ? 0 : Number(row.querySelector('.price-val').value || 0),
-                    bonus: !!row.querySelector('.bonus-val')?.checked
+                    size: row.querySelector('.size-val')?.value || '',
+                    qty: Number(row.querySelector('.qty-val')?.value || 0),
+                    price: row.querySelector('.bonus-val')?.checked ? 0 : Number(row.querySelector('.price-val')?.value || 0),
+                    bonus: !!row.querySelector('.bonus-val')?.checked,
+                    dtfDesigns: isDtfOrder ? dtfDesigns : []
                 });
             });
+            if (isDtfOrder && invalidDtfInputs.length) {
+                throw new Error('Dimensi DTF belum lengkap: ' + invalidDtfInputs.join('; ') + '. Isi Lebar dan Tinggi dengan angka lebih dari 0 cm.');
+            }
+            if (isDtfOrder && sizes.some(function(item) { return item.dtfDesigns.length === 0; })) {
+                throw new Error('Dimensi DTF belum diisi. Setiap baris ukuran wajib memiliki minimal satu posisi desain dengan Lebar dan Tinggi.');
+            }
             const totalQty = sizes.reduce(function(sum, item) { return sum + item.qty; }, 0);
             const bonusQty = sizes.reduce(function(sum, item) { return sum + (item.bonus ? item.qty : 0); }, 0);
             const paidQty = totalQty - bonusQty;
