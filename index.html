@@ -625,6 +625,13 @@
                                     <span>Tambahkan Ukuran / Item</span>
                                 </button>
                             </div>
+                            <div class="mt-3">
+                                <button type="button" id="ord-check-hpp-btn" onclick="checkOrderHpp()" class="w-full sm:w-auto bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold px-5 py-3 rounded-xl transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-calculator"></i>
+                                    <span>Periksa HPP</span>
+                                </button>
+                                <div id="ord-check-hpp-result" class="hidden mt-3 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm" aria-live="polite"></div>
+                            </div>
                         </div>
 
                         <!-- KALKULATOR HPP MODAL BERDASARKAN PARAMETER KONVEKSI -->
@@ -4268,6 +4275,86 @@
             if(document.getElementById('summary-bonus-qty')) document.getElementById('summary-bonus-qty').innerText = `${summary.bonusQty} Pcs`;
             if(document.getElementById('summary-total-hpp')) document.getElementById('summary-total-hpp').innerText = 'Dihitung otomatis saat simpan';
             document.getElementById('summary-total-price').innerText = formatRp(summary.totalPrice);
+        }
+
+        async function checkOrderHpp() {
+            const button = document.getElementById('ord-check-hpp-btn');
+            const resultBox = document.getElementById('ord-check-hpp-result');
+            if (!button || !resultBox) return;
+            const original = button.innerHTML;
+            try {
+                if (!isCloudConfigured() || !cloudSessionToken || !window.ONPOINT_HPP) {
+                    throw new Error('Koneksi atau modul Master HPP belum tersedia. Silakan muat ulang aplikasi dan pastikan sesi login aktif.');
+                }
+                const oldOrderId = document.getElementById('ord-id')?.value || '';
+                const oldOrder = oldOrderId ? appData.orders.find(o => String(o.id) === String(oldOrderId)) : null;
+                const material = getOrderMaterialSelection(oldOrder);
+                const items = [];
+                document.querySelectorAll('#sizes-container > div').forEach((row, index) => {
+                    const bonus = !!row.querySelector('.bonus-val')?.checked;
+                    const dtfDesigns = Array.from(row.querySelectorAll('.dtf-position-row')).map(d => ({
+                        position: d.querySelector('.dtf-position')?.value || 'Dada',
+                        width_cm: Number(d.querySelector('.dtf-width')?.value || 0),
+                        height_cm: Number(d.querySelector('.dtf-height')?.value || 0)
+                    }));
+                    items.push({
+                        item_id: (oldOrderId || 'HPP-PREVIEW') + '-ITEM-' + (index + 1),
+                        order_id: oldOrderId || 'HPP-PREVIEW',
+                        category: row.querySelector('.size-category')?.value || 'Dewasa',
+                        sleeve: normalizeSleeveValue(row.querySelector('.sleeve-val')?.value || 'Pendek'),
+                        size: row.querySelector('.size-val')?.value || '',
+                        qty: Number(row.querySelector('.qty-val')?.value || 0),
+                        price: bonus ? 0 : Number(row.querySelector('.price-val')?.value || 0),
+                        bonus,
+                        dtfDesigns
+                    });
+                });
+                if (!items.length || items.some(x => !x.size || x.qty <= 0)) {
+                    throw new Error('Lengkapi minimal satu rincian ukuran dengan jumlah pcs yang valid.');
+                }
+                const summary = getOrderSizeSummaryFromRows();
+                const order = {
+                    id: oldOrderId || 'HPP-PREVIEW',
+                    orderType: 'REGULAR',
+                    sablon: document.getElementById('ord-sablon')?.value || '',
+                    ...material,
+                    totalQty: summary.totalQty
+                };
+                button.disabled = true;
+                button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Memeriksa HPP...</span>';
+                resultBox.classList.remove('hidden');
+                resultBox.innerHTML = '<p class="text-sky-800">Menghitung HPP berdasarkan Master Bahan, tarif produksi, dan dimensi desain DTF...</p>';
+                const hpp = await window.ONPOINT_HPP.calculateWithClient(
+                    supabaseClient, order, items,
+                    { calculatedBy: appData.currentUserName || null }
+                );
+                if (!hpp.complete) {
+                    resultBox.className = 'mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm';
+                    resultBox.innerHTML = '<b class="text-amber-800">HPP belum lengkap</b><ul class="list-disc pl-5 mt-2 text-amber-800">' +
+                        (hpp.missingInputs || []).map(x => '<li>' + escapeHtml(String(x)) + '</li>').join('') +
+                        '</ul><p class="text-xs text-amber-700 mt-2">Periksa Master HPP atau lengkapi dimensi desain DTF. Hasil pemeriksaan ini belum menyimpan order maupun jurnal.</p>';
+                    return;
+                }
+                const t = hpp.totals || {};
+                const money = n => formatRp(Number(n || 0));
+                resultBox.className = 'mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm';
+                resultBox.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2"><b class="text-emerald-800">HPP berhasil diperiksa</b><span class="text-[10px] text-emerald-700">Simulasi · belum disimpan</span></div>' +
+                    '<div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">' +
+                    '<div><p class="text-[10px] text-slate-500">Total HPP</p><b class="text-base text-slate-900">' + money(t.total) + '</b></div>' +
+                    '<div><p class="text-[10px] text-slate-500">HPP / pcs</p><b class="text-base text-slate-900">' + money(summary.totalQty ? Number(t.total || 0) / summary.totalQty : 0) + '</b></div>' +
+                    '<div><p class="text-[10px] text-slate-500">Jumlah produksi</p><b class="text-base text-slate-900">' + summary.totalQty + ' pcs</b></div></div>' +
+                    '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 pt-3 border-t border-emerald-200 text-xs">' +
+                    '<span>Bahan: <b>' + money(t.fabric) + '</b></span><span>Aplikasi: <b>' + money(t.print) + '</b></span>' +
+                    '<span>Jahit: <b>' + money(t.sew) + '</b></span><span>Packing: <b>' + money(t.pack) + '</b></span></div>' +
+                    '<p class="text-[10px] text-emerald-700 mt-3">Pemeriksaan ini hanya membaca konfigurasi Master HPP. Data order belum disimpan atau diubah.</p>';
+            } catch (err) {
+                resultBox.className = 'mt-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800';
+                resultBox.classList.remove('hidden');
+                resultBox.textContent = err.message || 'Pemeriksaan HPP gagal.';
+            } finally {
+                button.disabled = false;
+                button.innerHTML = original;
+            }
         }
 
         function resetOrderForm() {
