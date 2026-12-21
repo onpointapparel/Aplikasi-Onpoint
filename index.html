@@ -4220,8 +4220,19 @@
         }
 
         function updateDtfDesignVisibility() {
-            const isDtf = document.getElementById('ord-sablon')?.value === 'Sablon DTF';
-            document.querySelectorAll('#sizes-container .dtf-designs-wrap').forEach(el => el.classList.toggle('hidden', !isDtf));
+            const select = document.getElementById('ord-sablon');
+            const application = window.ONPOINT_HPP?.normalizeApplication
+                ? window.ONPOINT_HPP.normalizeApplication(select?.value || '')
+                : String(select?.value || '').trim().toLowerCase();
+            const isDtf = application === 'Sablon DTF' || application === 'sablon dtf';
+            document.querySelectorAll('#sizes-container .dtf-designs-wrap').forEach(el => {
+                // Keep the DTF editor available whenever DTF is selected, including after add/edit/reset.
+                el.classList.toggle('hidden', !isDtf);
+                el.style.display = isDtf ? 'block' : 'none';
+                el.querySelectorAll('input,select,button').forEach(control => {
+                    control.disabled = !isDtf && control.tagName !== 'BUTTON';
+                });
+            });
         }
 
         function toggleBonusRow(checkbox) {
@@ -4277,26 +4288,65 @@
             document.getElementById('summary-total-price').innerText = formatRp(summary.totalPrice);
         }
 
+        function closeHppCheckModal() {
+            const modal = document.getElementById('hpp-check-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                document.body.classList.remove('overflow-hidden');
+            }
+        }
+
+        function showHppCheckModal(content, status = 'success') {
+            const modal = document.getElementById('hpp-check-modal');
+            const body = document.getElementById('hpp-check-modal-body');
+            const title = document.getElementById('hpp-check-modal-title');
+            const icon = document.getElementById('hpp-check-modal-icon');
+            if (!modal || !body || !title || !icon) {
+                const fallback = document.getElementById('ord-check-hpp-result');
+                if (fallback) { fallback.classList.remove('hidden'); fallback.innerHTML = content; }
+                return;
+            }
+            const styles = {
+                success: ['Rincian HPP Order', 'fa-calculator', 'text-emerald-700 bg-emerald-100'],
+                warning: ['HPP Belum Lengkap', 'fa-triangle-exclamation', 'text-amber-700 bg-amber-100'],
+                error: ['Pemeriksaan HPP Gagal', 'fa-circle-exclamation', 'text-rose-700 bg-rose-100']
+            };
+            const style = styles[status] || styles.success;
+            title.textContent = style[0];
+            icon.className = 'w-10 h-10 rounded-xl flex items-center justify-center ' + style[2];
+            icon.innerHTML = '<i class="fa-solid ' + style[1] + '"></i>';
+            body.innerHTML = content;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.classList.add('overflow-hidden');
+        }
+
         async function checkOrderHpp() {
             const button = document.getElementById('ord-check-hpp-btn');
             const resultBox = document.getElementById('ord-check-hpp-result');
-            if (!button || !resultBox) return;
+            if (!button) return;
             const original = button.innerHTML;
+            const safe = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+            const money = value => formatRp(Number(value || 0));
             try {
+                updateDtfDesignVisibility();
                 if (!isCloudConfigured() || !cloudSessionToken || !window.ONPOINT_HPP) {
                     throw new Error('Koneksi atau modul Master HPP belum tersedia. Silakan muat ulang aplikasi dan pastikan sesi login aktif.');
                 }
                 const oldOrderId = document.getElementById('ord-id')?.value || '';
                 const oldOrder = oldOrderId ? appData.orders.find(o => String(o.id) === String(oldOrderId)) : null;
                 const material = getOrderMaterialSelection(oldOrder);
+                const application = document.getElementById('ord-sablon')?.value || '';
+                const isDtf = window.ONPOINT_HPP.normalizeApplication(application) === 'Sablon DTF';
                 const items = [];
                 document.querySelectorAll('#sizes-container > div').forEach((row, index) => {
                     const bonus = !!row.querySelector('.bonus-val')?.checked;
-                    const dtfDesigns = Array.from(row.querySelectorAll('.dtf-position-row')).map(d => ({
+                    const dtfDesigns = isDtf ? Array.from(row.querySelectorAll('.dtf-position-row')).map(d => ({
                         position: d.querySelector('.dtf-position')?.value || 'Dada',
                         width_cm: Number(d.querySelector('.dtf-width')?.value || 0),
                         height_cm: Number(d.querySelector('.dtf-height')?.value || 0)
-                    }));
+                    })) : [];
                     items.push({
                         item_id: (oldOrderId || 'HPP-PREVIEW') + '-ITEM-' + (index + 1),
                         order_id: oldOrderId || 'HPP-PREVIEW',
@@ -4312,51 +4362,86 @@
                 if (!items.length || items.some(x => !x.size || x.qty <= 0)) {
                     throw new Error('Lengkapi minimal satu rincian ukuran dengan jumlah pcs yang valid.');
                 }
+                if (isDtf && items.some(x => x.dtfDesigns.length === 0)) {
+                    throw new Error('Isi dimensi lebar dan tinggi desain DTF pada setiap baris ukuran sebelum memeriksa HPP.');
+                }
                 const summary = getOrderSizeSummaryFromRows();
                 const order = {
                     id: oldOrderId || 'HPP-PREVIEW',
                     orderType: 'REGULAR',
-                    sablon: document.getElementById('ord-sablon')?.value || '',
+                    sablon: application,
                     ...material,
                     totalQty: summary.totalQty
                 };
                 button.disabled = true;
                 button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Memeriksa HPP...</span>';
-                resultBox.classList.remove('hidden');
-                resultBox.innerHTML = '<p class="text-sky-800">Menghitung HPP berdasarkan Master Bahan, tarif produksi, dan dimensi desain DTF...</p>';
+                if (resultBox) {
+                    resultBox.classList.remove('hidden');
+                    resultBox.textContent = 'Menghitung HPP berdasarkan Master Bahan, tarif produksi, dan dimensi desain DTF...';
+                }
                 const hpp = await window.ONPOINT_HPP.calculateWithClient(
                     supabaseClient, order, items,
                     { calculatedBy: appData.currentUserName || null }
                 );
                 if (!hpp.complete) {
-                    const safeText = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-                    resultBox.className = 'mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm';
-                    resultBox.innerHTML = '<b class="text-amber-800">HPP belum lengkap</b><ul class="list-disc pl-5 mt-2 text-amber-800">' +
-                        (hpp.missingInputs || []).map(x => '<li>' + safeText(x) + '</li>').join('') +
-                        '</ul><p class="text-xs text-amber-700 mt-2">Periksa Master HPP atau lengkapi dimensi desain DTF. Hasil pemeriksaan ini belum menyimpan order maupun jurnal.</p>';
+                    const missing = (hpp.missingInputs || []).map(x => '<li>' + safe(x) + '</li>').join('');
+                    showHppCheckModal(
+                        '<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><b>Data HPP belum lengkap.</b><ul class="list-disc pl-5 mt-2 space-y-1">' + missing + '</ul><p class="mt-3 text-xs">Lengkapi Master HPP atau dimensi desain DTF. Pemeriksaan ini belum menyimpan atau mengubah order.</p></div>',
+                        'warning'
+                    );
                     return;
                 }
                 const t = hpp.totals || {};
-                const money = n => formatRp(Number(n || 0));
-                resultBox.className = 'mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm';
-                resultBox.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2"><b class="text-emerald-800">HPP berhasil diperiksa</b><span class="text-[10px] text-emerald-700">Simulasi · belum disimpan</span></div>' +
-                    '<div class="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">' +
-                    '<div><p class="text-[10px] text-slate-500">Total HPP</p><b class="text-base text-slate-900">' + money(t.total) + '</b></div>' +
-                    '<div><p class="text-[10px] text-slate-500">HPP / pcs</p><b class="text-base text-slate-900">' + money(summary.totalQty ? Number(t.total || 0) / summary.totalQty : 0) + '</b></div>' +
-                    '<div><p class="text-[10px] text-slate-500">Jumlah produksi</p><b class="text-base text-slate-900">' + summary.totalQty + ' pcs</b></div></div>' +
-                    '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 pt-3 border-t border-emerald-200 text-xs">' +
-                    '<span>Bahan: <b>' + money(t.fabric) + '</b></span><span>Aplikasi: <b>' + money(t.print) + '</b></span>' +
-                    '<span>Jahit: <b>' + money(t.sew) + '</b></span><span>Packing: <b>' + money(t.pack) + '</b></span></div>' +
-                    '<p class="text-[10px] text-emerald-700 mt-3">Pemeriksaan ini hanya membaca konfigurasi Master HPP. Data order belum disimpan atau diubah.</p>';
+                const snapshots = Array.isArray(hpp.snapshots) ? hpp.snapshots : [];
+                const rows = snapshots.map((item, index) => {
+                    const qty = Number(item.qty || 0);
+                    const fabric = Number(item.fabric_cost_per_piece || 0) * qty;
+                    const applicationCost = (Number(item.application_cost_per_piece || 0) + Number(item.dtf_cost_per_piece || 0)) * qty;
+                    const sew = Number(item.sew_cost_per_piece || 0) * qty;
+                    const pack = Number(item.packing_cost_per_piece || 0) * qty;
+                    const overhead = Number(item.overhead_cost_per_piece || 0) * qty;
+                    const finishing = Number(item.finishing_cost_per_piece || 0) * qty;
+                    const accessories = Number(item.accessories_cost_per_piece || 0) * qty;
+                    const dtfInfo = isDtf
+                        ? '<p class="text-[11px] text-slate-500 mt-1">Area DTF: ' + Number(item.dtf_total_area_cm2 || 0).toLocaleString('id-ID') + ' cm² · Film: ' + Number(item.dtf_film_length_meter || 0).toLocaleString('id-ID', {maximumFractionDigits:4}) + ' m · ' + safe((item.dtf_designs_snapshot || []).map(d => d.position + ' ' + d.width_cm + '×' + d.height_cm + ' cm').join(', ')) + '</p>'
+                        : '';
+                    return '<div class="rounded-xl border border-slate-200 p-3">' +
+                        '<div class="flex flex-wrap justify-between gap-2"><b class="text-sm text-slate-800">' + safe(item.category + ' ' + item.size + ' / ' + item.sleeve) + '</b><span class="text-xs text-slate-500">' + qty + ' pcs</span></div>' +
+                        dtfInfo +
+                        '<div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 mt-3 text-xs">' +
+                        '<span>Bahan <b class="block text-slate-800">' + money(fabric) + '</b></span>' +
+                        '<span>Aplikasi / DTF <b class="block text-slate-800">' + money(applicationCost) + '</b></span>' +
+                        '<span>Jahit <b class="block text-slate-800">' + money(sew) + '</b></span>' +
+                        '<span>Packing <b class="block text-slate-800">' + money(pack) + '</b></span>' +
+                        '<span>Overhead <b class="block text-slate-800">' + money(overhead) + '</b></span>' +
+                        '<span>Finishing <b class="block text-slate-800">' + money(finishing) + '</b></span>' +
+                        '<span>Aksesoris <b class="block text-slate-800">' + money(accessories) + '</b></span>' +
+                        '</div><div class="border-t mt-3 pt-2 flex justify-between text-sm"><span class="text-slate-600">Total HPP item</span><b class="text-slate-900">' + money(item.total_hpp) + '</b></div></div>';
+                }).join('');
+                const total = Number(t.total || 0);
+                const perPiece = summary.totalQty ? total / summary.totalQty : 0;
+                const detail = '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">' +
+                    '<div class="rounded-xl bg-slate-900 text-white p-3 col-span-2"><p class="text-[11px] text-slate-300">Total HPP</p><b class="text-xl">' + money(total) + '</b></div>' +
+                    '<div class="rounded-xl bg-slate-50 border p-3"><p class="text-[11px] text-slate-500">HPP / pcs</p><b class="text-base">' + money(perPiece) + '</b></div>' +
+                    '<div class="rounded-xl bg-slate-50 border p-3"><p class="text-[11px] text-slate-500">Jumlah produksi</p><b class="text-base">' + summary.totalQty + ' pcs</b></div></div>' +
+                    '<div class="rounded-xl border border-slate-200 p-3"><b class="text-sm">Ringkasan biaya</b><div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs">' +
+                    '<span>Bahan <b class="block">' + money(t.fabric) + '</b></span><span>Aplikasi + DTF <b class="block">' + money(t.print) + '</b></span>' +
+                    '<span>Jahit <b class="block">' + money(t.sew) + '</b></span><span>Packing <b class="block">' + money(t.pack) + '</b></span>' +
+                    '<span>Overhead <b class="block">' + money(t.overhead) + '</b></span><span>Finishing <b class="block">' + money(t.finishing) + '</b></span>' +
+                    '<span>Aksesoris <b class="block">' + money(t.accessories) + '</b></span></div></div>' +
+                    '<div><b class="text-sm">Rincian per ukuran / item</b><div class="space-y-3 mt-2">' + rows + '</div></div>' +
+                    '<p class="text-[11px] text-slate-500">Simulasi berdasarkan Master HPP saat ini. Belum menyimpan order, snapshot HPP, pembayaran, atau jurnal.</p>';
+                showHppCheckModal(detail, 'success');
+                if (resultBox) resultBox.classList.add('hidden');
             } catch (err) {
-                resultBox.className = 'mt-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800';
-                resultBox.classList.remove('hidden');
-                resultBox.textContent = err.message || 'Pemeriksaan HPP gagal.';
+                const message = err.message || 'Pemeriksaan HPP gagal.';
+                showHppCheckModal('<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">' + safe(message) + '</div>', 'error');
             } finally {
                 button.disabled = false;
                 button.innerHTML = original;
             }
         }
+
 
         function resetOrderForm() {
             document.getElementById('form-new-order').reset();
@@ -8968,6 +9053,17 @@ async function openPieceworkCompletionModal() {
   catch(e){window.applyAppTheme('light');}
 })();
 </script>
+    <div id="hpp-check-modal" class="hidden fixed inset-0 z-[10000] items-center justify-center bg-slate-950/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="hpp-check-modal-title" onclick="if(event.target===this)closeHppCheckModal()">
+        <div class="w-full max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl bg-white shadow-2xl flex flex-col">
+            <div class="flex items-center gap-3 border-b border-slate-200 p-4 sm:p-5">
+                <div id="hpp-check-modal-icon" class="w-10 h-10 rounded-xl flex items-center justify-center text-emerald-700 bg-emerald-100"><i class="fa-solid fa-calculator"></i></div>
+                <div class="min-w-0 flex-1"><h2 id="hpp-check-modal-title" class="font-extrabold text-slate-900">Rincian HPP Order</h2><p class="text-xs text-slate-500">Hasil simulasi pemeriksaan HPP</p></div>
+                <button type="button" onclick="closeHppCheckModal()" class="w-9 h-9 rounded-lg hover:bg-slate-100 text-slate-500" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="hpp-check-modal-body" class="overflow-y-auto p-4 sm:p-5 space-y-4"></div>
+            <div class="border-t border-slate-200 p-3 flex justify-end"><button type="button" onclick="closeHppCheckModal()" class="rounded-xl bg-slate-900 hover:bg-slate-800 px-5 py-2.5 text-sm font-bold text-white">Tutup</button></div>
+        </div>
+    </div>
     <script src="hpp-calculation.js"></script>
     <script src="hpp-management.js"></script>
 </body>
