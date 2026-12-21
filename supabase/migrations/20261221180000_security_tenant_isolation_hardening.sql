@@ -29,8 +29,7 @@ AS $function$
     p.project_id, b.batch_id, b.batch_code, b.batch_date, a.allocation_id,
     i.deposit_item_id, i.product_name, i.fabric_name, i.size_label, i.application_type,
     wa.assignment_id, wa.employee_id, e.name, wa.division, wa.assigned_qty;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.community_get_piecework_payroll_detail()
  RETURNS TABLE(completion_id uuid, request_key uuid, period_id text, employee_id text, employee_name text, division text, application_type text, qty integer, rate_per_piece numeric, amount numeric, completed_at timestamp with time zone, note text, project_id uuid, project_code text, project_name text, batch_id uuid, batch_code text, deposit_id uuid, deposit_code text, deposit_item_id uuid, product_name text, fabric_name text, size_label text)
@@ -61,8 +60,7 @@ AS $function$
     and i.tenant_id = public.app_current_tenant_id()
     and d.tenant_id = public.app_current_tenant_id()
     and e.tenant_id = public.app_current_tenant_id();
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.kms_master_admin_create_account(p_auth_user_id uuid, p_tenant_id uuid, p_role text, p_name text, p_username text, p_actor_auth_user_id uuid, p_reason text)
  RETURNS uuid
@@ -174,8 +172,7 @@ BEGIN
 
     RETURN v_user_id;
 END;
-$function$
-
+$function$;
 
 CREATE OR REPLACE FUNCTION public.kms_master_admin_set_account_active(p_tenant_id uuid, p_target_user_id uuid, p_active boolean, p_actor_auth_user_id uuid, p_reason text)
  RETURNS jsonb
@@ -363,8 +360,7 @@ BEGIN
         'message', 'Status akun berhasil diperbarui.'
     );
 END;
-$function$
-
+$function$;
 
 create or replace view public.v_project_sewing_active_employees
 with (security_invoker = true)
