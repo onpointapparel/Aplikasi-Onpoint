@@ -1144,7 +1144,7 @@ begin
     from public.financial_accounts a
     left join asof_lines l on l.account_code=a.account_code
     where a.account_type in ('asset','liability','equity') and a.account_code<>'3900'
-    group by a.account_code,a.account_name,a.account_type
+    group by a.account_code,a.account_name,a.account_type,a.normal_balance
   ),
   net_income as (
     select coalesce(sum(
