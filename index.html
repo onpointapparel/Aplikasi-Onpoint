@@ -4329,9 +4329,10 @@
                     { calculatedBy: appData.currentUserName || null }
                 );
                 if (!hpp.complete) {
+                    const safeText = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
                     resultBox.className = 'mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm';
                     resultBox.innerHTML = '<b class="text-amber-800">HPP belum lengkap</b><ul class="list-disc pl-5 mt-2 text-amber-800">' +
-                        (hpp.missingInputs || []).map(x => '<li>' + escapeHtml(String(x)) + '</li>').join('') +
+                        (hpp.missingInputs || []).map(x => '<li>' + safeText(x) + '</li>').join('') +
                         '</ul><p class="text-xs text-amber-700 mt-2">Periksa Master HPP atau lengkapi dimensi desain DTF. Hasil pemeriksaan ini belum menyimpan order maupun jurnal.</p>';
                     return;
                 }
