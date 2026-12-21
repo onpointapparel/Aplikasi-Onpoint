@@ -4749,21 +4749,46 @@
         async function handleSaveOrder(e) {
             e.preventDefault();
             const sizes = [];
-            document.querySelectorAll('#sizes-container > div').forEach(row => {
+            const applicationValue = document.getElementById('ord-sablon')?.value || '';
+            const normalizedApplication = window.ONPOINT_HPP?.normalizeApplication
+                ? window.ONPOINT_HPP.normalizeApplication(applicationValue)
+                : String(applicationValue).trim();
+            const isDtfOrder = normalizedApplication === 'Sablon DTF';
+            const invalidDtfRows = [];
+            document.querySelectorAll('#sizes-container > div').forEach((row, rowIndex) => {
+                const rawDesignRows = [...row.querySelectorAll('.dtf-position-row')].map((positionRow, designIndex) => {
+                    const widthValue = String(positionRow.querySelector('.dtf-width')?.value ?? '').trim();
+                    const heightValue = String(positionRow.querySelector('.dtf-height')?.value ?? '').trim();
+                    const width = Number(widthValue);
+                    const height = Number(heightValue);
+                    const isBlank = !widthValue && !heightValue;
+                    const isComplete = widthValue && heightValue && Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
+                    if (!isBlank && !isComplete) invalidDtfRows.push('Baris ukuran ' + (rowIndex + 1) + ', posisi desain ' + (designIndex + 1));
+                    return {
+                        position: positionRow.querySelector('.dtf-position')?.value || 'Lainnya',
+                        width_cm: isComplete ? width : 0,
+                        height_cm: isComplete ? height : 0
+                    };
+                });
+                const dtfDesigns = rawDesignRows.filter(d => d.width_cm > 0 && d.height_cm > 0);
                 sizes.push({
                     category: row.querySelector('.size-category')?.value || 'Dewasa',
                     sleeve: normalizeSleeveValue(row.querySelector('.sleeve-val')?.value),
-                    size: row.querySelector('.size-val').value,
-                    qty: Number(row.querySelector('.qty-val').value || 0),
-                    price: Number(row.querySelector('.price-val').value || 0),
+                    size: row.querySelector('.size-val')?.value || '',
+                    qty: Number(row.querySelector('.qty-val')?.value || 0),
+                    price: Number(row.querySelector('.price-val')?.value || 0),
                     bonus: !!row.querySelector('.bonus-val')?.checked,
-                    dtfDesigns: [...row.querySelectorAll('.dtf-position-row')].map(positionRow => ({
-                        position: positionRow.querySelector('.dtf-position')?.value || 'Lainnya',
-                        width_cm: Number(positionRow.querySelector('.dtf-width')?.value || 0),
-                        height_cm: Number(positionRow.querySelector('.dtf-height')?.value || 0)
-                    })).filter(d => d.width_cm > 0 && d.height_cm > 0)
+                    dtfDesigns
                 });
             });
+            if (isDtfOrder && invalidDtfRows.length) {
+                showToast('Lengkapi pasangan Lebar dan Tinggi DTF yang masih belum lengkap: ' + invalidDtfRows.join('; '), 'error');
+                return;
+            }
+            if (isDtfOrder && sizes.some(item => item.dtfDesigns.length === 0)) {
+                showToast('Order Sablon DTF belum dapat disimpan. Isi minimal satu pasangan Lebar dan Tinggi DTF pada setiap baris ukuran.', 'error');
+                return;
+            }
 
             const totalQty = sizes.reduce((s, i) => s + i.qty, 0);
             const totalPrice = sizes.reduce((s, i) => s + (i.qty * i.price), 0);
@@ -4834,21 +4859,33 @@
                 appData.orders.unshift(orderObj);
             }
 
-            // Simpan lokal lebih dahulu agar form tidak menunggu server.
+            // Simpan salinan lokal, lalu tunggu konfirmasi Supabase sebelum menyatakan berhasil.
             saveLocalState();
-            saveOrderToCloud(orderObj);
+            if (isCloudConfigured()) {
+                try {
+                    const cloudResult = await cloudRequest('saveOrder', { order: orderObj });
+                    if (!cloudResult?.ok) throw new Error('Server belum mengonfirmasi penyimpanan order.');
+                    updateFastSyncStatus('Cloud Synced', 'ok');
+                } catch (syncError) {
+                    updateFastSyncStatus('Gagal menyimpan ke cloud', 'error');
+                    showToast('Order belum tersimpan ke database: ' + (syncError?.message || syncError) + '. Data lokal tetap dipertahankan; periksa koneksi lalu simpan ulang.', 'error');
+                    return;
+                }
+            } else {
+                showToast('Koneksi database tidak tersedia. Order hanya tersimpan lokal dan belum tersimpan ke database.', 'error');
+                return;
+            }
             saveCustomerToCloud({
                 id: 'CUS-' + String(orderObj.phone || orderObj.customer).replace(/\D/g, '').slice(-12),
                 name: orderObj.customer,
                 phone: orderObj.phone,
                 notes: ''
             });
-            
-            // Generate Invoice silently or print directly
+
+            // Generate Invoice only after Supabase confirms order and DTF dimensions.
             openPrintModal('invoice', orderObj.id);
-            
-            showToast(`Order ${orderObj.id} berhasil disimpan!`, 'success');
-            setTimeout(() => switchTab('daftar-pesanan'), 500); // switch tab after a delay to show print modal
+            showToast(`Order ${orderObj.id} berhasil disimpan ke database!`, 'success');
+            setTimeout(() => switchTab('daftar-pesanan'), 500);
         }
 
         function renderOrdersTable() {
