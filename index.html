@@ -619,10 +619,14 @@
                             </div>
 
                             <!-- Tombol ditempatkan di bawah semua item agar mudah menambah ukuran saat daftar sudah panjang -->
-                            <div class="mt-4">
+                            <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <button type="button" onclick="addSizeRow()" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold px-4 py-3 rounded-xl transition flex items-center justify-center space-x-2 shadow-sm">
                                     <i class="fa-solid fa-plus"></i>
                                     <span>Tambahkan Ukuran / Item</span>
+                                </button>
+                                <button type="button" id="btn-check-order-hpp" onclick="previewOrderHpp()" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 text-sm font-extrabold px-4 py-3 rounded-xl transition flex items-center justify-center space-x-2 shadow-sm">
+                                    <i class="fa-solid fa-calculator"></i>
+                                    <span>Periksa HPP</span>
                                 </button>
                             </div>
                         </div>
@@ -1195,6 +1199,20 @@
 </main>
     </div>
 </div>
+
+    <!-- MODAL PERIKSA HPP ORDER REGULER -->
+    <div id="modalOrderHpp" class="fixed inset-0 bg-slate-950/70 z-[90] hidden items-center justify-center p-3 sm:p-5" onclick="if(event.target===this) closeOrderHppModal()">
+        <div class="bg-white w-full max-w-3xl max-h-[92vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+            <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between gap-3">
+                <div><h3 class="font-extrabold text-lg"><i class="fa-solid fa-calculator text-amber-300 mr-2"></i>Periksa HPP Order</h3><p class="text-xs text-slate-300 mt-1">Estimasi modal berdasarkan item yang sedang Anda input.</p></div>
+                <button type="button" onclick="closeOrderHppModal()" class="text-slate-300 hover:text-white text-xl px-2" aria-label="Tutup">&times;</button>
+            </div>
+            <div id="order-hpp-modal-content" class="p-4 sm:p-5 overflow-y-auto space-y-4">
+                <div class="text-sm text-slate-500">Klik tombol Periksa HPP untuk menghitung item order.</div>
+            </div>
+            <div class="border-t p-3 flex justify-end"><button type="button" onclick="closeOrderHppModal()" class="bg-slate-900 text-white rounded-lg px-5 py-2.5 text-sm font-bold">Tutup</button></div>
+        </div>
+    </div>
 
     <!-- MODAL CLOUD SYNC & DATABASE CONFIG -->
     <div id="modalCloudSync" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center hidden p-4">
@@ -3848,6 +3866,110 @@
             if(document.getElementById('summary-bonus-qty')) document.getElementById('summary-bonus-qty').innerText = `${summary.bonusQty} Pcs`;
             if(document.getElementById('summary-total-hpp')) document.getElementById('summary-total-hpp').innerText = 'Dihitung otomatis saat simpan';
             document.getElementById('summary-total-price').innerText = formatRp(summary.totalPrice);
+        }
+
+        function closeOrderHppModal() {
+            const modal = document.getElementById('modalOrderHpp');
+            if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+        }
+
+        async function previewOrderHpp() {
+            const modal = document.getElementById('modalOrderHpp');
+            const content = document.getElementById('order-hpp-modal-content');
+            const button = document.getElementById('btn-check-order-hpp');
+            if (!modal || !content) return;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            content.innerHTML = '<div class="py-8 text-center text-sm text-slate-500"><i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i><p>Menghitung HPP berdasarkan Master HPP...</p></div>';
+            if (button) { button.disabled = true; button.classList.add('opacity-60','cursor-wait'); }
+            try {
+                if (!window.ONPOINT_HPP || !window.supabaseClient && typeof supabaseClient === 'undefined') {
+                    throw new Error('Modul HPP atau koneksi database belum siap. Muat ulang aplikasi lalu coba lagi.');
+                }
+                const oldId = document.getElementById('ord-id')?.value || '';
+                const oldOrder = oldId ? (appData.orders || []).find(o => o.id === oldId) : null;
+                const material = getOrderMaterialSelection(oldOrder);
+                const appType = document.getElementById('ord-sablon')?.value || '';
+                const items = Array.from(document.querySelectorAll('#sizes-container > div')).map((row,index) => {
+                    const dtfDesigns = Array.from(row.querySelectorAll('.dtf-position-row')).map(positionRow => {
+                        const parseCm = selector => {
+                            const raw = String(positionRow.querySelector(selector)?.value || '').trim().replace(',', '.');
+                            const value = Number.parseFloat(raw);
+                            return Number.isFinite(value) && value > 0 ? value : 0;
+                        };
+                        return {
+                            position: String(positionRow.querySelector('.dtf-position')?.value || 'Lainnya'),
+                            width_cm: parseCm('.dtf-width'),
+                            height_cm: parseCm('.dtf-height')
+                        };
+                    }).filter(d => d.width_cm > 0 && d.height_cm > 0);
+                    return {
+                        item_id: (oldId || 'PREVIEW') + '-PREVIEW-' + (index + 1),
+                        category: row.querySelector('.size-category')?.value || 'Dewasa',
+                        size: row.querySelector('.size-val')?.value || '',
+                        sleeve: normalizeSleeveValue(row.querySelector('.sleeve-val')?.value || 'Pendek'),
+                        qty: Math.max(0, Math.floor(Number(row.querySelector('.qty-val')?.value || 0))),
+                        bonus: !!row.querySelector('.bonus-val')?.checked,
+                        dtf_designs: dtfDesigns
+                    };
+                }).filter(item => item.qty > 0);
+                if (!items.length) throw new Error('Tambahkan minimal satu item dengan jumlah pcs lebih dari 0.');
+                const order = {
+                    id: oldId || 'HPP-PREVIEW',
+                    customer: document.getElementById('ord-customer')?.value || '',
+                    sablon: appType,
+                    kain: material.kain,
+                    materialId: material.materialId,
+                    materialGroupSnapshot: material.materialGroupSnapshot,
+                    fabricPricePerKgSnapshot: material.fabricPricePerKgSnapshot,
+                    fabricWastePercentSnapshot: material.fabricWastePercentSnapshot
+                };
+                const result = await window.ONPOINT_HPP.calculateWithClient(
+                    supabaseClient, order, items, { calculatedBy: appData.currentUserName || null }
+                );
+                const money = value => formatRp(Math.round(Number(value || 0)));
+                const totalQty = result.totalQty || items.reduce((sum,item) => sum + item.qty,0);
+                const summary = result.complete ? `
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div class="rounded-xl bg-slate-50 border p-3"><p class="text-[10px] uppercase text-slate-500 font-bold">Total Produksi</p><p class="text-lg font-extrabold">${totalQty} pcs</p></div>
+                        <div class="rounded-xl bg-slate-50 border p-3"><p class="text-[10px] uppercase text-slate-500 font-bold">Total HPP</p><p class="text-lg font-extrabold text-rose-700">${money(result.totals.total)}</p></div>
+                        <div class="rounded-xl bg-slate-50 border p-3"><p class="text-[10px] uppercase text-slate-500 font-bold">Rata-rata HPP / pcs</p><p class="text-lg font-extrabold">${money(totalQty ? result.totals.total / totalQty : 0)}</p></div>
+                        <div class="rounded-xl bg-slate-50 border p-3"><p class="text-[10px] uppercase text-slate-500 font-bold">Estimasi Harga Jual</p><p class="text-lg font-extrabold text-emerald-700">${money(getOrderSizeSummaryFromRows().totalPrice)}</p></div>
+                    </div>
+                    <div class="rounded-xl border overflow-hidden">
+                        <div class="bg-slate-100 px-3 py-2 text-xs font-extrabold uppercase">Rincian HPP per item</div>
+                        <div class="overflow-x-auto"><table class="w-full text-xs min-w-[620px]">
+                            <thead class="bg-slate-50 text-slate-600"><tr><th class="p-2 text-left">Item</th><th class="p-2 text-right">Qty</th><th class="p-2 text-right">Bahan/pcs</th><th class="p-2 text-right">Jahit/pcs</th><th class="p-2 text-right">Sablon & DTF/pcs</th><th class="p-2 text-right">Tambahan/pcs</th><th class="p-2 text-right">HPP/pcs</th><th class="p-2 text-right">Total HPP</th></tr></thead>
+                            <tbody>${result.snapshots.map((snap,index) => {
+                                const item = items[index] || {};
+                                const label = [item.category,item.size,item.sleeve].filter(Boolean).join(' / ');
+                                const extra = Number(snap.packing_cost_per_piece||0)+Number(snap.overhead_cost_per_piece||0)+Number(snap.finishing_cost_per_piece||0)+Number(snap.accessories_cost_per_piece||0);
+                                const print = Number(snap.application_cost_per_piece||0)+Number(snap.dtf_cost_per_piece||0);
+                                return `<tr class="border-t"><td class="p-2 font-semibold">${label}</td><td class="p-2 text-right">${snap.qty}</td><td class="p-2 text-right">${money(snap.fabric_cost_per_piece)}</td><td class="p-2 text-right">${money(snap.sew_cost_per_piece)}</td><td class="p-2 text-right">${money(print)}</td><td class="p-2 text-right">${money(extra)}</td><td class="p-2 text-right font-bold">${money(snap.total_unit_hpp)}</td><td class="p-2 text-right font-bold">${money(snap.total_hpp)}</td></tr>`;
+                            }).join('')}</tbody>
+                        </table></div>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                        <div class="bg-slate-50 rounded-lg p-3"><span class="text-slate-500">Total bahan</span><b class="block mt-1">${money(result.totals.fabric)}</b></div>
+                        <div class="bg-slate-50 rounded-lg p-3"><span class="text-slate-500">Total jahit</span><b class="block mt-1">${money(result.totals.sew)}</b></div>
+                        <div class="bg-slate-50 rounded-lg p-3"><span class="text-slate-500">Total sablon / DTF</span><b class="block mt-1">${money(result.totals.print)}</b></div>
+                        <div class="bg-slate-50 rounded-lg p-3"><span class="text-slate-500">Total biaya tambahan</span><b class="block mt-1">${money(result.totals.pack + result.totals.overhead + result.totals.finishing + result.totals.accessories)}</b></div>
+                    </div>
+                    <p class="text-[10px] text-slate-500">Perhitungan ini bersifat pratinjau berdasarkan Master HPP saat ini. Belum menyimpan order atau snapshot HPP.</p>
+                ` : `
+                    <div class="rounded-xl border border-amber-300 bg-amber-50 p-4">
+                        <h4 class="font-extrabold text-amber-900 mb-2"><i class="fa-solid fa-triangle-exclamation mr-1"></i> HPP belum dapat dihitung lengkap</h4>
+                        <p class="text-xs text-amber-800 mb-2">Lengkapi data berikut pada form atau Pengaturan HPP:</p>
+                        <ul class="list-disc pl-5 space-y-1 text-xs text-amber-900">${(result.missingInputs || ['Konfigurasi HPP belum lengkap.']).map(msg => `<li>${msg}</li>`).join('')}</ul>
+                    </div>
+                `;
+                content.innerHTML = summary;
+            } catch (error) {
+                console.error('Preview HPP gagal:', error);
+                content.innerHTML = `<div class="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800"><b>Gagal menghitung HPP.</b><p class="mt-1">${String(error?.message || error)}</p></div>`;
+            } finally {
+                if (button) { button.disabled = false; button.classList.remove('opacity-60','cursor-wait'); }
+            }
         }
 
         function resetOrderForm() {
