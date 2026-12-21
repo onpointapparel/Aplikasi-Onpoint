@@ -8518,7 +8518,7 @@ async function openPieceworkCompletionModal() {
             try{
                 const [{data,error},{data:workRows,error:workError}]=await Promise.all([supabaseClient.from('community_projects')
                     .select('*, community_deposits(*, community_deposit_items(*)), community_production_batches(*, community_batch_allocations(*)), community_invoices(*, community_invoice_items(*), community_invoice_payments(*))')
-                    .is('deleted_at',null).order('created_at',{ascending:false}),supabaseClient.from('v_community_batch_work_detail').select('*')]);
+                    .order('created_at',{ascending:false}),supabaseClient.from('v_community_batch_work_detail').select('*')]);
                 if(error)throw sbError(error,'Gagal memuat Order Komunitas.');
                 if(workError)throw sbError(workError,'Gagal memuat penugasan dan hasil produksi.');
                 communityProjects=(data||[]).map(p=>{
