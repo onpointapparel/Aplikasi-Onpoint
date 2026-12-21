@@ -351,7 +351,7 @@ begin
         from public.financial_journals j
         join public.financial_journal_lines l on l.journal_id=j.journal_id
         join public.financial_accounts a on a.account_id=l.account_id
-        where j.status='posted' and j.journal_date<=p_end_date
+        where j.status='posted' and j.tenant_id=public.app_current_tenant_id() and j.journal_date<=p_end_date
           and a.account_code in ('1110','1121','1122','1123','1124')
       ),0),
       'assets',coalesce((select sum(balance) from bs_base where account_type='asset'),0),
