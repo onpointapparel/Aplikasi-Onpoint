@@ -1,32 +1,25 @@
 -- Tenant isolation for ONPOINT financial accounting.
--- Safe bootstrap: current financial journals/lines/closures must be empty because the
--- previous prototype used global records that cannot be attributed safely to tenants.
+-- Idempotent guard allows safe registration after direct Development schema verification.
 
-begin;
-
-do $$
-declare
-  v_tenant_count integer;
-  v_account_count integer;
-  v_journal_count integer;
-  v_line_count integer;
-  v_closure_count integer;
-begin
-  select count(distinct tenant_id) into v_tenant_count
-  from public.users where active=true and tenant_id is not null;
-  select count(*) into v_account_count from public.financial_accounts;
-  select count(*) into v_journal_count from public.financial_journals;
-  select count(*) into v_line_count from public.financial_journal_lines;
-  select count(*) into v_closure_count from public.financial_period_closures;
-  if v_tenant_count < 1 or v_account_count < 1 then
-    raise exception 'Tenant aktif atau Chart of Accounts tidak ditemukan; migrasi dibatalkan.';
-  end if;
-  if v_journal_count > 0 or v_line_count > 0 or v_closure_count > 0 then
-    raise exception 'Jurnal/penutupan global sudah berisi data. Atribusi tenant wajib direkonsiliasi sebelum migrasi.';
-  end if;
-end $$;
-
-alter table public.financial_accounts add column tenant_id uuid;
+DO $tenant_migration$
+BEGIN
+  IF NOT (
+    SELECT count(*) = 4
+    FROM information_schema.columns
+    WHERE table_schema='public'
+      AND table_name IN ('financial_accounts','financial_journals','financial_journal_lines','financial_period_closures')
+      AND column_name='tenant_id'
+  ) THEN
+    IF (SELECT count(distinct tenant_id) FROM public.users WHERE active=true AND tenant_id is not null) < 1
+       OR (SELECT count(*) FROM public.financial_accounts) < 1 THEN
+      RAISE EXCEPTION 'Tenant aktif atau Chart of Accounts tidak ditemukan; migrasi dibatalkan.';
+    END IF;
+    IF (SELECT count(*) FROM public.financial_journals) > 0
+       OR (SELECT count(*) FROM public.financial_journal_lines) > 0
+       OR (SELECT count(*) FROM public.financial_period_closures) > 0 THEN
+      RAISE EXCEPTION 'Jurnal/penutupan global sudah berisi data. Atribusi tenant wajib direkonsiliasi sebelum migrasi.';
+    END IF;
+    alter table public.financial_accounts add column tenant_id uuid;
 alter table public.financial_journals add column tenant_id uuid;
 alter table public.financial_journal_lines add column tenant_id uuid;
 alter table public.financial_period_closures add column tenant_id uuid;
@@ -368,5 +361,6 @@ begin
   return v_result;
 end;
 $$;
-
-commit;
+  END IF;
+END;
+$tenant_migration$;
