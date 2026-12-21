@@ -8612,6 +8612,9 @@ async function openPieceworkCompletionModal() {
             const role=String(appData.role||'').toLowerCase();
             document.getElementById('community-assign-btn')?.classList.toggle('hidden',!['owner','cs'].includes(role));
             document.getElementById('community-complete-btn')?.classList.toggle('hidden',!['owner','produksi'].includes(role));
+            // Selalu tampilkan form item saat detail proyek dibuka agar kolom input
+            // tidak tersembunyi pada proyek yang sudah memiliki setoran sebelumnya.
+            communityOpenDepositForm();
         }
         function communityBackToProjects(){communitySelectedId=null;document.getElementById('community-project-detail').classList.add('hidden');document.getElementById('community-project-list-panel').classList.remove('hidden');communityRenderProjects();}
         function communityShowCreateProject(){document.getElementById('community-create-project-panel').classList.remove('hidden');document.getElementById('community-project-detail').classList.add('hidden');document.getElementById('community-project-list-panel').classList.add('hidden');}
@@ -8625,7 +8628,7 @@ async function openPieceworkCompletionModal() {
                 const {data,error}=await supabaseClient.from('community_projects').insert(payload).select('project_id').single();
                 if(error)throw sbError(error,'Gagal membuat proyek komunitas.');
                 ['community-project-name','community-project-customer','community-project-phone','community-project-deadline'].forEach(id=>document.getElementById(id).value='');
-                communityHideCreateProject();await communityLoadProjects();communityOpenProject(data.project_id);communityOpenDepositForm();
+                communityHideCreateProject();await communityLoadProjects();communityOpenProject(data.project_id);
                 showToast('Proyek berhasil dibuat. Silakan masukkan produk dan rincian ukurannya.','success');
             }catch(err){showToast('Proyek gagal disimpan: '+err.message,'error');}
         }
