@@ -7645,17 +7645,46 @@ async function openPieceworkCompletionModal() {
                 upload = await uploadMockupToCloud(pendingMockupFile, orderId);
             }
 
+            // Ambil seluruh data ukuran DAN dimensi DTF dari DOM pada handler
+            // yang benar-benar dipanggil form (window.handleSaveOrder).
             const sizes = [];
             document.querySelectorAll('#sizes-container > div').forEach(function(row) {
+                const dtfDesigns = Array.from(row.querySelectorAll('.dtf-position-row')).map(function(positionRow) {
+                    const widthInput = positionRow.querySelector('.dtf-width');
+                    const heightInput = positionRow.querySelector('.dtf-height');
+                    const readCm = function(input) {
+                        const raw = String(input?.value ?? '').trim().replace(',', '.');
+                        const value = Number.parseFloat(raw);
+                        return Number.isFinite(value) && value > 0 ? value : 0;
+                    };
+                    return {
+                        position: String(positionRow.querySelector('.dtf-position')?.value || 'Lainnya').trim(),
+                        width_cm: readCm(widthInput),
+                        height_cm: readCm(heightInput)
+                    };
+                }).filter(function(d) {
+                    return d.width_cm > 0 && d.height_cm > 0;
+                });
                 sizes.push({
                     category: row.querySelector('.size-category')?.value || 'Dewasa',
                     sleeve: normalizeSleeveValue(row.querySelector('.sleeve-val')?.value),
-                    size: row.querySelector('.size-val').value,
-                    qty: Number(row.querySelector('.qty-val').value || 0),
-                    price: row.querySelector('.bonus-val')?.checked ? 0 : Number(row.querySelector('.price-val').value || 0),
-                    bonus: !!row.querySelector('.bonus-val')?.checked
+                    size: row.querySelector('.size-val')?.value || '',
+                    qty: Number(row.querySelector('.qty-val')?.value || 0),
+                    price: row.querySelector('.bonus-val')?.checked ? 0 : Number(row.querySelector('.price-val')?.value || 0),
+                    bonus: !!row.querySelector('.bonus-val')?.checked,
+                    dtfDesigns: dtfDesigns
                 });
             });
+            const isDtfOrder = document.getElementById('ord-sablon')?.value === 'Sablon DTF';
+            if (isDtfOrder) {
+                const missingRows = sizes.map(function(item, index) {
+                    return item.qty > 0 && !item.dtfDesigns.length ? index + 1 : null;
+                }).filter(function(index) { return index !== null; });
+                if (missingRows.length) {
+                    showToast('Dimensi DTF belum lengkap pada baris ukuran: ' + missingRows.join(', ') + '. Isi lebar dan tinggi desain (cm), lalu simpan kembali.', 'error');
+                    return;
+                }
+            }
             const totalQty = sizes.reduce(function(sum, item) { return sum + item.qty; }, 0);
             const bonusQty = sizes.reduce(function(sum, item) { return sum + (item.bonus ? item.qty : 0); }, 0);
             const paidQty = totalQty - bonusQty;
