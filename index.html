@@ -2317,9 +2317,26 @@
             if (action === 'saveProjectOrder') {
                 const order=payload.order||{}, products=payload.products||[], row=orderToRow({...order,orderType:'PROJECT'});
                 if(!row.order_id||!products.length) throw new Error('Data Project Order tidak lengkap.');
+                const hppConfig=await window.ONPOINT_HPP.loadConfiguration(supabaseClient);
+                const hppSnapshots=[];const hppTotals={fabric:0,print:0,sew:0,pack:0,overhead:0,finishing:0,accessories:0,total:0};
+                for(const product of products){
+                    const material=hppConfig.materials.find(m=>String(m.material_id)===String(product.materialId));
+                    if(!material)throw new Error('Produk '+product.name+': pilih bahan aktif dari Master HPP.');
+                    const result=window.ONPOINT_HPP.calculateOrder({
+                        order:{id:order.id,sablon:product.printMethod,kain:material.material_name,materialId:material.material_id,materialGroupSnapshot:material.material_group,fabricPricePerKgSnapshot:Number(material.price_per_kg||0),fabricWastePercentSnapshot:Number(material.waste_percent||0)},
+                        items:product.sizes.map(z=>({...z,item_id:z.id,order_id:order.id})),
+                        ...hppConfig,calculatedBy:appData.currentUserName||null
+                    });
+                    if(!result.complete)throw new Error('HPP produk '+product.name+' belum lengkap: '+result.missingInputs.join(' '));
+                    result.snapshots.forEach(snap=>hppSnapshots.push({...snap,product_id:product.id}));
+                    Object.keys(hppTotals).forEach(k=>hppTotals[k]+=Number(result.totals[k]||0));
+                }
+                order.totalHpp=hppTotals.total;order.hppFabric=hppTotals.fabric;order.hppPrint=hppTotals.print;order.hppSew=hppTotals.sew;order.hppPack=hppTotals.pack;
+                const finalRow=orderToRow(order);
                 const {data,error}=await supabaseClient.rpc('save_project_order_atomic',{
-                    p_order:row,p_products:products,
-                    p_initial_payment:payload.initialPayment||null,p_customer:payload.customer||null
+                    p_order:finalRow,p_products:products,
+                    p_initial_payment:payload.initialPayment||null,p_customer:payload.customer||null,
+                    p_hpp_snapshots:hppSnapshots
                 });
                 if(error) throw sbError(error,'Project Order gagal disimpan secara utuh.');
                 if(!data||data.ok!==true||data.order_id!==row.order_id) throw new Error('Verifikasi hasil simpan Project Order gagal.');
@@ -4438,18 +4455,26 @@
         });
 
         let projectProductCounter=0;
+        let projectHppMaterials=[];
+        async function loadProjectHppMaterials(){
+            if(!isCloudConfigured()||!cloudSessionToken)return [];
+            const {data,error}=await supabaseClient.from('hpp_material_rates').select('material_id,material_name,material_group,price_per_kg,waste_percent,active').eq('active',true).order('material_name');
+            if(error)throw sbError(error,'Gagal memuat Master Bahan untuk Project Order.');
+            projectHppMaterials=data||[];return projectHppMaterials;
+        }
         function setOrderEntryMode(mode){
             const p=mode==='project';
             document.getElementById('form-new-order').classList.toggle('hidden',p);
             document.getElementById('form-project-order').classList.toggle('hidden',!p);
-            if(p&&!document.getElementById('project-products-list').children.length)addProjectProduct();
+            if(p&&!projectHppMaterials.length){loadProjectHppMaterials().then(()=>{if(!document.getElementById('project-products-list').children.length)addProjectProduct();}).catch(err=>showToast(err.message,'error'));}
+            else if(p&&!document.getElementById('project-products-list').children.length)addProjectProduct();
             if(p&&!document.getElementById('proj-deadline').value)document.getElementById('proj-deadline').valueAsDate=new Date();
         }
         function addProjectProduct(){
             const id='PRD-'+Date.now()+'-'+(++projectProductCounter),card=document.createElement('div');
             card.className='project-product-card border rounded-xl p-4 space-y-3';card.dataset.id=id;
             card.innerHTML=`<div class="flex justify-between"><b class="text-violet-700">Produk #${projectProductCounter}</b><button type="button" onclick="this.closest('.project-product-card').remove();calculateProjectOrder()" class="text-rose-600 text-xs">Hapus</button></div>
-<div class="grid md:grid-cols-3 gap-2"><input data-f="name" required placeholder="Jenis produk *" class="border rounded-lg p-2 text-sm"><input data-f="fabric" placeholder="Bahan" class="border rounded-lg p-2 text-sm"><input data-f="printMethod" placeholder="Metode aplikasi" class="border rounded-lg p-2 text-sm"><input data-f="color" placeholder="Warna" class="border rounded-lg p-2 text-sm"><input data-f="specifications" placeholder="Spesifikasi tambahan" class="border rounded-lg p-2 text-sm md:col-span-2"></div>
+<div class="grid md:grid-cols-3 gap-2"><input data-f="name" required placeholder="Jenis produk *" class="border rounded-lg p-2 text-sm"><select data-f="fabric" required class="border rounded-lg p-2 text-sm"><option value="">Pilih bahan Master HPP *</option>${projectHppMaterials.map(m=>'<option value="'+pwEsc(m.material_id)+'">'+pwEsc(m.material_name)+' · '+pwEsc(onpointMaterialLabel(m.material_group))+'</option>').join('')}</select><select data-f="printMethod" required class="border rounded-lg p-2 text-sm"><option value="">Pilih aplikasi *</option><option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option></select><input data-f="color" placeholder="Warna" class="border rounded-lg p-2 text-sm"><input data-f="specifications" placeholder="Spesifikasi tambahan" class="border rounded-lg p-2 text-sm"><div class="grid grid-cols-2 gap-2"><input data-f="dtfWidth" type="number" min="0" step="0.1" placeholder="Lebar DTF (cm)" class="border rounded-lg p-2 text-sm"><input data-f="dtfHeight" type="number" min="0" step="0.1" placeholder="Tinggi DTF (cm)" class="border rounded-lg p-2 text-sm"></div></div>
 <div class="flex justify-between"><b class="text-xs">UKURAN & QTY</b><button type="button" onclick="addProjectSize(this)" class="text-blue-600 text-xs">+ Ukuran</button></div><div class="project-sizes space-y-2"></div><div class="text-right text-xs">Qty: <b data-qty>0</b> · Subtotal: <b data-sum>Rp 0</b></div>`;
             document.getElementById('project-products-list').appendChild(card);addProjectSize(card.querySelector('.project-sizes'));card.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculateProjectOrder));calculateProjectOrder();
         }
@@ -4477,8 +4502,11 @@
         function readProjectProducts(){
             return [...document.querySelectorAll('.project-product-card')].map(card=>{
                 const sizes=[...card.querySelectorAll('.project-size-row')].map((r,i)=>{const g=k=>r.querySelector('[data-k="'+k+'"]');return{id:card.dataset.id+'-SZ-'+(i+1),category:g('category').value,size:g('size').value.trim(),sleeve:g('sleeve').value,qty:Number(g('qty').value||0),price:Number(g('price').value||0),bonus:g('bonus').checked};});
-                const qtyTotal=sizes.reduce((a,z)=>a+z.qty,0),subtotal=sizes.reduce((a,z)=>a+(z.bonus?0:z.qty*z.price),0),field=k=>card.querySelector('[data-f="'+k+'"]').value.trim();
-                return{id:card.dataset.id,name:field('name'),fabric:field('fabric'),printMethod:field('printMethod'),color:field('color'),specifications:field('specifications'),sizes,qtyTotal,subtotal,unitPrice:qtyTotal?subtotal/qtyTotal:0};
+                const qtyTotal=sizes.reduce((a,z)=>a+z.qty,0),subtotal=sizes.reduce((a,z)=>a+(z.bonus?0:z.qty*z.price),0),field=k=>card.querySelector('[data-f="'+k+'"]')?.value.trim()||'';
+                const material=projectHppMaterials.find(m=>String(m.material_id)===field('fabric'));
+                const dtfWidth=Number(field('dtfWidth')||0),dtfHeight=Number(field('dtfHeight')||0);
+                const dtfDesigns=dtfWidth>0&&dtfHeight>0?[{position:'Desain utama',width_cm:dtfWidth,height_cm:dtfHeight}]:[];
+                return{id:card.dataset.id,name:field('name'),fabric:material?.material_name||'',materialId:material?.material_id||'',materialGroupSnapshot:material?.material_group||'',fabricPricePerKgSnapshot:Number(material?.price_per_kg||0),fabricWastePercentSnapshot:Number(material?.waste_percent||0),printMethod:field('printMethod'),dtfDesigns,color:field('color'),specifications:field('specifications'),sizes:sizes.map(z=>({...z,dtfDesigns})),qtyTotal,subtotal,unitPrice:qtyTotal?subtotal/qtyTotal:0};
             });
         }
         function calculateProjectOrder(){
