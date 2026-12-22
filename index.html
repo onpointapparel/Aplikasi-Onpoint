@@ -8547,7 +8547,7 @@ async function openPieceworkCompletionModal() {
         async function communityDeleteProject(id){
             if(String(appData.role||'').toLowerCase()!=='owner'){showToast('Hanya Owner yang dapat mengarsipkan proyek.','error');return;}
             const project=communityProjects.find(p=>p.id===id);if(!project)return;
-            const ok=window.confirm('Arsipkan proyek "'+project.name+'"? Proyek akan disembunyikan dari daftar aktif, tetapi seluruh setoran, invoice, pembayaran, batch, dan riwayat produksi tetap tersimpan.');
+            const ok=window.confirm('Batalkan dan arsipkan proyek "'+project.name+'"? Proyek akan disembunyikan dari daftar aktif, tetapi seluruh setoran, invoice, pembayaran, batch, dan riwayat produksi tetap tersimpan. Uang yang sudah diterima tidak otomatis dikembalikan.');
             if(!ok)return;
             try{
                 const {data,error}=await supabaseClient.rpc('community_soft_delete_project',{p_project_id:id});
@@ -8555,7 +8555,7 @@ async function openPieceworkCompletionModal() {
                 if(data&&data.success===false)throw new Error(data.message||'Proyek tidak ditemukan atau sudah diarsipkan.');
                 if(communitySelectedId===id)communitySelectedId=null;
                 await communityLoadProjects();
-                showToast('Proyek berhasil diarsipkan. Riwayat transaksi tetap aman.','success');
+                showToast('Proyek berhasil dibatalkan dan diarsipkan. Riwayat setoran serta pembayaran tetap tersimpan.','success');
             }catch(err){showToast('Gagal mengarsipkan proyek: '+err.message,'error');}
         }
         function communityRender(){communityLoadProjects();}
