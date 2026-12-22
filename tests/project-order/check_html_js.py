@@ -174,7 +174,7 @@ print(f"PASS: {len(material_delete_migration_contracts)} safe HPP delete databas
 
 hpp_engine = Path("hpp-calculation.js").read_text(encoding="utf-8")
 hpp_cost_contracts = {
-    "per-order additional material is allocated by total order quantity": "totalQty > 0 ? perOrderPacking / totalQty : 0",
+    "per-order additional material is allocated by total order quantity": "perOrderAllocationQty > 0 ? perOrderPacking / perOrderAllocationQty : 0",
     "per-piece additional material rules are included": "matchingExtraRules(rules, 'per_piece', app, group)",
     "per-kilogram additional material rules are included": "matchingExtraRules(rules, 'per_kg', app, group)",
     "separate cutting cost is excluded from HPP calculation": "cut_cost_per_piece: 0",
@@ -247,6 +247,132 @@ if "item?.rate || e.rate" in source:
     sys.exit("FAIL: payroll UI must not display employee-specific tariff as fallback")
 print("PASS: legacy sewing payroll uses shared material tariffs and fails closed on unknown fabric")
 print("PASS: employee-specific tariffs are not exposed as current payroll rates")
+
+
+dtf_master_path = Path("supabase/migrations/20261220113233_hpp_dtf_area_atomic_save.sql")
+if not dtf_master_path.exists():
+    sys.exit("FAIL: DTF HPP master migration not found")
+dtf_master_migration = dtf_master_path.read_text(encoding="utf-8")
+dtf_master_contracts = {
+    "DTF roll width is not assumed": "roll_width_cm numeric(8,2) not null default 58",
+    "DTF efficiency is not assumed": "efficiency_percent numeric(5,2) not null default 90",
+    "DTF master is inactive until owner configures it": "active boolean not null default false",
+}
+for description, needle in dtf_master_contracts.items():
+    if needle not in dtf_master_migration:
+        sys.exit(f"FAIL: missing DTF master contract: {description}")
+print(f"PASS: {len(dtf_master_contracts)} DTF master configuration contracts")
+
+community_hpp_migration_path = Path("supabase/migrations/20261222110000_community_hpp_snapshots_tenant_safe.sql")
+if not community_hpp_migration_path.exists():
+    sys.exit("FAIL: Order Komunitas HPP snapshot migration not found")
+community_hpp_migration = community_hpp_migration_path.read_text(encoding="utf-8")
+community_hpp_contracts = {
+    "community items store structured category, size, and sleeve": "add column if not exists category text",
+    "community items store bonus and DTF design metadata": "add column if not exists dtf_designs jsonb",
+    "community items persist HPP snapshots": "add column if not exists hpp_snapshot jsonb",
+    "community save RPC stores HPP snapshot": "community_add_deposit_with_hpp_batch",
+    "community save RPC uses caller privileges": "language plpgsql",
+    "community quantity revisions reallocate per-order costs across the whole deposit": "v_allocation:=case when v_total_qty>0 then v_order_cost/v_total_qty else 0 end",
+    "community saves all size rows under one deposit": "community_add_deposit_with_hpp_batch",
+    "community quantity revisions refresh sibling HPP snapshots": "where deposit_id=v_deposit_id",
+    "community quantity revisions refresh total HPP": "jsonb_set(v_snapshot,'{total_hpp}',to_jsonb(v_new_unit*v_item.quantity),true)",
+}
+for description, needle in community_hpp_contracts.items():
+    if needle not in community_hpp_migration:
+        sys.exit(f"FAIL: missing community HPP contract: {description}")
+if "security definer" in community_hpp_migration.lower():
+    sys.exit("FAIL: community HPP RPC must not bypass row-level security")
+print(f"PASS: {len(community_hpp_contracts)} Order Komunitas HPP snapshot contracts")
+
+financial_foundation_path = Path("supabase/migrations/20261215090000_financial_accounting_foundation.sql")
+financial_reports_path = Path("supabase/migrations/20261216150000_financial_accounting_reports.sql")
+if not financial_foundation_path.exists() or not financial_reports_path.exists():
+    sys.exit("FAIL: financial accounting migrations not found")
+financial_migration = financial_reports_path.read_text(encoding="utf-8")
+financial_contracts = {
+    "expense payment source is stored": "add column if not exists payment_method text",
+    "order revenue date and amount are stamped only on completion transition": "old.status is distinct from new.status",
+    "revenue amount is snapshotted at completion": "financial_revenue_amount:=coalesce(new.total_price,0)",
+    "historically completed orders are exempt from 2027 recognition": "financial_revenue_exempt=true",
+    "posted journals are immutable": "Jurnal posted tidak dapat diedit atau dihapus",
+    "journal posting validates balanced lines": "abs(v_debit-v_credit) > 0.01",
+    "journal creation is owner-only": "lower(u.role)='owner' and u.active=true",
+    "journal entries only use leaf accounts": "not exists(select 1 from public.financial_accounts child where child.parent_code=a.account_code)",
+    "operational sync begins at official opening date": "p_start_date<>date '2027-01-01'",
+    "operational sync posts customer payments": "'customer_payment'",
+    "regular order receipts before completion are recognized as advances": "p.date,p.created_at",
+    "regular order post-completion receipts settle receivables separately": "Payments received after revenue recognition settle receivables",
+    "regular payment allocation only uses revenue recognized by payment date": "j.journal_date<=(coalesce(r.date,r.created_at) at time zone 'Asia/Jakarta')::date",
+    "community invoice prepayments post before revenue recognition": "Post community invoice prepayments before revenue recognition",
+    "community invoice recognition clears received advances": "Pengakuan uang muka invoice komunitas",
+    "community receipts before recognition remain advances": "A receipt before revenue recognition remains a customer advance.",
+    "community receipts only settle invoices recognized by payment date": "j.journal_date<=r.payment_date",
+    "operational sync posts expenses": "'expense'",
+    "operational sync posts payroll payments": "'payroll_payment'",
+    "operational sync posts community invoices": "'community_invoice'",
+    "operational sync posts regular order revenue": "o.financial_revenue_date between p_start_date and p_end_date",
+    "regular order HPP is posted independently": "'order_cogs'",
+    "community invoice HPP is posted independently": "'community_invoice_cogs'",
+    "community HPP uses per-unit snapshot for billed quantity": "d.hpp_snapshot->>'unit_hpp'",
+    "regular and community HPP totals cannot be posted below their component costs": "v_fabric+v_sew<=v_hpp+0.01",
+    "inconsistent HPP snapshots are skipped with an actionable reason": "Rincian HPP bahan dan jahit melebihi total HPP snapshot",
+    "reports include cash opening and closing balances": "'cash_closing'",
+    "cash flow lists journal-level activities": "cash_activity as (",
+    "cash flow classifies fixed assets as investing": "then 'Investasi'",
+    "cash flow classifies owner capital and loans as financing": "then 'Pendanaan'",
+    "unmapped manual cash flow requires Owner classification": "'Perlu klasifikasi Owner'",
+    "database enforces one non-void opening balance journal": "financial_journals_single_opening_balance_idx",
+    "opening balance accepts only balance-sheet leaf accounts": "v_account_type not in ('asset','liability','equity') or v_line->>'account_code'='3900'",
+    "opening balance is fixed to 31 December 2026": "Saldo awal harus bertanggal 31 Desember 2026.",
+    "balance sheet exposes an accounting equation check": "'balance_check'",
+    "reports include balance sheet and trial balance": "'balance_sheet'",
+    "annual close transfers temporary account balances": "financial_close_fiscal_year",
+    "annual close requires previous year to be closed first": "Tutup tahun buku sebelumnya terlebih dahulu",
+    "annual close creates a fiscal-year lock": "v_start,v_end,'fiscal_year'",
+    "annual close is restricted to completed years": "Tahun buku belum berakhir",
+    "annual close requires a posted opening balance": "Saldo awal per 31 Desember 2026 harus diposting",
+    "annual close is protected from reopening": "Tahun buku yang sudah ditutup tidak dapat dibuka kembali",
+    "annual closing journal has a dedicated source type": "'year_end_closing'",
+    "annual closing journal cannot be created through generic journal RPC": "Jurnal penutupan tahun hanya dapat dibuat melalui proses Tutup Tahun Buku.",
+    "period closure distinguishes fiscal-year locks": "add column if not exists closure_type text not null default 'period'",
+    "profit and loss excludes closing journals": "where source_type<>'year_end_closing'",
+    "balance sheet net income includes closing offsets": "    from asof_lines\n  ),\n  cash as (",
+    "closed periods block posting": "Periode keuangan sudah ditutup",
+}
+for description, needle in financial_contracts.items():
+    if needle not in financial_migration:
+        sys.exit(f"FAIL: missing financial accounting contract: {description}")
+if "security definer" in financial_migration.lower():
+    sys.exit("FAIL: financial accounting functions must respect caller RLS")
+finance_ui_contracts = {
+    "accounting menu is owner navigation": "{ id: 'akuntansi', label: 'Laporan Keuangan'",
+    "official reports use the financial report RPC": "financial_get_reports",
+    "financial reports provide monthly, quarterly, annual and custom periods": "accountingApplyPeriodPreset()",
+    "financial reports compare the previous period": "accountingComparisonMetric(t.revenue,comparison.revenue)",
+    "monthly comparison uses the prior calendar month": "previousStart=new Date(startDate.getFullYear(),startDate.getMonth()-1,1)",
+    "comparison does not include periods before official opening": "candidate.end>='2027-01-01'",
+    "financial notes can be exported": "rows=[\n                    ['Periode laporan'",
+    "financial reports include notes to financial statements": "Catatan atas Laporan Keuangan",
+    "balance sheet UI visibly flags an imbalance": "perlu pemeriksaan",
+    "financial notes disclose inventory valuation limitation": "belum menyimpan nilai pembelian dan kartu mutasi persediaan",
+    "manual journal UI posts balanced journal": "accountingSaveJournal(event)",
+    "opening balance uses 31 December 2026": "2026-12-31",
+    "operational sync button calls sync RPC": "financial_sync_operational_transactions",
+    "expenses capture payment method": "id=\"exp-payment-method\"",
+    "reports export to Excel-compatible CSV": "function accountingExportCsv()",
+    "cash flow summarizes activity categories": "cashSummaryData=Object.values",
+    "Owner can initiate fiscal year closing": "accountingCloseFiscalYear()",
+    "fiscal year closing requires explicit confirmation": "Penutupan tahun tidak dapat dibuka kembali.",
+    "reports can print to PDF": "function accountingPrintReport()",
+    "general ledger filters by account": "accounting-gl-account-filter",
+    "journal rows support transaction drill-down": "function accountingOpenJournalDetail(journalId)"
+}
+for description, needle in finance_ui_contracts.items():
+    if needle not in source:
+        sys.exit(f"FAIL: missing finance UI contract: {description}")
+print(f"PASS: {len(financial_contracts)} financial migration contracts")
+print(f"PASS: {len(finance_ui_contracts)} finance UI contracts")
 
 
 dtf_master_path = Path("supabase/migrations/20261220113233_hpp_dtf_area_atomic_save.sql")
