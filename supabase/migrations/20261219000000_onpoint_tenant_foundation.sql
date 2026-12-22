@@ -12,9 +12,27 @@ create table if not exists public.tenants (
   updated_at timestamptz not null default now()
 );
 
-insert into public.tenants (business_name, slug, status)
-values ('ONPOINT APPAREL', 'onpoint-apparel', 'active')
-on conflict (slug) do nothing;
+do $ensure_onpoint_tenant$
+declare
+  v_has_tenant_column boolean;
+  v_has_mapped_users boolean := false;
+begin
+  select exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='users' and column_name='tenant_id'
+  ) into v_has_tenant_column;
+
+  if v_has_tenant_column then
+    execute 'select exists(select 1 from public.users where tenant_id is not null)' into v_has_mapped_users;
+  end if;
+
+  if not v_has_mapped_users then
+    insert into public.tenants (business_name, slug, status)
+    values ('ONPOINT APPAREL', 'onpoint-apparel', 'active')
+    on conflict (slug) do nothing;
+  end if;
+end;
+$ensure_onpoint_tenant$;
 
 alter table public.users add column if not exists tenant_id uuid;
 
@@ -56,7 +74,15 @@ begin
   where slug = 'onpoint-apparel';
 
   if v_tenant is null then
-    raise exception 'Tenant ONPOINT APPAREL tidak ditemukan.';
+    select tenant_id into v_tenant
+    from public.users
+    where tenant_id is not null
+    order by user_id
+    limit 1;
+  end if;
+
+  if v_tenant is null then
+    raise exception 'Tidak ada tenant untuk mengadopsi data lama.';
   end if;
 
   update public.users
