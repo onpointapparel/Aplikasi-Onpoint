@@ -6,6 +6,7 @@ on:
       - release/onpoint-unified-2026-12-14
       - feature/shared-production-rates
       - feature/project-order-hpp-snapshots
+      - "feature/project-order-*"
   pull_request:
     branches:
       - main
