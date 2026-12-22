@@ -8,7 +8,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = 'hpp-v4-dtf-area-order-allocation';
+  const VERSION = 'hpp-v3-dtf-area';
   const num = value => Number.isFinite(Number(value)) ? Number(value) : 0;
   const norm = value => String(value == null ? '' : value).trim().toLowerCase();
 
@@ -233,12 +233,9 @@
         dtf_film_length_meter: dtfFilmLength,
         dtf_cost_per_piece: dtfCost,
         packing_cost_per_piece: packingCost,
-        // Metadata below lets Order Komunitas redistribute per-order costs
-        // when the setoran quantity is revised later.
-        per_order_cost_total: perOrderPacking,
-        per_order_allocation_per_piece: perOrderPackingPerPiece,
-        unit_hpp_before_per_order: unitHpp - perOrderPackingPerPiece,
         packing_cost_before_per_order_per_piece: perPiecePacking + perKgPacking,
+        per_order_cost_total: perOrderPacking,
+        unit_hpp_before_per_order: unitHpp - perOrderPackingPerPiece,
         overhead_cost_per_piece: overheadCost,
         finishing_cost_per_piece: finishingCost,
         accessories_cost_per_piece: accessoriesCost,
