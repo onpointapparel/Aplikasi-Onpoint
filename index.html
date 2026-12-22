@@ -1958,10 +1958,9 @@
          * Auth: Supabase Auth (email/password)
          * UI login tetap memilih ROLE, email tidak ditampilkan.
          * =======================================================*/
-        // ISOLATED PREVIEW: this feature branch must use Supabase Development only.
-        // Never point this Preview build at the Production project.
-        const SUPABASE_URL = 'https://dugpkhguktgbmpnlzpfi.supabase.co';
-        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_AHRjCl-pEDe7hVj_yZiALQ__PmQJ784';
+        // ONPOINT Production Supabase connection.
+        const SUPABASE_URL = 'https://feuycibgkdiyzvrvltbc.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_TqQ1aiV1c66AdZQpVPzI4w_MKgPDoam';
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
             auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
         });
