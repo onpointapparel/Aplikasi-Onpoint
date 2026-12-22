@@ -149,6 +149,62 @@ test('does not add a separate cutting fee on top of the sewing rate', () => {
 });
 
 
+test('calculates Project Order per product and size with one shared per-order charge', () => {
+  const result = HPP.calculateProjectOrder({
+    order: { id: 'PROJECT-MULTI' },
+    materials: [
+      { material_id:'MAT-COTTON', material_name:'Cotton Combed 24S', material_group:'cotton', price_per_kg:100000, waste_percent:0 },
+      { material_id:'MAT-POLY', material_name:'Polyester', material_group:'poliester', price_per_kg:80000, waste_percent:0 }
+    ],
+    consumptions: [
+      { material_id:'MAT-COTTON', category:'Dewasa', size:'L', sleeve:'Pendek', kg_per_piece:0.2, active:true },
+      { material_id:'MAT-POLY', category:'Dewasa', size:'M', sleeve:'Panjang', kg_per_piece:0.15, active:true }
+    ],
+    rules: [
+      { cost_component:'jahit', material_group:'cotton', rate_basis:'per_piece', rate_amount:4000, active:true },
+      { cost_component:'jahit', material_group:'poliester', rate_basis:'per_piece', rate_amount:4000, active:true },
+      { cost_component:'aplikasi', application_type:'Sablon Plastisol', rate_basis:'per_piece', rate_amount:4000, active:true },
+      { cost_component:'bahan_tambahan', cost_label:'Plastik Packing', rate_basis:'per_piece', rate_amount:220, active:true },
+      { cost_component:'bahan_tambahan', cost_label:'Plastik Kresek', rate_basis:'per_order', rate_amount:400, active:true }
+    ],
+    dtfMaster: { price_per_meter:28000, roll_width_cm:58, efficiency_percent:90, active:true },
+    products: [
+      { id:'PRODUCT-COTTON', name:'Kaos Cotton', fabric:'Cotton Combed 24S', printMethod:'Sablon Plastisol',
+        sizes:[{id:'SIZE-COTTON-L',category:'Dewasa',size:'L',sleeve:'Pendek',qty:2,bonus:false}] },
+      { id:'PRODUCT-POLY', name:'Jersey Polyester', fabric:'Polyester', printMethod:'Sablon DTF',
+        sizes:[{id:'SIZE-POLY-M',category:'Dewasa',size:'M',sleeve:'Panjang',qty:1,bonus:true,
+          dtfDesigns:[{position:'Dada',width_cm:10,height_cm:10}]}] }
+    ]
+  });
+  assert.equal(result.complete,true, result.missingInputs.join('; '));
+  assert.equal(result.totalQty,3);
+  assert.equal(result.snapshots.length,2);
+  assert.equal(result.perOrderCostTotal,400);
+  assert.equal(result.snapshots.reduce((sum,row)=>sum+row.total_hpp,0),result.totals.total);
+  assert.equal(result.snapshots.reduce((sum,row)=>sum+row.qty,0),3);
+  assert.ok(result.snapshots.every(row=>row.per_order_cost_total===400));
+  assert.ok(result.snapshots.every(row=>Math.abs(row.per_order_allocation_per_piece-(400/3))<0.000001));
+  assert.equal(result.totals.pack,1060);
+  assert.equal(result.snapshots.find(row=>row.product_id==='PRODUCT-COTTON').sew_cost_per_piece,4000);
+  assert.equal(result.snapshots.find(row=>row.product_id==='PRODUCT-POLY').application_cost_per_piece,0);
+  assert.equal(result.snapshots.find(row=>row.product_id==='PRODUCT-POLY').dtf_total_area_cm2,100);
+});
+
+test('keeps Project Order HPP incomplete when product fabric is not mapped to master material', () => {
+  const result = HPP.calculateProjectOrder({
+    order: { id:'PROJECT-MISSING' },
+    products: [{ id:'PRODUCT-UNKNOWN', name:'Produk tanpa master bahan', fabric:'Bahan Misterius',
+      printMethod:'Sablon DTF', sizes:[{id:'SIZE-UNKNOWN',category:'Dewasa',size:'L',sleeve:'Pendek',qty:1,
+        dtfDesigns:[{position:'Dada',width_cm:10,height_cm:10}]}] }],
+    materials: [], consumptions: [], rules: [],
+    dtfMaster: { price_per_meter:28000, roll_width_cm:58, efficiency_percent:90, active:true }
+  });
+  assert.equal(result.complete,false);
+  assert.deepEqual(result.snapshots,[]);
+  assert.match(result.missingInputs.join(' '),/pilih bahan dari Master Harga Bahan/);
+});
+
+
 test('includes per-kilogram additional materials in each item HPP', () => {
   const result = HPP.calculateOrder({
     order, materials, consumptions,
