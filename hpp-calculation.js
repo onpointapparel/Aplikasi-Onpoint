@@ -235,6 +235,7 @@
         packing_cost_per_piece: packingCost,
         packing_cost_before_per_order_per_piece: perPiecePacking + perKgPacking,
         per_order_cost_total: perOrderPacking,
+        per_order_allocation_per_piece: perOrderPackingPerPiece,
         unit_hpp_before_per_order: unitHpp - perOrderPackingPerPiece,
         overhead_cost_per_piece: overheadCost,
         finishing_cost_per_piece: finishingCost,
