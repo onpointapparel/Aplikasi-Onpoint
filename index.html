@@ -176,6 +176,30 @@
 .community-workspace button{transition:transform .15s ease,box-shadow .15s ease}.community-workspace button:hover{filter:brightness(.98)}
 @media(max-width:1100px){.community-kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:640px){.community-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.community-kpi-grid>div,.community-kpi-card{min-height:95px;padding:10px}}
 </style>
+<style id="dtf-dimension-input-fix">
+#sizes-container .dtf-position-row input.dtf-width,
+#sizes-container .dtf-position-row input.dtf-height {
+  color:#0f172a !important;
+  -webkit-text-fill-color:#0f172a !important;
+  background:#fff !important;
+  opacity:1 !important;
+  font-weight:700;
+  border:1px solid #cbd5e1;
+}
+#sizes-container .dtf-position-row input.dtf-width:focus,
+#sizes-container .dtf-position-row input.dtf-height:focus {
+  outline:2px solid #93c5fd;
+  outline-offset:1px;
+  border-color:#2563eb;
+}
+#sizes-container .dtf-position-row input.dtf-width:disabled,
+#sizes-container .dtf-position-row input.dtf-height:disabled {
+  color:#94a3b8 !important;
+  -webkit-text-fill-color:#94a3b8 !important;
+  background:#f1f5f9 !important;
+  cursor:not-allowed;
+}
+</style>
 </head>
 <body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
 
@@ -526,7 +550,7 @@
                         <div id="community-billing-panel" class="bg-white rounded-xl border p-4 space-y-3 shadow-sm"><h4 class="font-extrabold text-sm">Invoice & Pembayaran</h4><div class="grid grid-cols-2 gap-2"><button type="button" onclick="communitySetBilling('project')" id="community-billing-project" class="border-2 border-brand-500 bg-brand-50 text-brand-700 rounded-xl p-3 text-[10px] font-bold">Invoice seluruh proyek</button><button type="button" onclick="communitySetBilling('deposit')" id="community-billing-deposit" class="border rounded-xl p-3 text-[10px] font-bold text-slate-600">Invoice per setoran</button></div><p id="community-billing-note" class="text-[11px] text-slate-500">Tagihan akumulasi seluruh setoran dalam proyek.</p><div class="border-t pt-3"><div class="flex justify-between text-xs"><span class="text-slate-500">Total nilai</span><b id="community-bill-total">Rp0</b></div><div class="flex justify-between text-xs mt-2"><span class="text-slate-500">Sudah ditagihkan</span><b id="community-bill-invoiced">Rp0</b></div><div class="flex justify-between text-xs mt-2"><span class="text-slate-500">Sisa belum ditagihkan</span><b id="community-bill-open" class="text-amber-600">Rp0</b></div></div><button type="button" onclick="communityPreviewInvoice()" class="w-full bg-slate-900 text-white rounded-xl py-3 text-xs font-bold"><i class="fa-solid fa-file-invoice mr-1"></i>Buat Invoice</button><div id="community-invoice-list" class="border-t pt-2"><p class="text-[10px] text-slate-400">Belum ada invoice untuk proyek ini.</p></div><div id="community-owner-close" class="hidden border-t pt-3"><button onclick="communityCloseProject()" class="w-full border border-rose-200 text-rose-600 rounded-xl py-2.5 text-xs font-bold">Tutup Proyek (Owner)</button></div></div>
                     </div>
                     <div id="community-size-panel" class="bg-white rounded-xl border overflow-hidden shadow-sm"><div class="p-3 border-b"><h4 class="font-extrabold text-sm">Rekap Ukuran & Produk</h4><p class="text-[10px] text-slate-500 mt-1">Akumulasi dari semua setoran, dipisahkan per produk dan varian.</p></div><div id="community-size-summary" class="p-4 overflow-x-auto"></div></div>
-                    <div id="community-batch-panel" class="bg-white rounded-xl border p-3 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="font-extrabold text-sm">Alokasi Batch Produksi</h4><p class="text-[10px] text-slate-500">Pilih setoran dan tentukan qty yang akan masuk ke batch berikutnya.</p></div><button onclick="communityCreateBatch()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-[11px] font-bold">Buat Batch dari Pilihan</button></div><p class="text-[10px] text-slate-500 mt-2">Kontrol alokasi qty tersedia pada setiap kartu setoran di atas. Qty yang belum dialokasikan tetap berada di antrean.</p></div><div id="community-work-panel" class="bg-white rounded-xl border p-3 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="font-extrabold text-sm">Penugasan & Hasil Produksi</h4><p class="text-[10px] text-slate-500">Bagikan alokasi batch kepada pekerja dan catat hasil selesai per orang.</p></div><div class="flex gap-2"><button id="community-assign-btn" onclick="communityAssignWorker()" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-[11px] font-bold">Bagikan Pekerjaan</button><button id="community-complete-btn" onclick="communityReportCompletion()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-[11px] font-bold">Catat Hasil</button></div></div><div id="community-work-list" class="mt-3 overflow-x-auto"></div></div><div id="community-history-panel" class="bg-white rounded-xl border p-3 shadow-sm"><h4 class="font-extrabold text-sm">Aktivitas Proyek</h4><p class="text-[10px] text-slate-500 mt-1">Riwayat setoran dan perubahan jumlah tercantum pada kartu masing-masing setoran selama tahap pratinjau.</p></div><div id="community-deposit-form" class="hidden bg-white rounded-xl border p-4 space-y-4"><div class="flex justify-between items-center"><div><h4 class="font-extrabold">Input Item & Rekap Ukuran</h4><p class="text-[10px] text-slate-500 mt-1">Isi spesifikasi produk satu kali, lalu masukkan jumlah untuk setiap ukuran.</p></div><button onclick="communityCloseDepositForm()" class="text-slate-400"><i class="fa-solid fa-xmark"></i></button></div><div class="grid sm:grid-cols-2 gap-3"><label class="text-xs font-bold">Nama produk *<input id="community-new-product" class="mt-1 w-full border rounded-lg p-2.5" placeholder="Contoh: Kaos komunitas"></label><label class="text-xs font-bold">Bahan (Master HPP)<select id="community-new-fabric" required class="mt-1 w-full border rounded-lg p-2.5"><option value="">Pilih bahan dari Master HPP</option></select></label><label class="text-xs font-bold">Jenis aplikasi<select id="community-new-application" onchange="communityUpdateDtfVisibility()" class="mt-1 w-full border rounded-lg p-2.5"><option value="Sablon DTF">Sablon DTF</option><option value="Sablon Plastisol">Sablon Plastisol</option><option value="Jersey">Jersey</option><option value="Bordir">Bordir</option></select></label><label class="text-xs font-bold">Tanggal setoran<input id="community-new-date" type="date" class="mt-1 w-full border rounded-lg p-2.5"></label></div><div class="border rounded-xl overflow-hidden"><div class="p-3 bg-slate-50 border-b"><div><b class="text-xs">Rincian ukuran, harga & bonus</b><p class="text-[10px] text-slate-500">Setiap baris dapat memiliki kategori, jenis lengan, ukuran, harga, dan status bonus berbeda.</p></div></div><div id="community-size-entry-rows" class="p-3 space-y-3"></div><div class="flex justify-end border-t p-3 bg-white"><button type="button" onclick="communityAddSizeRow()" class="text-xs font-bold bg-brand-600 hover:bg-brand-700 text-white px-4 py-2.5 rounded-lg shadow-sm">+ Tambah ukuran / item</button></div><div class="border-t bg-slate-50 p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"><div>Total produksi <b id="community-size-entry-total" class="block">0 pcs</b></div><div>Item berbayar <b id="community-size-entry-paid" class="block">0 pcs</b></div><div>Bonus kaos <b id="community-size-entry-bonus" class="block">0 pcs</b></div><div>Nilai jual <b id="community-size-entry-value" class="block">Rp0</b></div></div></div><p class="text-[10px] text-amber-700 bg-amber-50 p-3 rounded-lg">Bonus tetap dihitung sebagai jumlah produksi, tetapi harga jualnya Rp0. Kategori, jenis lengan, dan ukuran ikut disimpan dalam label rincian untuk menjaga rekap produksi.</p><div class="flex justify-end gap-2"><button onclick="communityCloseDepositForm()" class="px-4 py-2 border rounded-lg text-xs font-bold">Batal</button><button onclick="communitySaveDepositDemo()" class="px-4 py-2 bg-brand-600 text-white rounded-lg text-xs font-bold">Simpan item</button></div></div>
+                    <div id="community-batch-panel" class="bg-white rounded-xl border p-3 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="font-extrabold text-sm">Alokasi Batch Produksi</h4><p class="text-[10px] text-slate-500">Pilih setoran dan tentukan qty yang akan masuk ke batch berikutnya.</p></div><button onclick="communityCreateBatch()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-[11px] font-bold">Buat Batch dari Pilihan</button></div><p class="text-[10px] text-slate-500 mt-2">Kontrol alokasi qty tersedia pada setiap kartu setoran di atas. Qty yang belum dialokasikan tetap berada di antrean.</p></div><div id="community-work-panel" class="bg-white rounded-xl border p-3 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="font-extrabold text-sm">Penugasan & Hasil Produksi</h4><p class="text-[10px] text-slate-500">Bagikan alokasi batch kepada pekerja dan catat hasil selesai per orang.</p></div><div class="flex gap-2"><button id="community-assign-btn" onclick="communityAssignWorker()" class="bg-blue-600 text-white px-3 py-2 rounded-lg text-[11px] font-bold">Bagikan Pekerjaan</button><button id="community-complete-btn" onclick="communityReportCompletion()" class="bg-emerald-600 text-white px-3 py-2 rounded-lg text-[11px] font-bold">Catat Hasil</button></div></div><div id="community-work-list" class="mt-3 overflow-x-auto"></div></div><div id="community-history-panel" class="bg-white rounded-xl border p-3 shadow-sm"><h4 class="font-extrabold text-sm">Aktivitas Proyek</h4><p class="text-[10px] text-slate-500 mt-1">Riwayat setoran dan perubahan jumlah tercantum pada kartu masing-masing setoran selama tahap pratinjau.</p></div><div id="community-deposit-form" class="hidden bg-white rounded-xl border p-4 space-y-4"><div class="flex justify-between items-center"><div><h4 class="font-extrabold">Input Item & Rekap Ukuran</h4><p class="text-[10px] text-slate-500 mt-1">Isi spesifikasi produk satu kali, lalu masukkan jumlah untuk setiap ukuran.</p></div><button onclick="communityCloseDepositForm()" class="text-slate-400"><i class="fa-solid fa-xmark"></i></button></div><div class="grid sm:grid-cols-2 gap-3"><label class="text-xs font-bold">Nama produk *<input id="community-new-product" class="mt-1 w-full border rounded-lg p-2.5" placeholder="Contoh: Kaos komunitas"></label><label class="text-xs font-bold">Bahan (Master HPP)<select id="community-new-fabric" required class="mt-1 w-full border rounded-lg p-2.5"><option value="">Pilih bahan dari Master HPP</option></select></label><label class="text-xs font-bold">Jenis aplikasi<select id="community-new-application" onchange="communityUpdateDtfVisibility()" class="mt-1 w-full border rounded-lg p-2.5"><option value="Sablon DTF">Sablon DTF</option><option value="Sablon Plastisol">Sablon Plastisol</option><option value="Jersey">Jersey</option><option value="Bordir">Bordir</option></select></label><label class="text-xs font-bold">Tanggal setoran<input id="community-new-date" type="date" class="mt-1 w-full border rounded-lg p-2.5"></label></div><div class="border rounded-xl overflow-hidden"><div class="p-3 bg-slate-50 border-b"><div><b class="text-xs">Rincian ukuran, harga & bonus</b><p class="text-[10px] text-slate-500">Setiap baris dapat memiliki kategori, jenis lengan, ukuran, harga, dan status bonus berbeda.</p></div></div><div id="community-size-entry-rows" class="p-3 space-y-3"></div><div class="flex justify-end border-t p-3 bg-white"><button type="button" onclick="communityAddSizeRow()" class="text-xs font-bold bg-brand-600 hover:bg-brand-700 text-white px-4 py-2.5 rounded-lg shadow-sm">+ Tambah ukuran / item</button></div><div class="border-t bg-slate-50 p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"><div>Total produksi <b id="community-size-entry-total" class="block">0 pcs</b></div><div>Item berbayar <b id="community-size-entry-paid" class="block">0 pcs</b></div><div>Bonus kaos <b id="community-size-entry-bonus" class="block">0 pcs</b></div><div>Nilai jual <b id="community-size-entry-value" class="block">Rp0</b></div></div></div><p class="text-[10px] text-amber-700 bg-amber-50 p-3 rounded-lg">Bonus tetap dihitung sebagai jumlah produksi, tetapi harga jualnya Rp0. Kategori, jenis lengan, dan ukuran ikut disimpan dalam label rincian untuk menjaga rekap produksi.</p><div class="flex flex-wrap justify-end gap-2"><button type="button" onclick="communityCloseDepositForm()" class="px-4 py-2 border rounded-lg text-xs font-bold">Batal</button><button type="button" id="community-check-hpp-btn" onclick="communityCheckHpp()" class="px-4 py-2 border border-emerald-600 text-emerald-700 bg-emerald-50 rounded-lg text-xs font-bold"><i class="fa-solid fa-calculator mr-1"></i>Lihat HPP</button><button type="button" onclick="communitySaveDepositDemo()" class="px-4 py-2 bg-brand-600 text-white rounded-lg text-xs font-bold">Simpan item</button></div></div>
                 </div>
                 <div id="community-create-project-panel" class="hidden bg-white rounded-2xl border p-5"><div class="flex justify-between items-center mb-4"><h3 class="font-extrabold">Buat Proyek Komunitas</h3><button onclick="communityHideCreateProject()" class="text-slate-400"><i class="fa-solid fa-xmark"></i></button></div><div class="grid sm:grid-cols-2 gap-3"><label class="text-xs font-bold">Nama proyek<input id="community-project-name" class="mt-1 w-full border rounded-lg p-2.5" placeholder="Komunitas Motor X"></label><label class="text-xs font-bold">Nama customer<input id="community-project-customer" class="mt-1 w-full border rounded-lg p-2.5" placeholder="Nama ketua komunitas"></label><label class="text-xs font-bold">Deadline<input id="community-project-deadline" type="date" class="mt-1 w-full border rounded-lg p-2.5"></label><label class="text-xs font-bold">WhatsApp<input id="community-project-phone" class="mt-1 w-full border rounded-lg p-2.5" placeholder="08..."></label></div><p class="text-[10px] text-amber-700 bg-amber-50 p-3 rounded-lg mt-3">Proyek akan tersimpan ke database dan dapat diakses kembali setelah login.</p><div class="flex justify-end mt-4"><button onclick="communityCreateProjectDemo()" class="bg-brand-600 text-white px-4 py-2.5 rounded-lg text-xs font-bold">Simpan proyek</button></div></div>
             </section>
@@ -624,6 +648,13 @@
                                     <i class="fa-solid fa-plus"></i>
                                     <span>Tambahkan Ukuran / Item</span>
                                 </button>
+                            </div>
+                            <div class="mt-3">
+                                <button type="button" id="ord-check-hpp-btn" onclick="checkOrderHpp()" class="w-full sm:w-auto bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold px-5 py-3 rounded-xl transition flex items-center justify-center gap-2">
+                                    <i class="fa-solid fa-calculator"></i>
+                                    <span>Periksa HPP</span>
+                                </button>
+                                <div id="ord-check-hpp-result" class="hidden mt-3 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm" aria-live="polite"></div>
                             </div>
                         </div>
 
@@ -981,6 +1012,86 @@
                 </div>
             </section>
 
+            <style>
+                @media print {
+                    body * { visibility: hidden !important; }
+                    #view-akuntansi, #view-akuntansi * { visibility: visible !important; }
+                    #view-akuntansi { position: absolute; left: 0; top: 0; width: 100%; }
+                    #view-akuntansi button, #accounting-journal-modal, #accounting-journal-detail-modal { display: none !important; }
+                }
+            </style>
+            <!-- 7A. VIEW AKUNTANSI RESMI -->
+            <section id="view-akuntansi" class="space-y-5 hidden">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div><h2 class="text-2xl font-extrabold text-slate-900">Laporan Keuangan</h2><p class="text-xs text-slate-500 mt-1">Buku besar resmi ONPOINT mulai 1 Januari 2027.</p></div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="accountingOpenJournal('manual')" class="bg-slate-900 text-white rounded-xl px-3 py-2.5 text-xs font-bold"><i class="fa-solid fa-plus mr-1"></i>Jurnal Umum</button>
+                        <button onclick="accountingOpenJournal('opening_balance')" class="bg-indigo-600 text-white rounded-xl px-3 py-2.5 text-xs font-bold"><i class="fa-solid fa-scale-balanced mr-1"></i>Saldo Awal</button>
+                        <button onclick="accountingClosePeriod()" class="border rounded-xl px-3 py-2.5 text-xs font-bold">Tutup Periode</button>
+                        <button onclick="accountingCloseFiscalYear()" class="border border-amber-300 text-amber-800 rounded-xl px-3 py-2.5 text-xs font-bold">Tutup Tahun Buku</button>
+                    </div>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+                    <b>Periode pembukuan resmi:</b> 1 Januari 2027 dan seterusnya. Saldo awal dimasukkan per 31 Desember 2026. Data transaksi historis tidak otomatis dipindahkan ke jurnal.
+                </div>
+                <div class="bg-white rounded-2xl border p-4 flex flex-wrap items-end gap-3">
+                    <label class="text-xs font-bold text-slate-600">Periode cepat<select id="accounting-period-preset" onchange="accountingApplyPeriodPreset()" class="block border rounded-lg p-2 mt-1"><option value="month" selected>Bulanan</option><option value="quarter">Triwulan</option><option value="year">Tahunan</option><option value="custom">Rentang khusus</option></select></label>
+                    <label class="text-xs font-bold text-slate-600">Bulan acuan<input id="accounting-period-anchor" type="month" value="2027-01" onchange="accountingApplyPeriodPreset()" class="block border rounded-lg p-2 mt-1"></label>
+                    <label class="text-xs font-bold text-slate-600">Dari tanggal<input id="accounting-start-date" type="date" value="2027-01-01" onchange="accountingSetCustomPeriod()" class="block border rounded-lg p-2 mt-1"></label>
+                    <label class="text-xs font-bold text-slate-600">Sampai tanggal<input id="accounting-end-date" type="date" value="2027-01-31" onchange="accountingSetCustomPeriod()" class="block border rounded-lg p-2 mt-1"></label>
+                    <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-600 pb-2"><input id="accounting-compare-period" type="checkbox" checked class="rounded"> Bandingkan periode sebelumnya</label>
+                    <label class="text-xs font-bold text-slate-600">Akun Buku Besar<select id="accounting-gl-account-filter" onchange="accountingRender()" class="block border rounded-lg p-2 mt-1"><option value="">Semua akun</option></select></label>
+                    <button onclick="accountingLoadReports()" class="bg-brand-600 text-white rounded-lg px-4 py-2.5 text-xs font-bold">Tampilkan Laporan</button>
+                    <button onclick="accountingSyncTransactions()" class="bg-emerald-700 text-white rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i>Sinkronkan Transaksi</button>
+                    <button onclick="accountingExportCsv()" class="border rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-file-excel mr-1"></i>Unduh Excel (CSV)</button>
+                    <button onclick="accountingPrintReport()" class="border rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-print mr-1"></i>Cetak / PDF</button>
+                </div>
+                <div id="accounting-sync-result" class="hidden rounded-xl border p-3 text-xs"></div>
+                <div id="accounting-kpis" class="grid grid-cols-2 xl:grid-cols-5 gap-3">
+                    <div class="bg-white border rounded-xl p-4"><p class="text-[10px] uppercase font-bold text-slate-500">Pendapatan</p><b id="accounting-kpi-revenue" class="block text-lg mt-1">Rp0</b></div>
+                    <div class="bg-white border rounded-xl p-4"><p class="text-[10px] uppercase font-bold text-slate-500">HPP</p><b id="accounting-kpi-cogs" class="block text-lg mt-1">Rp0</b></div>
+                    <div class="bg-white border rounded-xl p-4"><p class="text-[10px] uppercase font-bold text-slate-500">Beban Operasional</p><b id="accounting-kpi-expense" class="block text-lg mt-1">Rp0</b></div>
+                    <div class="bg-white border rounded-xl p-4"><p class="text-[10px] uppercase font-bold text-slate-500">Laba / Rugi Bersih</p><b id="accounting-kpi-profit" class="block text-lg mt-1">Rp0</b></div>
+                    <div class="bg-white border rounded-xl p-4"><p class="text-[10px] uppercase font-bold text-slate-500">Saldo Kas & Bank</p><b id="accounting-kpi-cash" class="block text-lg mt-1">Rp0</b></div>
+                </div>
+                <div class="bg-white border rounded-2xl overflow-hidden">
+                    <nav class="flex flex-wrap gap-1 border-b p-2 bg-slate-50">
+                        <button onclick="accountingSetTab('summary')" data-accounting-tab="summary" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold bg-slate-900 text-white">Ringkasan</button>
+                        <button onclick="accountingSetTab('profit_loss')" data-accounting-tab="profit_loss" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold">Laba Rugi</button>
+                        <button onclick="accountingSetTab('cash_flow')" data-accounting-tab="cash_flow" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold">Arus Kas</button>
+                        <button onclick="accountingSetTab('balance_sheet')" data-accounting-tab="balance_sheet" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold">Neraca</button>
+                        <button onclick="accountingSetTab('trial_balance')" data-accounting-tab="trial_balance" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold">Neraca Saldo</button>
+                        <button onclick="accountingSetTab('general_ledger')" data-accounting-tab="general_ledger" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold">Buku Besar</button>
+                        <button onclick="accountingSetTab('journals')" data-accounting-tab="journals" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold">Jurnal Umum</button>
+                        <button onclick="accountingSetTab('notes')" data-accounting-tab="notes" class="accounting-tab px-3 py-2 rounded-lg text-xs font-bold">Catatan Keuangan</button>
+                    </nav>
+                    <div id="accounting-report-content" class="p-4 overflow-x-auto"><p class="text-sm text-slate-400">Memuat laporan...</p></div>
+                </div>
+            </section>
+
+            <!-- MODAL JURNAL AKUNTANSI -->
+            <div id="accounting-journal-modal" class="hidden fixed inset-0 bg-slate-950/60 z-[80] flex items-center justify-center p-3">
+                <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto">
+                    <div class="bg-slate-900 text-white p-4 flex items-center justify-between"><div><h3 id="accounting-journal-title" class="font-extrabold">Jurnal Umum</h3><p id="accounting-journal-subtitle" class="text-[10px] text-slate-300 mt-1">Pastikan total debit sama dengan kredit.</p></div><button type="button" onclick="accountingCloseJournal()" class="text-slate-300"><i class="fa-solid fa-xmark"></i></button></div>
+                    <form onsubmit="accountingSaveJournal(event)" class="p-4 space-y-3">
+                        <input type="hidden" id="accounting-journal-source-type" value="manual">
+                        <div class="grid sm:grid-cols-2 gap-3"><label class="text-xs font-bold">Tanggal<input id="accounting-journal-date" type="date" required class="block w-full border rounded-lg p-2 mt-1"></label><label class="text-xs font-bold">Keterangan<input id="accounting-journal-description" required class="block w-full border rounded-lg p-2 mt-1" placeholder="Keterangan jurnal"></label></div>
+                        <div class="flex items-center justify-between"><b class="text-sm">Rincian Akun</b><button type="button" onclick="accountingAddJournalLine()" class="text-xs font-bold text-brand-700">+ Tambah baris</button></div>
+                        <div class="overflow-x-auto"><table class="w-full min-w-[700px] text-xs"><thead class="bg-slate-50"><tr><th class="p-2 text-left">Akun</th><th class="p-2 text-left">Keterangan</th><th class="p-2 text-right">Debit</th><th class="p-2 text-right">Kredit</th><th></th></tr></thead><tbody id="accounting-journal-lines"></tbody></table></div>
+                        <div class="flex justify-between text-xs font-bold bg-slate-50 p-3 rounded-lg"><span id="accounting-journal-debit-total">Debit: Rp0</span><span id="accounting-journal-credit-total">Kredit: Rp0</span></div>
+                        <div class="flex justify-end gap-2"><button type="button" onclick="accountingCloseJournal()" class="border rounded-lg px-4 py-2 text-xs font-bold">Batal</button><button type="submit" class="bg-brand-600 text-white rounded-lg px-4 py-2 text-xs font-bold">Posting Jurnal</button></div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- MODAL DETAIL JURNAL -->
+            <div id="accounting-journal-detail-modal" class="hidden fixed inset-0 bg-slate-950/60 z-[85] flex items-center justify-center p-3">
+                <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+                    <div class="bg-slate-900 text-white p-4 flex items-center justify-between"><div><h3 id="accounting-detail-number" class="font-extrabold">Detail Jurnal</h3><p id="accounting-detail-meta" class="text-[10px] text-slate-300 mt-1"></p></div><button type="button" onclick="accountingCloseJournalDetail()" class="text-slate-300"><i class="fa-solid fa-xmark"></i></button></div>
+                    <div class="p-4"><p id="accounting-detail-description" class="font-bold text-sm mb-3"></p><div id="accounting-detail-lines"></div><div id="accounting-detail-totals" class="mt-3 text-xs font-extrabold text-right"></div></div>
+                </div>
+            </div>
+
             <!-- 7B. VIEW GAJI KARYAWAN -->
             <section id="view-gaji-karyawan" class="space-y-6 hidden">
                 <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1154,7 +1265,7 @@
         <section id="view-hpp-management" class="space-y-5 hidden">
   <div class="bg-slate-900 text-white rounded-2xl p-5"><h2 class="text-2xl font-extrabold"><i class="fa-solid fa-calculator text-sky-300 mr-2"></i>Pengaturan HPP</h2><p class="text-slate-300 text-xs mt-1">HPP standar per bahan, ukuran, lengan, dan jenis aplikasi. Harga jual customer tetap terpisah.</p></div>
   <p id="hpp-status" class="text-xs text-slate-500">Konfigurasi HPP belum dimuat.</p>
-  <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">Master Maklon DTF</h3><p class="text-xs text-slate-500">Biaya maklon Rp28.000/meter dihitung dari total luas desain pada setiap posisi. Nilai awal ONPOINT: lebar roll 58 cm dan efisiensi pemakaian 90%. Keduanya dapat diubah Owner sesuai hasil pengukuran/vendor. Simpan Master DTF untuk mengaktifkan perhitungan order baru.</p><form id="hpp-dtf-master-form" class="grid grid-cols-1 sm:grid-cols-3 gap-2"><label class="text-xs font-semibold text-slate-600">Harga maklon / meter (Rp)<input id="hpp-dtf-price" type="number" min="0" step="1" value="28000" required class="w-full border rounded-lg p-2 text-sm mt-1"></label><label class="text-xs font-semibold text-slate-600">Lebar roll vendor (cm)<input id="hpp-dtf-width" type="number" min="1" step="0.1" value="58" placeholder="58" required class="w-full border rounded-lg p-2 text-sm mt-1"></label><label class="text-xs font-semibold text-slate-600">Efisiensi pemakaian (%)<input id="hpp-dtf-efficiency" type="number" min="1" max="100" step="0.1" value="90" required class="w-full border rounded-lg p-2 text-sm mt-1"></label><button type="submit" class="sm:col-span-3 bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Master DTF</button></form><p id="hpp-dtf-cost-preview" class="text-xs text-slate-600"></p></div>
+  <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">Master Maklon DTF</h3><p class="text-xs text-slate-500">Biaya maklon Rp28.000/meter dihitung dari luas desain. Lebar roll wajib diisi sesuai spesifikasi vendor. Efisiensi awal 100% adalah asumsi pemakaian film ideal dan dapat disesuaikan setelah evaluasi pemotongan/penataan desain. Hanya Owner yang dapat mengubahnya.</p><form id="hpp-dtf-master-form" class="grid grid-cols-1 sm:grid-cols-3 gap-2"><label class="text-xs font-semibold text-slate-600">Harga maklon / meter (Rp)<input id="hpp-dtf-price" type="number" min="0" step="1" value="28000" required class="w-full border rounded-lg p-2 text-sm mt-1"></label><label class="text-xs font-semibold text-slate-600">Lebar roll vendor (cm)<input id="hpp-dtf-width" type="number" min="1" step="0.1" placeholder="Isi sesuai vendor" required class="w-full border rounded-lg p-2 text-sm mt-1"></label><label class="text-xs font-semibold text-slate-600">Efisiensi pemakaian (%)<input id="hpp-dtf-efficiency" type="number" min="1" max="100" step="0.1" value="100" required class="w-full border rounded-lg p-2 text-sm mt-1"></label><button type="submit" class="sm:col-span-3 bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Master DTF</button></form><p id="hpp-dtf-cost-preview" class="text-xs text-slate-600"></p></div>
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
     <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">1. Master Harga Bahan</h3><p class="text-xs text-slate-500">Masukkan harga beli kain per kilogram dan waste.</p>
       <form id="hpp-material-form" class="grid grid-cols-2 gap-2"><input type="hidden" id="hpp-material-id" value=""><input id="hpp-material-name" required placeholder="Nama bahan, contoh Cotton Combed 24S" class="col-span-2 border rounded-lg p-2 text-sm"><select id="hpp-material-group" class="border rounded-lg p-2 text-sm"><option value="cotton">Cotton</option><option value="polyester">Polyester / PE</option><option value="jersey">Jersey</option><option value="other">Lainnya</option></select><input id="hpp-material-price" type="number" min="0" required placeholder="Harga / kg (Rp)" class="border rounded-lg p-2 text-sm"><input id="hpp-material-waste" type="number" min="0" max="100" step="0.1" value="0" placeholder="Waste %" class="border rounded-lg p-2 text-sm"><button id="hpp-material-submit" type="submit" class="col-span-2 bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Bahan</button><button id="hpp-material-cancel" type="button" class="hidden bg-slate-100 text-slate-700 rounded-lg p-2 text-sm font-bold">Batal Edit</button></form>
@@ -1529,6 +1640,16 @@
                     </select>
                 </div>
                 <div>
+                    <label class="font-semibold text-slate-600">Sumber pembayaran</label>
+                    <select id="exp-payment-method" required class="w-full border p-2 rounded mt-1">
+                        <option value="Cash / Tunai">Cash / Tunai</option>
+                        <option value="Transfer BCA">Transfer BCA</option>
+                        <option value="Transfer Mandiri">Transfer Mandiri</option>
+                        <option value="Transfer BRI">Transfer BRI</option>
+                        <option value="QRIS">QRIS</option>
+                    </select>
+                </div>
+                <div>
                     <label class="font-semibold text-slate-600">Keterangan Pengeluaran</label>
                     <input type="text" id="exp-desc" required placeholder="misal: Beli tinta Plastisol White 5kg Toko Subur" class="w-full border p-2 rounded mt-1">
                 </div>
@@ -1837,8 +1958,8 @@
          * Auth: Supabase Auth (email/password)
          * UI login tetap memilih ROLE, email tidak ditampilkan.
          * =======================================================*/
-        // FEATURE PREVIEW ONLY: connected to the isolated konveksi-management-system-dev Supabase project.
-        // Never use this branch to write to ONPOINT Production.
+        // ISOLATED PREVIEW: this feature branch must use Supabase Development only.
+        // Never point this Preview build at the Production project.
         const SUPABASE_URL = 'https://dugpkhguktgbmpnlzpfi.supabase.co';
         const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_AHRjCl-pEDe7hVj_yZiALQ__PmQJ784';
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -1848,9 +1969,9 @@
         // Email hanya digunakan internal untuk Supabase Auth.
         // Tidak pernah ditampilkan pada form login.
         const ROLE_AUTH_EMAIL = Object.freeze({
-            cs: 'nanakrisnamulyana@gmail.com',
-            produksi: 'nanakrisna60@gmail.com',
-            owner: 'onpointapparel00@gmail.com'
+            cs: 'admin_dev.476c99ac@login.konveksi-management.invalid',
+            produksi: 'produksi_dev.3be46a52@login.konveksi-management.invalid',
+            owner: 'nanakrisna60+staging@gmail.com'
         });
 
         let cloudSessionToken = '';
@@ -1894,13 +2015,14 @@
             return data;
         }
 
-        function normalizeOrderFromSupabase(o, items, payments, projectProducts = [], projectSizes = [], projectHppSnapshots = []) {
+        function normalizeOrderFromSupabase(o, items, payments, projectProducts = [], projectSizes = []) {
             const orderProducts = (projectProducts || []).filter(p => String(p.order_id) === String(o.order_id)).sort((a,b) => Number(a.sort_order || 0) - Number(b.sort_order || 0)).map(p => ({
                 id: p.product_id,
                 name: p.product_name || '',
                 fabric: p.fabric || '',
-                materialId: p.material_id || null,
-                materialGroupSnapshot: p.material_group_snapshot || '',
+                materialId: p.material_id || '', materialGroupSnapshot: p.material_group_snapshot || '',
+                fabricPricePerKgSnapshot: p.fabric_price_per_kg_snapshot == null ? null : Number(p.fabric_price_per_kg_snapshot),
+                fabricWastePercentSnapshot: p.fabric_waste_percent_snapshot == null ? null : Number(p.fabric_waste_percent_snapshot),
                 dtfDesigns: Array.isArray(p.dtf_designs) ? p.dtf_designs : [],
                 printMethod: p.print_method || '',
                 color: p.color || '',
@@ -2190,7 +2312,7 @@
                     communityFinanceTransactions: communityFinanceTransactions.map(x => ({...x,amount:Number(x.amount||0)})),
                     payments,
                     customers,
-                    expenses: expenses.map(x => ({ id:x.expense_id, date:x.date, category:x.category, desc:x.description, amount:Number(x.amount||0), createdBy:x.created_by||'', status:x.status||'Approved' })),
+                    expenses: expenses.map(x => ({ id:x.expense_id, date:x.date, category:x.category, desc:x.description, amount:Number(x.amount||0), paymentMethod:x.payment_method||'', createdBy:x.created_by||'', status:x.status||'Approved' })),
                     stock: stock.map(x => ({ id:x.stock_id, type:x.type, name:x.name, qty:Number(x.qty||0), unit:x.unit||'', minQty:Number(x.min_qty||0), supplier:x.supplier||'', note:x.note||'' })),
                     defects: defects.map(x => ({ id:x.defect_id, orderId:x.order_id||'', date:x.date||x.created_at||'', division:x.type||'', defectType:x.type||'', qty:Number(x.qty||0), action:x.description||'', status:x.status||'Open' }))
                 }, config: {} };
@@ -2232,42 +2354,30 @@
             if (action === 'saveProjectOrder') {
                 const order=payload.order||{}, products=payload.products||[], row=orderToRow({...order,orderType:'PROJECT'});
                 if(!row.order_id||!products.length) throw new Error('Data Project Order tidak lengkap.');
-                if (!window.ONPOINT_HPP || typeof window.ONPOINT_HPP.calculateProjectOrderWithClient !== 'function') {
-                    throw new Error('Modul HPP Project Order belum dimuat.');
+                const hppConfig=await window.ONPOINT_HPP.loadConfiguration(supabaseClient);
+                const hppSnapshots=[];const hppTotals={fabric:0,print:0,sew:0,pack:0,overhead:0,finishing:0,accessories:0,total:0};
+                for(const product of products){
+                    const material=hppConfig.materials.find(m=>String(m.material_id)===String(product.materialId));
+                    if(!material)throw new Error('Produk '+product.name+': pilih bahan aktif dari Master HPP.');
+                    const result=window.ONPOINT_HPP.calculateOrder({
+                        order:{id:order.id,sablon:product.printMethod,kain:material.material_name,materialId:material.material_id,materialGroupSnapshot:material.material_group,fabricPricePerKgSnapshot:Number(material.price_per_kg||0),fabricWastePercentSnapshot:Number(material.waste_percent||0)},
+                        items:product.sizes.map(z=>({...z,item_id:z.id,order_id:order.id})),
+                        ...hppConfig,calculatedBy:appData.currentUserName||null
+                    });
+                    if(!result.complete)throw new Error('HPP produk '+product.name+' belum lengkap: '+result.missingInputs.join(' '));
+                    result.snapshots.forEach(snap=>hppSnapshots.push({...snap,product_id:product.id}));
+                    Object.keys(hppTotals).forEach(k=>hppTotals[k]+=Number(result.totals[k]||0));
                 }
-                const hppResult = await window.ONPOINT_HPP.calculateProjectOrderWithClient(
-                    supabaseClient, order, products,
-                    { calculatedBy: appData.currentUserName || null, calculatedAt: payload.hppCalculatedAt || order.hppCalculatedAt || new Date().toISOString() }
-                );
-                if (hppResult.complete) {
-                    order.totalHpp = Number(hppResult.totals.total || 0);
-                    order.hppFabric = Number(hppResult.totals.fabric || 0);
-                    order.hppPrint = Number(hppResult.totals.print || 0);
-                    order.hppSew = Number(hppResult.totals.sew || 0);
-                    order.hppPack = Number(hppResult.totals.pack || 0);
-                }
+                order.totalHpp=hppTotals.total;order.hppFabric=hppTotals.fabric;order.hppPrint=hppTotals.print;order.hppSew=hppTotals.sew;order.hppPack=hppTotals.pack;
+                const finalRow=orderToRow(order);
                 const {data,error}=await supabaseClient.rpc('save_project_order_atomic',{
-                    p_order:orderToRow({...order,orderType:'PROJECT'}),
-                    p_products:products,
+                    p_order:finalRow,p_products:products,
                     p_initial_payment:payload.initialPayment||null,p_customer:payload.customer||null,
-                    p_hpp_complete:hppResult.complete,
-                    p_hpp_snapshots:hppResult.complete?hppResult.snapshots:[],
-                    p_hpp_totals:hppResult.complete?hppResult.totals:{}
+                    p_hpp_snapshots:hppSnapshots
                 });
                 if(error) throw sbError(error,'Project Order gagal disimpan secara utuh.');
                 if(!data||data.ok!==true||data.order_id!==row.order_id) throw new Error('Verifikasi hasil simpan Project Order gagal.');
-                const localOrder=(appData.orders||[]).find(x=>String(x.id||x.order_id)===String(row.order_id));
-                if(localOrder){
-                    localOrder.totalHpp=Number(data.total_hpp||0);
-                    localOrder.hppFabric=Number(hppResult.totals?.fabric||0);
-                    localOrder.hppPrint=Number(hppResult.totals?.print||0);
-                    localOrder.hppSew=Number(hppResult.totals?.sew||0);
-                    localOrder.hppPack=Number(hppResult.totals?.pack||0);
-                    if(hppResult.complete)localOrder.projectProducts=(localOrder.projectProducts||products).map(product=>({...product,
-                        sizes:(product.sizes||[]).map(size=>({...size,hppSnapshot:hppResult.snapshots.find(x=>String(x.product_size_id||x.item_id)===String(size.id))||null}))
-                    }));
-                }
-                return {...data,hpp_complete:hppResult.complete,hpp_missing_inputs:hppResult.missingInputs||[]};
+                return data;
             }
 
             if (action === 'saveOrder') {
@@ -2438,7 +2548,7 @@
                 const src = payload[key] || {};
                 let row;
                 if (action === 'savePayment') row = { payment_id:src.id||src.payment_id, order_id:src.orderId||src.order_id, date:src.date||new Date().toISOString().slice(0,10), amount:Number(src.amount||0), method:src.method||'', note:src.note||'', payer_name:src.payerName||src.payer_name||'', payment_type:src.paymentType||src.payment_type||'', created_by:src.createdBy||appData.currentUserName||'', created_at:src.created_at||new Date().toISOString() };
-                if (action === 'saveExpense') row = { expense_id:src.id||src.expense_id, date:src.date||'', category:src.category||'Operasional', description:src.desc||src.description||'', amount:Number(src.amount||0), created_by:src.createdBy||appData.currentUserName||'', status:src.status||'Approved', created_at:src.created_at||new Date().toISOString(), updated_at:new Date().toISOString() };
+                if (action === 'saveExpense') row = { expense_id:src.id||src.expense_id, date:src.date||'', category:src.category||'Operasional', description:src.desc||src.description||'', amount:Number(src.amount||0), payment_method:src.paymentMethod||src.payment_method||'Cash / Tunai', created_by:src.createdBy||appData.currentUserName||'', status:src.status||'Approved', created_at:src.created_at||new Date().toISOString(), updated_at:new Date().toISOString() };
                 if (action === 'saveStock') row = { stock_id:src.id||src.stock_id, type:src.type||'', name:src.name||'', qty:Number(src.qty||0), unit:src.unit||'', min_qty:Number(src.minQty??src.min_qty??0), supplier:src.supplier||'', note:src.note||'', updated_at:new Date().toISOString() };
                 if (action === 'saveDefect') row = { defect_id:src.id||src.defect_id, order_id:src.orderId||src.order_id||'', date:src.date||new Date().toISOString().slice(0,10), type:src.type||src.defectType||'', qty:Number(src.qty||0), description:src.description||src.action||'', status:src.status||'Open', created_by:src.createdBy||appData.currentUserName||'', created_at:src.created_at||new Date().toISOString() };
                 if (action === 'saveCustomer') row = { customer_id:src.id||src.customer_id, name:src.name||'', phone:src.phone||'', address:src.address||'', notes:src.notes||'', created_at:src.created_at||new Date().toISOString(), updated_at:new Date().toISOString() };
@@ -2615,6 +2725,7 @@
                     category: x.category || 'Operasional',
                     desc: x.desc || x.description || '',
                     amount: Number(x.amount || 0),
+                    paymentMethod: x.payment_method || x.paymentMethod || '',
                     createdBy: x.createdBy || x.created_by || '',
                     status: x.status || 'Approved'
                 })) : [];
@@ -3013,11 +3124,15 @@
                     { id: 'project-sewing', label: 'Project Order Jahit', icon: 'fa-scissors' },
                     { id: 'crm', label: 'Pelanggan', icon: 'fa-users' },
                     { id: 'pengeluaran', label: 'Keuangan', icon: 'fa-wallet' },
+                    { id: 'akuntansi', label: 'Laporan Keuangan', icon: 'fa-file-invoice-dollar' },
                     { id: 'gaji-karyawan', label: 'Gaji Karyawan', icon: 'fa-users-gear' },
                     { id: 'stok', label: 'Stok & PO', icon: 'fa-boxes-stacked' },
                     { id: 'total-produksi', label: 'Laporan Produksi', icon: 'fa-chart-column' },
                     { id: 'hpp-management', label: 'Pengaturan HPP', icon: 'fa-calculator' }
                 ];
+                // Sistem Owner Management tidak menampilkan tombol lonceng notifikasi CS.
+                document.getElementById('nav-notification-btn')?.classList.add('hidden');
+                document.getElementById('cs-notification-panel')?.classList.add('hidden');
                 // Tombol Buat Order hanya tersedia pada sistem Owner Management.
                 document.querySelectorAll('.owner-only').forEach(el => el.classList.remove('hidden'));
                 const ownerOrderButton = document.getElementById('sidebar-owner-profile');
@@ -3033,7 +3148,7 @@
                     { id: 'crm', label: 'Data Customer', icon: 'fa-address-book' }
                 ];
                 document.querySelectorAll('.owner-only').forEach(el => el.classList.add('hidden'));
-                document.getElementById('nav-notification-btn').classList.remove('hidden');
+                document.getElementById('nav-notification-btn')?.classList.remove('hidden');
             } else { // produksi
                 document.getElementById('sidebar-owner-profile')?.classList.add('hidden');
                 tabs = [
@@ -3045,6 +3160,8 @@
                     { id: 'stok', label: 'Update Stok', icon: 'fa-boxes-stacked' }
                 ];
                 document.querySelectorAll('.owner-only').forEach(el => el.classList.add('hidden'));
+                document.getElementById('nav-notification-btn')?.classList.add('hidden');
+                document.getElementById('cs-notification-panel')?.classList.add('hidden');
             }
 
             navContainer.innerHTML = '';
@@ -3065,6 +3182,62 @@
             resetOrderForm();
             populateCustomerDatalist();
             loadOrderMaterialOptions().catch(err => showToast('Gagal memuat Master Bahan: ' + err.message, 'error'));
+        }
+
+        let accountingReport = null;
+        let accountingComparisonReport = null;
+        let accountingComparisonRange = null;
+        let accountingAccounts = [];
+        let accountingTab = 'summary';
+
+        function accountingDateString(date){
+            const y=date.getFullYear(),m=String(date.getMonth()+1).padStart(2,'0'),d=String(date.getDate()).padStart(2,'0');
+            return y+'-'+m+'-'+d;
+        }
+        function accountingSetCustomPeriod(){
+            const preset=document.getElementById('accounting-period-preset');
+            if(preset)preset.value='custom';
+        }
+        function accountingApplyPeriodPreset(){
+            const preset=document.getElementById('accounting-period-preset')?.value||'custom';
+            if(preset==='custom')return;
+            const anchor=document.getElementById('accounting-period-anchor')?.value||'2027-01';
+            const parts=anchor.split('-').map(Number);
+            if(parts.length!==2||!parts[0]||parts[0]<2027||parts[1]<1||parts[1]>12){showToast('Periode laporan resmi dimulai Januari 2027.','error');return;}
+            const year=parts[0],month=parts[1]-1;
+            let start,end;
+            if(preset==='month'){start=new Date(year,month,1);end=new Date(year,month+1,0);}
+            else if(preset==='quarter'){const quarterStart=Math.floor(month/3)*3;start=new Date(year,quarterStart,1);end=new Date(year,quarterStart+3,0);}
+            else {start=new Date(year,0,1);end=new Date(year,11,31);}
+            document.getElementById('accounting-start-date').value=accountingDateString(start);
+            document.getElementById('accounting-end-date').value=accountingDateString(end);
+            return accountingLoadReports().catch(err=>showToast('Gagal memuat laporan: '+err.message,'error'));
+        }
+        function accountingPreviousPeriodRange(start,end,preset='custom'){
+            const startDate=new Date(start+'T00:00:00');
+            const endDate=new Date(end+'T00:00:00');
+            let previousStart,previousEnd;
+            if(preset==='month'){
+                previousStart=new Date(startDate.getFullYear(),startDate.getMonth()-1,1);
+                previousEnd=new Date(startDate.getFullYear(),startDate.getMonth(),0);
+            }else if(preset==='quarter'){
+                const quarterStart=Math.floor(startDate.getMonth()/3)*3;
+                previousStart=new Date(startDate.getFullYear(),quarterStart-3,1);
+                previousEnd=new Date(startDate.getFullYear(),quarterStart,0);
+            }else if(preset==='year'){
+                previousStart=new Date(startDate.getFullYear()-1,0,1);
+                previousEnd=new Date(startDate.getFullYear()-1,11,31);
+            }else{
+                const duration=Math.round((endDate-startDate)/86400000)+1;
+                previousEnd=new Date(startDate);previousEnd.setDate(previousEnd.getDate()-1);
+                previousStart=new Date(previousEnd);previousStart.setDate(previousStart.getDate()-duration+1);
+            }
+            return {start:accountingDateString(previousStart),end:accountingDateString(previousEnd)};
+        }
+        function accountingComparisonMetric(current,previous){
+            const delta=Number(current||0)-Number(previous||0);
+            const percent=Number(previous||0)!==0?(delta/Math.abs(Number(previous)))*100:null;
+            return '<span class="'+(delta>=0?'text-emerald-700':'text-rose-700')+'">'+(delta>0?'+':'')+accountingMoney(delta)+'</span><span class="text-slate-400"> · '+(percent===null?'basis pembanding Rp0':(percent>0?'+':'')+percent.toFixed(1)+'%')+'</span>';
         }
 
         function switchTab(tabId, options = {}) {
@@ -3096,6 +3269,275 @@
             if (tabId === 'total-produksi') renderProductionSummary();
             if (tabId === 'gaji-karyawan') { loadPayrollData().catch(err => showToast('Gagal memuat payroll: ' + err.message, 'error')); }
             if (tabId === 'hpp-management') loadHppSettings();
+            if (tabId === 'akuntansi') accountingLoadReports().catch(err=>showToast('Gagal memuat laporan akuntansi: '+err.message,'error'));
+        }
+
+        function accountingEsc(value){
+            return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        }
+        function accountingMoney(value){return formatRp(Number(value||0));}
+        function accountingTypeLabel(value){
+            return ({asset:'Aset',liability:'Liabilitas',equity:'Ekuitas',revenue:'Pendapatan',cogs:'HPP',expense:'Beban Operasional',other_income:'Pendapatan Lain-lain',other_expense:'Beban Lain-lain'})[value]||value||'-';
+        }
+        function accountingSourceLabel(value){
+            return ({manual:'Jurnal Manual',opening_balance:'Saldo Awal',year_end_closing:'Penutupan Tahun Buku',order_revenue:'Pendapatan Order',order_cogs:'HPP Order',customer_payment:'Pembayaran Order',expense:'Pengeluaran',payroll:'Akrual Upah',payroll_payment:'Pembayaran Upah',community_invoice:'Pendapatan Komunitas',community_invoice_cogs:'HPP Komunitas',community_invoice_payment:'Pembayaran Invoice Komunitas',adjustment:'Penyesuaian',reversal:'Jurnal Pembalik'})[value]||value||'-';
+        }
+        async function accountingLoadAccounts(){
+            const {data,error}=await supabaseClient.from('financial_accounts').select('account_code,account_name,account_type,parent_code,is_active').eq('is_active',true).order('account_code');
+            if(error)throw sbError(error,'Daftar akun akuntansi gagal dimuat.');
+            const parentCodes=new Set((data||[]).map(a=>a.parent_code).filter(Boolean));
+            accountingAccounts=(data||[]).filter(a=>!parentCodes.has(a.account_code));
+            const filter=document.getElementById('accounting-gl-account-filter');
+            if(filter){
+                const selected=filter.value;
+                filter.innerHTML='<option value="">Semua akun</option>'+accountingAccounts.map(a=>'<option value="'+accountingEsc(a.account_code)+'">'+accountingEsc(a.account_code+' · '+a.account_name)+'</option>').join('');
+                filter.value=selected;
+            }
+            return accountingAccounts;
+        }
+        async function accountingLoadReports(){
+            const start=document.getElementById('accounting-start-date')?.value||'2027-01-01';
+            const end=document.getElementById('accounting-end-date')?.value||'2027-01-31';
+            if(start<'2027-01-01'||end<'2027-01-01'||start>end){showToast('Rentang laporan harus berada pada periode pembukuan resmi mulai 1 Januari 2027.','error');return;}
+            const compare=document.getElementById('accounting-compare-period')?.checked===true;
+            const candidate=compare?accountingPreviousPeriodRange(start,end,document.getElementById('accounting-period-preset')?.value||'custom'):null;
+            const previous=candidate&&candidate.end>='2027-01-01'?candidate:null;
+            const requests=[
+                supabaseClient.rpc('financial_get_reports',{p_start_date:start,p_end_date:end}),
+                accountingLoadAccounts()
+            ];
+            if(previous)requests.push(supabaseClient.rpc('financial_get_reports',{p_start_date:previous.start,p_end_date:previous.end}));
+            const results=await Promise.all(requests);
+            if(results[0].error)throw sbError(results[0].error,'Laporan keuangan gagal dimuat.');
+            if(previous&&results[2].error)throw sbError(results[2].error,'Laporan pembanding gagal dimuat.');
+            accountingReport=results[0].data||{};
+            accountingComparisonReport=previous?(results[2].data||{}):null;
+            accountingComparisonRange=previous;
+            accountingRender();
+        }
+        function accountingSetTab(tab){
+            accountingTab=tab;
+            document.querySelectorAll('.accounting-tab').forEach(b=>{
+                const active=b.dataset.accountingTab===tab;
+                b.classList.toggle('bg-slate-900',active);b.classList.toggle('text-white',active);
+                b.classList.toggle('text-slate-600',!active);
+            });
+            accountingRender();
+        }
+        function accountingTable(headers,rows,empty='Belum ada data pada periode ini.'){
+            if(!rows||!rows.length)return '<p class="text-xs text-slate-400 py-6 text-center">'+empty+'</p>';
+            return '<div class="overflow-x-auto"><table class="w-full min-w-[640px] text-xs"><thead class="bg-slate-50 text-slate-500 uppercase"><tr>'+headers.map(h=>'<th class="p-3 text-left">'+h+'</th>').join('')+'</tr></thead><tbody class="divide-y">'+rows.join('')+'</tbody></table></div>';
+        }
+        function accountingRender(){
+            if(!accountingReport)return;
+            const t=accountingReport.totals||{};
+            const set=(id,val)=>{const el=document.getElementById(id);if(el)el.textContent=accountingMoney(val);};
+            set('accounting-kpi-revenue',t.revenue);set('accounting-kpi-cogs',t.cogs);set('accounting-kpi-expense',t.expenses);
+            set('accounting-kpi-profit',t.net_profit);set('accounting-kpi-cash',t.cash_closing);
+            const host=document.getElementById('accounting-report-content');if(!host)return;
+            const profitRows=(accountingReport.profit_loss||[]).map(x=>'<tr><td class="p-3 font-mono">'+accountingEsc(x.account_code)+'</td><td class="p-3">'+accountingEsc(x.account_name)+'</td><td class="p-3">'+accountingEsc(accountingTypeLabel(x.account_type))+'</td><td class="p-3 text-right font-bold">'+accountingMoney(x.amount)+'</td></tr>');
+            const tbRows=(accountingReport.trial_balance||[]).map(x=>'<tr><td class="p-3 font-mono">'+accountingEsc(x.account_code)+'</td><td class="p-3">'+accountingEsc(x.account_name)+'</td><td class="p-3">'+accountingEsc(accountingTypeLabel(x.account_type))+'</td><td class="p-3 text-right">'+accountingMoney(x.total_debit)+'</td><td class="p-3 text-right">'+accountingMoney(x.total_credit)+'</td><td class="p-3 text-right font-bold">'+accountingMoney(x.balance_debit)+'</td><td class="p-3 text-right font-bold">'+accountingMoney(x.balance_credit)+'</td></tr>');
+            const bsRows=(accountingReport.balance_sheet||[]).map(x=>'<tr><td class="p-3 font-mono">'+accountingEsc(x.account_code)+'</td><td class="p-3">'+accountingEsc(x.account_name)+'</td><td class="p-3">'+accountingEsc(accountingTypeLabel(x.account_type))+'</td><td class="p-3 text-right font-bold">'+accountingMoney(x.balance)+'</td></tr>');
+            const cashRows=(accountingReport.cash_flow||[]).map(x=>'<tr><td class="p-3">'+accountingEsc(String(x.journal_date||'').slice(0,10))+'</td><td class="p-3 font-mono">'+accountingEsc(x.journal_number)+'</td><td class="p-3">'+accountingEsc(x.activity_type)+'<div class="text-[10px] text-slate-400">'+accountingEsc(x.description)+'</div></td><td class="p-3">'+accountingEsc(x.account_name)+'</td><td class="p-3 text-right text-emerald-700">'+accountingMoney(x.amount_in)+'</td><td class="p-3 text-right text-rose-700">'+accountingMoney(x.amount_out)+'</td><td class="p-3 text-right font-bold">'+accountingMoney(x.net)+'</td></tr>');
+            const cashSummaryData=Object.values((accountingReport.cash_flow||[]).reduce((acc,x)=>{const key=x.activity_type||'Perlu klasifikasi Owner';if(!acc[key])acc[key]={activity_type:key,amount_in:0,amount_out:0};acc[key].amount_in+=Number(x.amount_in||0);acc[key].amount_out+=Number(x.amount_out||0);return acc;},{}));
+            const cashSummaryHtml=cashSummaryData.map(x=>'<div class="rounded-xl border bg-slate-50 p-3"><p class="text-[10px] font-extrabold uppercase tracking-wide text-slate-500">'+accountingEsc(x.activity_type)+'</p><div class="mt-2 flex justify-between gap-3 text-xs"><span class="text-slate-500">Masuk</span><b class="text-emerald-700">'+accountingMoney(x.amount_in)+'</b></div><div class="mt-1 flex justify-between gap-3 text-xs"><span class="text-slate-500">Keluar</span><b class="text-rose-700">'+accountingMoney(x.amount_out)+'</b></div><div class="mt-2 border-t pt-2 flex justify-between gap-3 text-xs"><span class="text-slate-500">Bersih</span><b>'+accountingMoney(x.amount_in-x.amount_out)+'</b></div></div>').join('');
+            const glFilter=document.getElementById('accounting-gl-account-filter')?.value||'';
+            const glData=(accountingReport.general_ledger||[]).filter(x=>!glFilter||x.account_code===glFilter);
+            const glRows=glData.map(x=>'<tr><td class="p-3">'+accountingEsc(String(x.journal_date||'').slice(0,10))+'</td><td class="p-3 font-mono">'+accountingEsc(x.journal_number)+'</td><td class="p-3 font-mono">'+accountingEsc(x.account_code)+'</td><td class="p-3">'+accountingEsc(x.account_name)+'<div class="text-[10px] text-slate-400">'+accountingEsc(x.description||x.line_description||'')+'</div></td><td class="p-3 text-right">'+accountingMoney(x.debit)+'</td><td class="p-3 text-right">'+accountingMoney(x.credit)+'</td><td class="p-3"><button onclick="accountingOpenJournalDetail(\''+accountingEsc(x.journal_id)+'\')" class="text-brand-700 font-bold">Detail</button></td></tr>');
+            const journalRows=(accountingReport.journals||[]).map(x=>'<tr><td class="p-3">'+accountingEsc(String(x.journal_date||'').slice(0,10))+'</td><td class="p-3 font-mono">'+accountingEsc(x.journal_number)+'</td><td class="p-3">'+accountingEsc(x.description)+'</td><td class="p-3">'+accountingEsc(accountingSourceLabel(x.source_type))+'</td><td class="p-3 text-right">'+accountingMoney(x.total_debit)+'</td><td class="p-3 text-right">'+accountingMoney(x.total_credit)+'</td><td class="p-3"><button onclick="accountingOpenJournalDetail(\''+accountingEsc(x.journal_id)+'\')" class="text-brand-700 font-bold">Detail</button></td></tr>');
+            const table=(headers,rows)=>accountingTable(headers,rows);
+            if(accountingTab==='summary'){
+                const comparison=accountingComparisonReport?.totals;
+                const comparisonHtml=comparison?'<div class="mt-5 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4"><div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h3 class="font-extrabold text-slate-800">Perbandingan dengan Periode Sebelumnya</h3><span class="text-[10px] text-slate-500">'+accountingEsc(accountingComparisonRange.start)+' s.d. '+accountingEsc(accountingComparisonRange.end)+'</span></div><div class="grid sm:grid-cols-3 gap-3 text-xs"><div><span class="text-slate-500">Pendapatan</span><b class="block mt-1">'+accountingComparisonMetric(t.revenue,comparison.revenue)+'</b></div><div><span class="text-slate-500">Laba / Rugi Bersih</span><b class="block mt-1">'+accountingComparisonMetric(t.net_profit,comparison.net_profit)+'</b></div><div><span class="text-slate-500">Saldo Kas & Bank</span><b class="block mt-1">'+accountingComparisonMetric(t.cash_closing,comparison.cash_closing)+'</b></div></div></div>':(document.getElementById('accounting-compare-period')?.checked?'<p class="mt-5 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">Belum tersedia periode pembanding karena pembukuan resmi baru dimulai 1 Januari 2027.</p>':'');
+                host.innerHTML='<div class="grid sm:grid-cols-2 gap-4"><div class="rounded-xl bg-slate-50 p-4"><h3 class="font-extrabold mb-2">Laba Rugi Periode</h3><p class="text-xs text-slate-500">Pendapatan dikurangi HPP, beban operasional, dan beban lain-lain.</p><b class="text-2xl mt-3 block '+(Number(t.net_profit)>=0?'text-emerald-700':'text-rose-700')+'">'+accountingMoney(t.net_profit)+'</b></div><div class="rounded-xl bg-slate-50 p-4"><h3 class="font-extrabold mb-2">Posisi Kas & Bank</h3><p class="text-xs text-slate-500">Saldo sampai akhir periode terpilih.</p><b class="text-2xl mt-3 block">'+accountingMoney(t.cash_closing)+'</b><p class="text-[10px] text-slate-500 mt-2">Saldo awal '+accountingMoney(t.cash_opening)+' · Kas masuk '+accountingMoney(t.cash_in)+' · Kas keluar '+accountingMoney(t.cash_out)+'</p></div></div>'+comparisonHtml+'<div class="mt-5"><h3 class="font-extrabold mb-2">Ringkasan Laba Rugi</h3>'+table(['Kode','Akun','Kelompok','Jumlah'],profitRows)+'</div><div class="mt-5"><h3 class="font-extrabold mb-2">Posisi Neraca</h3>'+table(['Kode','Akun','Kelompok','Saldo'],bsRows)+'</div>';
+            }else if(accountingTab==='profit_loss'){
+                host.innerHTML='<h3 class="font-extrabold mb-3">Laporan Laba Rugi</h3>'+table(['Kode','Akun','Kelompok','Jumlah'],profitRows)+'<div class="mt-4 text-right font-extrabold">Laba / Rugi Bersih: '+accountingMoney(t.net_profit)+'</div>';
+            }else if(accountingTab==='cash_flow'){
+                host.innerHTML='<h3 class="font-extrabold mb-2">Laporan Arus Kas</h3><p class="text-xs text-slate-500 mb-3">Saldo awal '+accountingMoney(t.cash_opening)+' · Saldo akhir '+accountingMoney(t.cash_closing)+'</p><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-4">'+(cashSummaryHtml||'<p class="text-xs text-slate-400">Belum ada pergerakan kas/bank pada periode ini.</p>')+'</div>'+table(['Tanggal','No. Jurnal','Aktivitas','Akun Kas/Bank','Kas Masuk','Kas Keluar','Perubahan Bersih'],cashRows);
+            }else if(accountingTab==='balance_sheet'){
+                host.innerHTML='<h3 class="font-extrabold mb-3">Neraca per '+accountingEsc(document.getElementById('accounting-end-date').value)+'</h3>'+table(['Kode','Akun','Kelompok','Saldo'],bsRows)+'<div class="grid sm:grid-cols-3 gap-3 mt-4 text-xs"><div class="bg-slate-50 rounded-lg p-3">Total Aset <b class="block mt-1">'+accountingMoney(t.assets)+'</b></div><div class="bg-slate-50 rounded-lg p-3">Total Liabilitas <b class="block mt-1">'+accountingMoney(t.liabilities)+'</b></div><div class="bg-slate-50 rounded-lg p-3">Total Ekuitas termasuk laba berjalan <b class="block mt-1">'+accountingMoney(t.equity)+'</b></div></div><p class="text-xs mt-3 '+(Math.abs(Number(t.balance_check||0))<0.01?'text-emerald-700':'text-rose-700')+'">Pemeriksaan keseimbangan neraca: '+accountingMoney(t.balance_check)+' '+(Math.abs(Number(t.balance_check||0))<0.01?'(seimbang)':'(perlu pemeriksaan)')+'</p><p class="text-[10px] text-slate-500 mt-2">Laba/rugi berjalan disajikan sebagai bagian ekuitas sampai jurnal penutupan dibuat.</p>';
+            }else if(accountingTab==='trial_balance'){
+                host.innerHTML='<h3 class="font-extrabold mb-3">Neraca Saldo</h3>'+table(['Kode','Akun','Kelompok','Total Debit','Total Kredit','Saldo Debit','Saldo Kredit'],tbRows);
+            }else if(accountingTab==='general_ledger'){
+                host.innerHTML='<h3 class="font-extrabold mb-3">Buku Besar</h3>'+table(['Tanggal','No. Jurnal','Kode Akun','Akun / Keterangan','Debit','Kredit','Aksi'],glRows);
+            }else if(accountingTab==='notes'){
+                const rangeStart=document.getElementById('accounting-start-date').value;
+                const rangeEnd=document.getElementById('accounting-end-date').value;
+                const comparisonNote=accountingComparisonRange?'Perbandingan dilakukan terhadap periode '+accountingComparisonRange.start+' sampai '+accountingComparisonRange.end+'.':'Perbandingan periode tidak diaktifkan.';
+                host.innerHTML='<div class="max-w-4xl space-y-5"><div><h3 class="font-extrabold text-base">Catatan atas Laporan Keuangan</h3><p class="text-xs text-slate-500 mt-1">Periode '+accountingEsc(rangeStart)+' sampai '+accountingEsc(rangeEnd)+'</p></div><section><h4 class="font-bold text-sm mb-1">1. Informasi umum</h4><p class="text-xs leading-6 text-slate-600">Laporan ini menyajikan informasi keuangan ONPOINT APPAREL berdasarkan transaksi yang telah dibukukan pada sistem. Pembukuan resmi dimulai pada 1 Januari 2027. Transaksi historis sebelum tanggal tersebut tidak otomatis diakui sebagai jurnal periode berjalan.</p></section><section><h4 class="font-bold text-sm mb-1">2. Dasar penyusunan</h4><p class="text-xs leading-6 text-slate-600">Sistem menggunakan basis akrual dan rancangan kebijakan yang mengacu pada SAK EMKM. Pendapatan, beban, aset, liabilitas, dan ekuitas disajikan berdasarkan jurnal berstatus Posted. Saldo awal dicatat terpisah pada tanggal 31 Desember 2026.</p></section><section><h4 class="font-bold text-sm mb-1">3. Kebijakan pengakuan transaksi</h4><ul class="list-disc pl-5 text-xs leading-6 text-slate-600"><li>Pembayaran pelanggan dicatat berdasarkan tanggal penerimaan dan sumber kas/bank.</li><li>Pendapatan order reguler diakui pada transisi pertama ke status Selesai / Lunas.</li><li>HPP dicatat terpisah dari pengakuan pendapatan dan hanya diposting jika snapshot HPP lengkap.</li><li>Pengeluaran yang disetujui dan kewajiban payroll mengikuti jurnal otomatis sesuai sumber transaksinya.</li><li>Jurnal Posted tidak dapat diedit atau dihapus; koreksi dilakukan melalui jurnal penyesuaian atau pembalik.</li></ul></section><section><h4 class="font-bold text-sm mb-1">4. Kas dan setara kas</h4><p class="text-xs leading-6 text-slate-600">Kas dan bank dipisahkan menurut akun tunai, BCA, Mandiri, BRI, dan QRIS. Saldo akhir periode yang ditampilkan adalah '+accountingMoney(t.cash_closing)+'.</p></section><section><h4 class="font-bold text-sm mb-1">5. Persediaan dan biaya produksi</h4><p class="text-xs leading-6 text-slate-600">Modul stok saat ini belum menyimpan nilai pembelian dan kartu mutasi persediaan secara lengkap. Karena itu, pembelian dan pemakaian bahan belum otomatis membentuk jurnal persediaan. Pengeluaran produksi yang masuk Barang Dalam Proses perlu ditinjau agar hanya mencakup biaya yang benar-benar telah dikonsumsi untuk produksi.</p></section><section><h4 class="font-bold text-sm mb-1">6. Perbandingan periode</h4><p class="text-xs leading-6 text-slate-600">'+accountingEsc(comparisonNote)+'</p></section><section class="rounded-xl bg-amber-50 border border-amber-200 p-3"><h4 class="font-bold text-xs text-amber-900 mb-1">Catatan pemeriksaan</h4><p class="text-xs leading-5 text-amber-900">Laporan bergantung pada kelengkapan saldo awal, klasifikasi akun, metode pembayaran, dan snapshot HPP. Periksa rekonsiliasi kas/bank, piutang, utang, persediaan, serta keseimbangan neraca sebelum menggunakan laporan sebagai laporan final eksternal.</p></section></div>';
+            }else{
+                host.innerHTML='<div class="flex items-center justify-between mb-3"><h3 class="font-extrabold">Jurnal Umum</h3><button onclick="accountingOpenJournal(\'manual\')" class="bg-brand-600 text-white rounded-lg px-3 py-2 text-xs font-bold">+ Jurnal Manual</button></div>'+table(['Tanggal','No. Jurnal','Keterangan','Sumber','Debit','Kredit','Aksi'],journalRows);
+            }
+        }
+        async function accountingSyncTransactions(){
+            const end=document.getElementById('accounting-end-date').value||'2027-12-31';
+            const resultEl=document.getElementById('accounting-sync-result');
+            try{
+                const {data,error}=await supabaseClient.rpc('financial_sync_operational_transactions',{p_start_date:'2027-01-01',p_end_date:end});
+                if(error)throw sbError(error,'Sinkronisasi jurnal gagal.');
+                const skipped=Number(data?.skipped_count||0);
+                resultEl.classList.remove('hidden');resultEl.className='rounded-xl border p-3 text-xs '+(skipped?'bg-amber-50 border-amber-200 text-amber-900':'bg-emerald-50 border-emerald-200 text-emerald-900');
+                resultEl.innerHTML='<b>Sinkronisasi selesai.</b> '+Number(data?.created||0)+' jurnal dibuat. '+skipped+' transaksi perlu pemeriksaan.'+(skipped?'<ul class="list-disc pl-5 mt-2">'+(data.skipped||[]).map(x=>'<li>'+accountingEsc(x.source)+' '+accountingEsc(x.id)+': '+accountingEsc(x.reason)+'</li>').join('')+'</ul>':'');
+                await accountingLoadReports();showToast('Sinkronisasi transaksi selesai.','success');
+            }catch(err){showToast(err.message,'error');}
+        }
+        function accountingExportCsv(){
+            if(!accountingReport){showToast('Muat laporan terlebih dahulu.','error');return;}
+            let headers=[],rows=[];
+            if(accountingTab==='profit_loss'){
+                headers=['Kode Akun','Nama Akun','Kelompok','Jumlah'];
+                rows=(accountingReport.profit_loss||[]).map(x=>[x.account_code,x.account_name,x.account_type,x.amount]);
+            }else if(accountingTab==='cash_flow'){
+                headers=['Tanggal','No. Jurnal','Aktivitas','Keterangan','Akun','Kas Masuk','Kas Keluar','Perubahan Bersih'];
+                rows=(accountingReport.cash_flow||[]).map(x=>[x.journal_date,x.journal_number,x.activity_type,x.description,x.account_name,x.amount_in,x.amount_out,x.net]);
+            }else if(accountingTab==='balance_sheet'){
+                headers=['Kode Akun','Nama Akun','Kelompok','Saldo'];
+                rows=(accountingReport.balance_sheet||[]).map(x=>[x.account_code,x.account_name,x.account_type,x.balance]);
+            }else if(accountingTab==='trial_balance'){
+                headers=['Kode Akun','Nama Akun','Kelompok','Total Debit','Total Kredit','Saldo Debit','Saldo Kredit'];
+                rows=(accountingReport.trial_balance||[]).map(x=>[x.account_code,x.account_name,x.account_type,x.total_debit,x.total_credit,x.balance_debit,x.balance_credit]);
+            }else if(accountingTab==='journals'){
+                headers=['Tanggal','Nomor Jurnal','Keterangan','Sumber','Debit','Kredit'];
+                rows=(accountingReport.journals||[]).map(x=>[x.journal_date,x.journal_number,x.description,x.source_type,x.total_debit,x.total_credit]);
+            }else if(accountingTab==='notes'){
+                headers=['Catatan','Penjelasan'];
+                rows=[
+                    ['Periode laporan',document.getElementById('accounting-start-date').value+' s.d. '+document.getElementById('accounting-end-date').value],
+                    ['Dasar penyusunan','Basis akrual; rancangan kebijakan mengacu SAK EMKM.'],
+                    ['Awal pembukuan','1 Januari 2027; saldo awal per 31 Desember 2026.'],
+                    ['Pengakuan pendapatan','Order reguler diakui saat transisi pertama ke status Selesai / Lunas.'],
+                    ['HPP','Diposting terpisah dan memerlukan snapshot HPP lengkap.'],
+                    ['Persediaan','Nilai pembelian dan kartu mutasi stok belum terintegrasi otomatis.'],
+                    ['Saldo kas dan bank',accountingMoney(accountingReport.totals?.cash_closing)]
+                ];
+            }else{
+                headers=['Tanggal','Nomor Jurnal','Kode Akun','Nama Akun','Keterangan','Debit','Kredit'];
+                rows=(accountingReport.general_ledger||[]).filter(x=>!document.getElementById('accounting-gl-account-filter')?.value||x.account_code===document.getElementById('accounting-gl-account-filter').value).map(x=>[x.journal_date,x.journal_number,x.account_code,x.account_name,x.description,x.debit,x.credit]);
+            }
+            const cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+            const csv='\uFEFF'+[headers,...rows].map(r=>r.map(cell).join(',')).join('\r\n');
+            const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+            const url=URL.createObjectURL(blob),a=document.createElement('a');
+            a.href=url;a.download='ONPOINT_'+accountingTab+'_'+(document.getElementById('accounting-start-date').value)+'_'+(document.getElementById('accounting-end-date').value)+'.csv';
+            document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+        }
+        async function accountingOpenJournalDetail(journalId){
+            try{
+                const [headerResult,linesResult]=await Promise.all([
+                    supabaseClient.from('financial_journals').select('*').eq('journal_id',journalId).single(),
+                    supabaseClient.from('financial_journal_lines').select('line_number,account_id,line_description,debit,credit').eq('journal_id',journalId).order('line_number')
+                ]);
+                if(headerResult.error)throw sbError(headerResult.error,'Header jurnal tidak ditemukan.');
+                if(linesResult.error)throw sbError(linesResult.error,'Rincian jurnal gagal dimuat.');
+                const ids=[...new Set((linesResult.data||[]).map(x=>x.account_id))];
+                const {data:accounts,error:accountError}=await supabaseClient.from('financial_accounts').select('account_id,account_code,account_name').in('account_id',ids);
+                if(accountError)throw sbError(accountError,'Nama akun jurnal gagal dimuat.');
+                const accountMap=new Map((accounts||[]).map(a=>[a.account_id,a]));
+                const h=headerResult.data,lines=linesResult.data||[];
+                document.getElementById('accounting-detail-number').textContent=h.journal_number;
+                document.getElementById('accounting-detail-meta').textContent=String(h.journal_date||'').slice(0,10)+' · '+accountingSourceLabel(h.source_type)+' · '+h.status;
+                document.getElementById('accounting-detail-description').textContent=h.description||'';
+                document.getElementById('accounting-detail-lines').innerHTML=accountingTable(['Akun','Keterangan','Debit','Kredit'],lines.map(line=>{
+                    const a=accountMap.get(line.account_id)||{};
+                    return '<tr><td class="p-3">'+accountingEsc(a.account_code+' · '+(a.account_name||''))+'</td><td class="p-3">'+accountingEsc(line.line_description||'')+'</td><td class="p-3 text-right">'+accountingMoney(line.debit)+'</td><td class="p-3 text-right">'+accountingMoney(line.credit)+'</td></tr>';
+                }));
+                const debit=lines.reduce((n,x)=>n+Number(x.debit||0),0),credit=lines.reduce((n,x)=>n+Number(x.credit||0),0);
+                document.getElementById('accounting-detail-totals').textContent='Total Debit: '+accountingMoney(debit)+' · Total Kredit: '+accountingMoney(credit);
+                document.getElementById('accounting-journal-detail-modal').classList.remove('hidden');
+            }catch(err){showToast(err.message,'error');}
+        }
+        function accountingCloseJournalDetail(){document.getElementById('accounting-journal-detail-modal').classList.add('hidden');}
+        function accountingPrintReport(){window.print();}
+        async function accountingOpenJournal(sourceType='manual'){
+            try{
+                if(!accountingAccounts.length)await accountingLoadAccounts();
+                const isOpening=sourceType==='opening_balance';
+                document.getElementById('accounting-journal-source-type').value=sourceType;
+                document.getElementById('accounting-journal-title').textContent=isOpening?'Input Saldo Awal':'Jurnal Umum';
+                document.getElementById('accounting-journal-subtitle').textContent=isOpening?'Masukkan saldo akun rincian Neraca per 31 Desember 2026 (bukan akun induk). Total debit harus sama dengan kredit.':'Catat jurnal manual dengan total debit sama dengan kredit.';
+                const date=document.getElementById('accounting-journal-date');date.value=isOpening?'2026-12-31':(document.getElementById('accounting-start-date').value||'2027-01-01');date.disabled=isOpening;
+                document.getElementById('accounting-journal-description').value=isOpening?'Saldo awal per 31 Desember 2026':'';
+                document.getElementById('accounting-journal-lines').innerHTML='';
+                accountingAddJournalLine();accountingAddJournalLine();
+                document.getElementById('accounting-journal-modal').classList.remove('hidden');
+            }catch(err){showToast(err.message,'error');}
+        }
+        function accountingAddJournalLine(){
+            const host=document.getElementById('accounting-journal-lines');if(!host)return;
+            const isOpening=document.getElementById('accounting-journal-source-type')?.value==='opening_balance';
+            const accounts=accountingAccounts.filter(a=>!isOpening||(['asset','liability','equity'].includes(a.account_type)&&a.account_code!=='3900'));
+            const row=document.createElement('tr');row.className='accounting-journal-line border-b';
+            row.innerHTML='<td class="p-2"><select class="accounting-line-account border rounded p-2 w-full">'+accounts.map(a=>'<option value="'+accountingEsc(a.account_code)+'">'+accountingEsc(a.account_code+' · '+a.account_name)+'</option>').join('')+'</select></td><td class="p-2"><input class="accounting-line-description border rounded p-2 w-full" placeholder="Keterangan baris"></td><td class="p-2"><input class="accounting-line-debit border rounded p-2 w-full text-right" type="number" min="0" step="0.01" value="0"></td><td class="p-2"><input class="accounting-line-credit border rounded p-2 w-full text-right" type="number" min="0" step="0.01" value="0"></td><td class="p-2"><button type="button" class="text-rose-600 font-bold">×</button></td>';
+            row.querySelector('button').addEventListener('click',()=>{row.remove();accountingUpdateJournalTotals();});
+            row.querySelectorAll('input').forEach(el=>el.addEventListener('input',accountingUpdateJournalTotals));
+            host.appendChild(row);accountingUpdateJournalTotals();
+        }
+        function accountingUpdateJournalTotals(){
+            const rows=[...document.querySelectorAll('.accounting-journal-line')];
+            const debit=rows.reduce((sum,r)=>sum+Number(r.querySelector('.accounting-line-debit').value||0),0);
+            const credit=rows.reduce((sum,r)=>sum+Number(r.querySelector('.accounting-line-credit').value||0),0);
+            document.getElementById('accounting-journal-debit-total').textContent='Debit: '+accountingMoney(debit);
+            document.getElementById('accounting-journal-credit-total').textContent='Kredit: '+accountingMoney(credit);
+        }
+        function accountingCloseJournal(){document.getElementById('accounting-journal-modal').classList.add('hidden');}
+        async function accountingSaveJournal(e){
+            e.preventDefault();
+            const sourceType=document.getElementById('accounting-journal-source-type').value;
+            if(sourceType==='opening_balance'){
+                const {data:existingOpening,error:openingError}=await supabaseClient.from('financial_journals').select('journal_id').eq('source_type','opening_balance').eq('source_id','OPENING-2026-12-31').neq('status','void').maybeSingle();
+                if(openingError){showToast(openingError.message,'error');return;}
+                if(existingOpening){showToast('Saldo awal 31 Desember 2026 sudah pernah diposting. Koreksi gunakan jurnal penyesuaian, bukan membuat saldo awal kedua.','error');return;}
+            }
+            const lines=[...document.querySelectorAll('.accounting-journal-line')].map(r=>({
+                account_code:r.querySelector('.accounting-line-account').value,
+                description:r.querySelector('.accounting-line-description').value,
+                debit:Number(r.querySelector('.accounting-line-debit').value||0),
+                credit:Number(r.querySelector('.accounting-line-credit').value||0)
+            })).filter(x=>x.debit>0||x.credit>0);
+            const debit=lines.reduce((sum,x)=>sum+x.debit,0),credit=lines.reduce((sum,x)=>sum+x.credit,0);
+            if(lines.length<2||Math.abs(debit-credit)>0.01){showToast('Jurnal harus memiliki minimal dua baris dan total debit harus sama dengan kredit.','error');return;}
+            try{
+                const {data,error}=await supabaseClient.rpc('financial_create_journal',{
+                    p_journal_date:document.getElementById('accounting-journal-date').value,
+                    p_description:document.getElementById('accounting-journal-description').value.trim(),
+                    p_source_type:sourceType,
+                    p_source_id:sourceType==='opening_balance'?'OPENING-2026-12-31':null,
+                    p_lines:lines,p_status:'posted'
+                });
+                if(error)throw sbError(error,'Jurnal gagal diposting.');
+                accountingCloseJournal();showToast('Jurnal berhasil diposting ('+data+').','success');await accountingLoadReports();
+            }catch(err){showToast(err.message,'error');}
+        }
+        async function accountingClosePeriod(){
+            const start=prompt('Tanggal awal periode yang akan ditutup (YYYY-MM-DD):',document.getElementById('accounting-start-date').value);
+            if(start===null)return;
+            const end=prompt('Tanggal akhir periode (YYYY-MM-DD):',document.getElementById('accounting-end-date').value);
+            if(end===null)return;
+            const note=prompt('Catatan penutupan periode:','');
+            if(note===null)return;
+            try{
+                const {error}=await supabaseClient.rpc('financial_close_period',{p_period_start:start,p_period_end:end,p_notes:note});
+                if(error)throw sbError(error,'Periode gagal ditutup.');
+                showToast('Periode berhasil ditutup.','success');await accountingLoadReports();
+            }catch(err){showToast(err.message,'error');}
+        }
+
+        async function accountingCloseFiscalYear(){
+            const selectedYear=(document.getElementById('accounting-end-date')?.value||'2027-12-31').slice(0,4);
+            const yearInput=prompt('Tahun buku yang akan ditutup (contoh: 2027):',selectedYear);
+            if(yearInput===null)return;
+            if(!/^\d{4}$/.test(yearInput)||Number(yearInput)<2027){showToast('Tahun buku tidak valid. Pembukuan resmi dimulai 2027.','error');return;}
+            const confirmed=confirm('Tutup tahun buku '+yearInput+'? Sistem akan memindahkan saldo laba/rugi akun sementara ke Saldo Laba (3300). Penutupan tahun tidak dapat dibuka kembali. Pastikan saldo awal sudah diposting serta seluruh transaksi dan HPP sudah disinkronkan dan diperiksa.');
+            if(!confirmed)return;
+            const note=prompt('Catatan penutupan tahun buku (opsional):','');
+            if(note===null)return;
+            try{
+                const {data,error}=await supabaseClient.rpc('financial_close_fiscal_year',{p_year:Number(yearInput),p_notes:note});
+                if(error)throw sbError(error,'Tahun buku gagal ditutup.');
+                const amount=accountingMoney(data?.net_profit_transferred||0);
+                showToast((data?.closing_journal_created?'Jurnal penutupan berhasil dibuat. ':'Tidak ada saldo laba/rugi yang perlu dipindahkan. ')+'Nilai dipindahkan ke Saldo Laba: '+amount+'.','success');
+                await accountingLoadReports();
+            }catch(err){showToast(err.message,'error');}
         }
 
         function getDeadlineBadge(deadlineStr, orderStatus = '') {
@@ -3800,7 +4242,7 @@
             const row = document.createElement('div');
             row.className = 'dtf-position-row grid grid-cols-2 sm:grid-cols-4 gap-2 items-end bg-white rounded-lg border p-2';
             const position = String(design.position || design.name || 'Dada');
-            row.innerHTML = '<label class="text-[10px] font-bold text-slate-500 col-span-2 sm:col-span-1">Posisi<select class="dtf-position w-full border rounded p-2 text-xs mt-1"><option>Dada</option><option>Punggung</option><option>Lengan Kiri</option><option>Lengan Kanan</option><option>Lainnya</option></select></label><label class="text-[10px] font-bold text-slate-500">Lebar (cm)<input class="dtf-width w-full border rounded p-2 text-xs mt-1" type="number" min="0.1" step="0.1" value="'+(Number(design.width_cm || design.width) || '')+'"></label><label class="text-[10px] font-bold text-slate-500">Tinggi (cm)<input class="dtf-height w-full border rounded p-2 text-xs mt-1" type="number" min="0.1" step="0.1" value="'+(Number(design.height_cm || design.height) || '')+'"></label><button type="button" class="text-rose-600 text-xs font-bold p-2">Hapus</button>';
+            row.innerHTML = '<label class="text-[10px] font-bold text-slate-500 col-span-2 sm:col-span-1">Posisi<select class="dtf-position w-full border rounded p-2 text-xs mt-1"><option>Dada</option><option>Punggung</option><option>Lengan Kiri</option><option>Lengan Kanan</option><option>Lainnya</option></select></label><label class="text-[10px] font-bold text-slate-500">Lebar (cm)<input class="dtf-width w-full border rounded p-2 text-xs mt-1 text-slate-900 bg-white placeholder:text-slate-400" type="number" min="0.1" step="0.1" value="'+(Number(design.width_cm || design.width) || '')+'"></label><label class="text-[10px] font-bold text-slate-500">Tinggi (cm)<input class="dtf-height w-full border rounded p-2 text-xs mt-1 text-slate-900 bg-white placeholder:text-slate-400" type="number" min="0.1" step="0.1" value="'+(Number(design.height_cm || design.height) || '')+'"></label><button type="button" class="text-rose-600 text-xs font-bold p-2">Hapus</button>';
             const select = row.querySelector('.dtf-position');
             if (!Array.from(select.options).some(o => o.value === position)) select.value = 'Lainnya'; else select.value = position;
             row.querySelector('button').addEventListener('click', () => { row.remove(); calculateOrderTotal(); });
@@ -3809,8 +4251,21 @@
         }
 
         function updateDtfDesignVisibility() {
-            const isDtf = document.getElementById('ord-sablon')?.value === 'Sablon DTF';
-            document.querySelectorAll('#sizes-container .dtf-designs-wrap').forEach(el => el.classList.toggle('hidden', !isDtf));
+            const select = document.getElementById('ord-sablon');
+            const rawApplication = String(select?.value || '').trim();
+            const application = window.ONPOINT_HPP?.normalizeApplication
+                ? window.ONPOINT_HPP.normalizeApplication(rawApplication)
+                : rawApplication.toLowerCase();
+            const isDtf = application === 'Sablon DTF' || application === 'sablon dtf';
+            document.querySelectorAll('#sizes-container .dtf-designs-wrap').forEach(el => {
+                el.classList.toggle('hidden', !isDtf);
+                el.style.display = isDtf ? 'block' : 'none';
+                el.setAttribute('aria-hidden', isDtf ? 'false' : 'true');
+                el.querySelectorAll('input,select,button').forEach(control => {
+                    control.disabled = !isDtf;
+                    control.setAttribute('aria-disabled', isDtf ? 'false' : 'true');
+                });
+            });
         }
 
         function toggleBonusRow(checkbox) {
@@ -3865,6 +4320,161 @@
             if(document.getElementById('summary-total-hpp')) document.getElementById('summary-total-hpp').innerText = 'Dihitung otomatis saat simpan';
             document.getElementById('summary-total-price').innerText = formatRp(summary.totalPrice);
         }
+
+        function closeHppCheckModal() {
+            const modal = document.getElementById('hpp-check-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                document.body.classList.remove('overflow-hidden');
+            }
+        }
+
+        function showHppCheckModal(content, status = 'success') {
+            const modal = document.getElementById('hpp-check-modal');
+            const body = document.getElementById('hpp-check-modal-body');
+            const title = document.getElementById('hpp-check-modal-title');
+            const icon = document.getElementById('hpp-check-modal-icon');
+            if (!modal || !body || !title || !icon) {
+                const fallback = document.getElementById('ord-check-hpp-result');
+                if (fallback) { fallback.classList.remove('hidden'); fallback.innerHTML = content; }
+                return;
+            }
+            const styles = {
+                success: ['Rincian HPP Order', 'fa-calculator', 'text-emerald-700 bg-emerald-100'],
+                warning: ['HPP Belum Lengkap', 'fa-triangle-exclamation', 'text-amber-700 bg-amber-100'],
+                error: ['Pemeriksaan HPP Gagal', 'fa-circle-exclamation', 'text-rose-700 bg-rose-100']
+            };
+            const style = styles[status] || styles.success;
+            title.textContent = style[0];
+            icon.className = 'w-10 h-10 rounded-xl flex items-center justify-center ' + style[2];
+            icon.innerHTML = '<i class="fa-solid ' + style[1] + '"></i>';
+            body.innerHTML = content;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.classList.add('overflow-hidden');
+        }
+
+        async function checkOrderHpp() {
+            const button = document.getElementById('ord-check-hpp-btn');
+            const resultBox = document.getElementById('ord-check-hpp-result');
+            if (!button) return;
+            const original = button.innerHTML;
+            const safe = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+            const money = value => formatRp(Number(value || 0));
+            try {
+                updateDtfDesignVisibility();
+                if (!isCloudConfigured() || !cloudSessionToken || !window.ONPOINT_HPP) {
+                    throw new Error('Koneksi atau modul Master HPP belum tersedia. Silakan muat ulang aplikasi dan pastikan sesi login aktif.');
+                }
+                const oldOrderId = document.getElementById('ord-id')?.value || '';
+                const oldOrder = oldOrderId ? appData.orders.find(o => String(o.id) === String(oldOrderId)) : null;
+                const material = getOrderMaterialSelection(oldOrder);
+                const application = document.getElementById('ord-sablon')?.value || '';
+                const isDtf = window.ONPOINT_HPP.normalizeApplication(application) === 'Sablon DTF';
+                const items = [];
+                document.querySelectorAll('#sizes-container > div').forEach((row, index) => {
+                    const bonus = !!row.querySelector('.bonus-val')?.checked;
+                    const dtfDesigns = isDtf ? Array.from(row.querySelectorAll('.dtf-position-row')).map(d => ({
+                        position: d.querySelector('.dtf-position')?.value || 'Dada',
+                        width_cm: Number(d.querySelector('.dtf-width')?.value || 0),
+                        height_cm: Number(d.querySelector('.dtf-height')?.value || 0)
+                    })) : [];
+                    items.push({
+                        item_id: (oldOrderId || 'HPP-PREVIEW') + '-ITEM-' + (index + 1),
+                        order_id: oldOrderId || 'HPP-PREVIEW',
+                        category: row.querySelector('.size-category')?.value || 'Dewasa',
+                        sleeve: normalizeSleeveValue(row.querySelector('.sleeve-val')?.value || 'Pendek'),
+                        size: row.querySelector('.size-val')?.value || '',
+                        qty: Number(row.querySelector('.qty-val')?.value || 0),
+                        price: bonus ? 0 : Number(row.querySelector('.price-val')?.value || 0),
+                        bonus,
+                        dtfDesigns
+                    });
+                });
+                if (!items.length || items.some(x => !x.size || x.qty <= 0)) {
+                    throw new Error('Lengkapi minimal satu rincian ukuran dengan jumlah pcs yang valid.');
+                }
+                if (isDtf && items.some(x => x.dtfDesigns.length === 0)) {
+                    throw new Error('Isi dimensi lebar dan tinggi desain DTF pada setiap baris ukuran sebelum memeriksa HPP.');
+                }
+                const summary = getOrderSizeSummaryFromRows();
+                const order = {
+                    id: oldOrderId || 'HPP-PREVIEW',
+                    orderType: 'REGULAR',
+                    sablon: application,
+                    ...material,
+                    totalQty: summary.totalQty
+                };
+                button.disabled = true;
+                button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Memeriksa HPP...</span>';
+                if (resultBox) {
+                    resultBox.classList.remove('hidden');
+                    resultBox.textContent = 'Menghitung HPP berdasarkan Master Bahan, tarif produksi, dan dimensi desain DTF...';
+                }
+                const hpp = await window.ONPOINT_HPP.calculateWithClient(
+                    supabaseClient, order, items,
+                    { calculatedBy: appData.currentUserName || null }
+                );
+                if (!hpp.complete) {
+                    const missing = (hpp.missingInputs || []).map(x => '<li>' + safe(x) + '</li>').join('');
+                    showHppCheckModal(
+                        '<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><b>Data HPP belum lengkap.</b><ul class="list-disc pl-5 mt-2 space-y-1">' + missing + '</ul><p class="mt-3 text-xs">Lengkapi Master HPP atau dimensi desain DTF. Pemeriksaan ini belum menyimpan atau mengubah order.</p></div>',
+                        'warning'
+                    );
+                    return;
+                }
+                const t = hpp.totals || {};
+                const snapshots = Array.isArray(hpp.snapshots) ? hpp.snapshots : [];
+                const rows = snapshots.map((item, index) => {
+                    const qty = Number(item.qty || 0);
+                    const fabric = Number(item.fabric_cost_per_piece || 0) * qty;
+                    const applicationCost = (Number(item.application_cost_per_piece || 0) + Number(item.dtf_cost_per_piece || 0)) * qty;
+                    const sew = Number(item.sew_cost_per_piece || 0) * qty;
+                    const pack = Number(item.packing_cost_per_piece || 0) * qty;
+                    const overhead = Number(item.overhead_cost_per_piece || 0) * qty;
+                    const finishing = Number(item.finishing_cost_per_piece || 0) * qty;
+                    const accessories = Number(item.accessories_cost_per_piece || 0) * qty;
+                    const dtfInfo = isDtf
+                        ? '<p class="text-[11px] text-slate-500 mt-1">Area DTF: ' + Number(item.dtf_total_area_cm2 || 0).toLocaleString('id-ID') + ' cm² · Film: ' + Number(item.dtf_film_length_meter || 0).toLocaleString('id-ID', {maximumFractionDigits:4}) + ' m · ' + safe((item.dtf_designs_snapshot || []).map(d => d.position + ' ' + d.width_cm + '×' + d.height_cm + ' cm').join(', ')) + '</p>'
+                        : '';
+                    return '<div class="rounded-xl border border-slate-200 p-3">' +
+                        '<div class="flex flex-wrap justify-between gap-2"><b class="text-sm text-slate-800">' + safe(item.category + ' ' + item.size + ' / ' + item.sleeve) + '</b><span class="text-xs text-slate-500">' + qty + ' pcs</span></div>' +
+                        dtfInfo +
+                        '<div class="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 mt-3 text-xs">' +
+                        '<span>Bahan <b class="block text-slate-800">' + money(fabric) + '</b></span>' +
+                        '<span>Aplikasi / DTF <b class="block text-slate-800">' + money(applicationCost) + '</b></span>' +
+                        '<span>Jahit <b class="block text-slate-800">' + money(sew) + '</b></span>' +
+                        '<span>Packing <b class="block text-slate-800">' + money(pack) + '</b></span>' +
+                        '<span>Overhead <b class="block text-slate-800">' + money(overhead) + '</b></span>' +
+                        '<span>Finishing <b class="block text-slate-800">' + money(finishing) + '</b></span>' +
+                        '<span>Aksesoris <b class="block text-slate-800">' + money(accessories) + '</b></span>' +
+                        '</div><div class="border-t mt-3 pt-2 flex justify-between text-sm"><span class="text-slate-600">Total HPP item</span><b class="text-slate-900">' + money(item.total_hpp) + '</b></div></div>';
+                }).join('');
+                const total = Number(t.total || 0);
+                const perPiece = summary.totalQty ? total / summary.totalQty : 0;
+                const detail = '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">' +
+                    '<div class="rounded-xl bg-slate-900 text-white p-3 col-span-2"><p class="text-[11px] text-slate-300">Total HPP</p><b class="text-xl">' + money(total) + '</b></div>' +
+                    '<div class="rounded-xl bg-slate-50 border p-3"><p class="text-[11px] text-slate-500">HPP / pcs</p><b class="text-base">' + money(perPiece) + '</b></div>' +
+                    '<div class="rounded-xl bg-slate-50 border p-3"><p class="text-[11px] text-slate-500">Jumlah produksi</p><b class="text-base">' + summary.totalQty + ' pcs</b></div></div>' +
+                    '<div class="rounded-xl border border-slate-200 p-3"><b class="text-sm">Ringkasan biaya</b><div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs">' +
+                    '<span>Bahan <b class="block">' + money(t.fabric) + '</b></span><span>Aplikasi + DTF <b class="block">' + money(t.print) + '</b></span>' +
+                    '<span>Jahit <b class="block">' + money(t.sew) + '</b></span><span>Packing <b class="block">' + money(t.pack) + '</b></span>' +
+                    '<span>Overhead <b class="block">' + money(t.overhead) + '</b></span><span>Finishing <b class="block">' + money(t.finishing) + '</b></span>' +
+                    '<span>Aksesoris <b class="block">' + money(t.accessories) + '</b></span></div></div>' +
+                    '<div><b class="text-sm">Rincian per ukuran / item</b><div class="space-y-3 mt-2">' + rows + '</div></div>' +
+                    '<p class="text-[11px] text-slate-500">Simulasi berdasarkan Master HPP saat ini. Belum menyimpan order, snapshot HPP, pembayaran, atau jurnal.</p>';
+                showHppCheckModal(detail, 'success');
+                if (resultBox) resultBox.classList.add('hidden');
+            } catch (err) {
+                const message = err.message || 'Pemeriksaan HPP gagal.';
+                showHppCheckModal('<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">' + safe(message) + '</div>', 'error');
+            } finally {
+                button.disabled = false;
+                button.innerHTML = original;
+            }
+        }
+
 
         function resetOrderForm() {
             document.getElementById('form-new-order').reset();
@@ -4055,31 +4665,28 @@
         });
 
         let projectProductCounter=0;
+        let projectHppMaterials=[];
+        async function loadProjectHppMaterials(){
+            if(!isCloudConfigured()||!cloudSessionToken)return [];
+            const {data,error}=await supabaseClient.from('hpp_material_rates').select('material_id,material_name,material_group,price_per_kg,waste_percent,active').eq('active',true).order('material_name');
+            if(error)throw sbError(error,'Gagal memuat Master Bahan untuk Project Order.');
+            projectHppMaterials=data||[];return projectHppMaterials;
+        }
         function setOrderEntryMode(mode){
             const p=mode==='project';
             document.getElementById('form-new-order').classList.toggle('hidden',p);
             document.getElementById('form-project-order').classList.toggle('hidden',!p);
+            if(p&&!projectHppMaterials.length){loadProjectHppMaterials().then(()=>{if(!document.getElementById('project-products-list').children.length)addProjectProduct();}).catch(err=>showToast(err.message,'error'));}
+            else if(p&&!document.getElementById('project-products-list').children.length)addProjectProduct();
             if(p&&!document.getElementById('proj-deadline').value)document.getElementById('proj-deadline').valueAsDate=new Date();
-            if(p&&!orderMaterialMaster.length){
-                loadOrderMaterialOptions().then(()=>{if(!document.getElementById('project-products-list').children.length)addProjectProduct();})
-                    .catch(err=>showToast('Master Bahan gagal dimuat: '+err.message,'error'));
-            } else if(p&&!document.getElementById('project-products-list').children.length) addProjectProduct();
         }
         function addProjectProduct(){
             const id='PRD-'+Date.now()+'-'+(++projectProductCounter),card=document.createElement('div');
             card.className='project-product-card border rounded-xl p-4 space-y-3';card.dataset.id=id;
-            const materialOptions=orderMaterialMaster.filter(m=>m.active).map(m=>'<option value="'+String(m.material_id).replace(/"/g,'&quot;')+'">'+String(m.material_name).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</option>').join('');
             card.innerHTML=`<div class="flex justify-between"><b class="text-violet-700">Produk #${projectProductCounter}</b><button type="button" onclick="this.closest('.project-product-card').remove();calculateProjectOrder()" class="text-rose-600 text-xs">Hapus</button></div>
-<div class="grid md:grid-cols-3 gap-2"><input data-f="name" required placeholder="Jenis produk *" class="border rounded-lg p-2 text-sm"><select data-f="materialId" class="border rounded-lg p-2 text-sm"><option value="">Pilih bahan dari Master HPP</option>${materialOptions}<option value="${ORDER_NO_FABRIC_VALUE}">Tanpa Kain (Bawa Sendiri)</option></select><input data-f="printMethod" placeholder="Metode aplikasi (DTF/Plastisol/Jersey/Bordir)" class="border rounded-lg p-2 text-sm"><input data-f="color" placeholder="Warna" class="border rounded-lg p-2 text-sm"><input data-f="specifications" placeholder="Spesifikasi tambahan" class="border rounded-lg p-2 text-sm md:col-span-2"></div>
-<div class="border border-dashed rounded-lg p-3 space-y-2"><div class="flex items-center justify-between"><b class="text-xs">UKURAN DESAIN DTF (CM)</b><button type="button" onclick="addProjectDtfDesign(this)" class="text-violet-700 text-xs font-bold">+ Posisi DTF</button></div><div class="project-dtf-designs space-y-2"></div><p class="text-[10px] text-slate-400">Isi setiap posisi desain jika metode aplikasi produk menggunakan DTF.</p></div>
+<div class="grid md:grid-cols-3 gap-2"><input data-f="name" required placeholder="Jenis produk *" class="border rounded-lg p-2 text-sm"><select data-f="fabric" required class="border rounded-lg p-2 text-sm"><option value="">Pilih bahan Master HPP *</option>${projectHppMaterials.map(m=>'<option value="'+pwEsc(m.material_id)+'">'+pwEsc(m.material_name)+' · '+pwEsc(onpointMaterialLabel(m.material_group))+'</option>').join('')}</select><select data-f="printMethod" required class="border rounded-lg p-2 text-sm"><option value="">Pilih aplikasi *</option><option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option></select><input data-f="color" placeholder="Warna" class="border rounded-lg p-2 text-sm"><input data-f="specifications" placeholder="Spesifikasi tambahan" class="border rounded-lg p-2 text-sm"><div class="grid grid-cols-2 gap-2"><input data-f="dtfWidth" type="number" min="0" step="0.1" placeholder="Lebar DTF (cm)" class="border rounded-lg p-2 text-sm"><input data-f="dtfHeight" type="number" min="0" step="0.1" placeholder="Tinggi DTF (cm)" class="border rounded-lg p-2 text-sm"></div></div>
 <div class="flex justify-between"><b class="text-xs">UKURAN & QTY</b><button type="button" onclick="addProjectSize(this)" class="text-blue-600 text-xs">+ Ukuran</button></div><div class="project-sizes space-y-2"></div><div class="text-right text-xs">Qty: <b data-qty>0</b> · Subtotal: <b data-sum>Rp 0</b></div>`;
-            document.getElementById('project-products-list').appendChild(card);addProjectSize(card.querySelector('.project-sizes'));addProjectDtfDesign(card.querySelector('.project-dtf-designs'));card.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',calculateProjectOrder));calculateProjectOrder();
-        }
-        function addProjectDtfDesign(target){
-            const list=target.classList?.contains('project-dtf-designs')?target:target.closest('.project-product-card').querySelector('.project-dtf-designs');
-            const row=document.createElement('div');row.className='project-dtf-design-row grid grid-cols-4 gap-2 items-end';
-            row.innerHTML=`<input data-dtf="position" placeholder="Posisi (Dada)" class="border rounded-lg p-2 text-xs col-span-2"><input data-dtf="width" type="number" min="0" step="0.1" placeholder="Lebar cm" class="border rounded-lg p-2 text-xs"><div class="flex gap-1"><input data-dtf="height" type="number" min="0" step="0.1" placeholder="Tinggi cm" class="border rounded-lg p-2 text-xs"><button type="button" onclick="this.closest('.project-dtf-design-row').remove();calculateProjectOrder()" class="text-rose-600 px-1">×</button></div>`;
-            list.appendChild(row);row.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculateProjectOrder));
+            document.getElementById('project-products-list').appendChild(card);addProjectSize(card.querySelector('.project-sizes'));card.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculateProjectOrder));calculateProjectOrder();
         }
         function projectSizeOptions(category){
             return category==='Anak-anak'?['XS','S','M','L','XL']:['S','M','L','XL','XXL','3XL','4XL'];
@@ -4105,11 +4712,11 @@
         function readProjectProducts(){
             return [...document.querySelectorAll('.project-product-card')].map(card=>{
                 const sizes=[...card.querySelectorAll('.project-size-row')].map((r,i)=>{const g=k=>r.querySelector('[data-k="'+k+'"]');return{id:card.dataset.id+'-SZ-'+(i+1),category:g('category').value,size:g('size').value.trim(),sleeve:g('sleeve').value,qty:Number(g('qty').value||0),price:Number(g('price').value||0),bonus:g('bonus').checked};});
-                const field=k=>card.querySelector('[data-f="'+k+'"]').value.trim();
-                const materialId=field('materialId'),material=orderMaterialMaster.find(m=>String(m.material_id)===String(materialId));
-                const dtfDesigns=[...card.querySelectorAll('.project-dtf-design-row')].map(r=>({position:r.querySelector('[data-dtf="position"]').value.trim(),width_cm:Number(r.querySelector('[data-dtf="width"]').value||0),height_cm:Number(r.querySelector('[data-dtf="height"]').value||0)})).filter(d=>d.width_cm>0&&d.height_cm>0);
-                const qtyTotal=sizes.reduce((a,z)=>a+z.qty,0),subtotal=sizes.reduce((a,z)=>a+(z.bonus?0:z.qty*z.price),0);
-                return{id:card.dataset.id,name:field('name'),materialId:materialId===ORDER_NO_FABRIC_VALUE?null:materialId,fabric:material?material.material_name:(materialId===ORDER_NO_FABRIC_VALUE?'Tanpa Kain (Bawa Sendiri)':''),materialGroupSnapshot:material?onpointMaterialGroup(material.material_group||material.material_name):'',printMethod:field('printMethod'),color:field('color'),specifications:field('specifications'),dtfDesigns,sizes,qtyTotal,subtotal,unitPrice:qtyTotal?subtotal/qtyTotal:0};
+                const qtyTotal=sizes.reduce((a,z)=>a+z.qty,0),subtotal=sizes.reduce((a,z)=>a+(z.bonus?0:z.qty*z.price),0),field=k=>card.querySelector('[data-f="'+k+'"]')?.value.trim()||'';
+                const material=projectHppMaterials.find(m=>String(m.material_id)===field('fabric'));
+                const dtfWidth=Number(field('dtfWidth')||0),dtfHeight=Number(field('dtfHeight')||0);
+                const dtfDesigns=dtfWidth>0&&dtfHeight>0?[{position:'Desain utama',width_cm:dtfWidth,height_cm:dtfHeight}]:[];
+                return{id:card.dataset.id,name:field('name'),fabric:material?.material_name||'',materialId:material?.material_id||'',materialGroupSnapshot:material?.material_group||'',fabricPricePerKgSnapshot:Number(material?.price_per_kg||0),fabricWastePercentSnapshot:Number(material?.waste_percent||0),printMethod:field('printMethod'),dtfDesigns,color:field('color'),specifications:field('specifications'),sizes:sizes.map(z=>({...z,dtfDesigns})),qtyTotal,subtotal,unitPrice:qtyTotal?subtotal/qtyTotal:0};
             });
         }
         function calculateProjectOrder(){
@@ -4149,21 +4756,46 @@
         async function handleSaveOrder(e) {
             e.preventDefault();
             const sizes = [];
-            document.querySelectorAll('#sizes-container > div').forEach(row => {
+            const applicationValue = document.getElementById('ord-sablon')?.value || '';
+            const normalizedApplication = window.ONPOINT_HPP?.normalizeApplication
+                ? window.ONPOINT_HPP.normalizeApplication(applicationValue)
+                : String(applicationValue).trim();
+            const isDtfOrder = normalizedApplication === 'Sablon DTF';
+            const invalidDtfRows = [];
+            document.querySelectorAll('#sizes-container > div').forEach((row, rowIndex) => {
+                const rawDesignRows = [...row.querySelectorAll('.dtf-position-row')].map((positionRow, designIndex) => {
+                    const widthValue = String(positionRow.querySelector('.dtf-width')?.value ?? '').trim();
+                    const heightValue = String(positionRow.querySelector('.dtf-height')?.value ?? '').trim();
+                    const width = Number(widthValue);
+                    const height = Number(heightValue);
+                    const isBlank = !widthValue && !heightValue;
+                    const isComplete = widthValue && heightValue && Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
+                    if (!isBlank && !isComplete) invalidDtfRows.push('Baris ukuran ' + (rowIndex + 1) + ', posisi desain ' + (designIndex + 1));
+                    return {
+                        position: positionRow.querySelector('.dtf-position')?.value || 'Lainnya',
+                        width_cm: isComplete ? width : 0,
+                        height_cm: isComplete ? height : 0
+                    };
+                });
+                const dtfDesigns = rawDesignRows.filter(d => d.width_cm > 0 && d.height_cm > 0);
                 sizes.push({
                     category: row.querySelector('.size-category')?.value || 'Dewasa',
                     sleeve: normalizeSleeveValue(row.querySelector('.sleeve-val')?.value),
-                    size: row.querySelector('.size-val').value,
-                    qty: Number(row.querySelector('.qty-val').value || 0),
-                    price: Number(row.querySelector('.price-val').value || 0),
+                    size: row.querySelector('.size-val')?.value || '',
+                    qty: Number(row.querySelector('.qty-val')?.value || 0),
+                    price: Number(row.querySelector('.price-val')?.value || 0),
                     bonus: !!row.querySelector('.bonus-val')?.checked,
-                    dtfDesigns: [...row.querySelectorAll('.dtf-position-row')].map(positionRow => ({
-                        position: positionRow.querySelector('.dtf-position')?.value || 'Lainnya',
-                        width_cm: Number(positionRow.querySelector('.dtf-width')?.value || 0),
-                        height_cm: Number(positionRow.querySelector('.dtf-height')?.value || 0)
-                    })).filter(d => d.width_cm > 0 && d.height_cm > 0)
+                    dtfDesigns
                 });
             });
+            if (isDtfOrder && invalidDtfRows.length) {
+                showToast('Lengkapi pasangan Lebar dan Tinggi DTF yang masih belum lengkap: ' + invalidDtfRows.join('; '), 'error');
+                return;
+            }
+            if (isDtfOrder && sizes.some(item => item.dtfDesigns.length === 0)) {
+                showToast('Order Sablon DTF belum dapat disimpan. Isi minimal satu pasangan Lebar dan Tinggi DTF pada setiap baris ukuran.', 'error');
+                return;
+            }
 
             const totalQty = sizes.reduce((s, i) => s + i.qty, 0);
             const totalPrice = sizes.reduce((s, i) => s + (i.qty * i.price), 0);
@@ -4234,21 +4866,33 @@
                 appData.orders.unshift(orderObj);
             }
 
-            // Simpan lokal lebih dahulu agar form tidak menunggu server.
+            // Simpan salinan lokal, lalu tunggu konfirmasi Supabase sebelum menyatakan berhasil.
             saveLocalState();
-            saveOrderToCloud(orderObj);
+            if (isCloudConfigured()) {
+                try {
+                    const cloudResult = await cloudRequest('saveOrder', { order: orderObj });
+                    if (!cloudResult?.ok) throw new Error('Server belum mengonfirmasi penyimpanan order.');
+                    updateFastSyncStatus('Cloud Synced', 'ok');
+                } catch (syncError) {
+                    updateFastSyncStatus('Gagal menyimpan ke cloud', 'error');
+                    showToast('Order belum tersimpan ke database: ' + (syncError?.message || syncError) + '. Data lokal tetap dipertahankan; periksa koneksi lalu simpan ulang.', 'error');
+                    return;
+                }
+            } else {
+                showToast('Koneksi database tidak tersedia. Order hanya tersimpan lokal dan belum tersimpan ke database.', 'error');
+                return;
+            }
             saveCustomerToCloud({
                 id: 'CUS-' + String(orderObj.phone || orderObj.customer).replace(/\D/g, '').slice(-12),
                 name: orderObj.customer,
                 phone: orderObj.phone,
                 notes: ''
             });
-            
-            // Generate Invoice silently or print directly
+
+            // Generate Invoice only after Supabase confirms order and DTF dimensions.
             openPrintModal('invoice', orderObj.id);
-            
-            showToast(`Order ${orderObj.id} berhasil disimpan!`, 'success');
-            setTimeout(() => switchTab('daftar-pesanan'), 500); // switch tab after a delay to show print modal
+            showToast(`Order ${orderObj.id} berhasil disimpan ke database!`, 'success');
+            setTimeout(() => switchTab('daftar-pesanan'), 500);
         }
 
         function renderOrdersTable() {
@@ -6260,6 +6904,7 @@ async function openPieceworkCompletionModal() {
                 document.getElementById('exp-category').value = exp.category || 'Pengeluaran Lainnya';
                 document.getElementById('exp-desc').value = exp.desc || '';
                 document.getElementById('exp-amount').value = Number(exp.amount || 0);
+                document.getElementById('exp-payment-method').value = exp.paymentMethod || 'Cash / Tunai';
                 document.getElementById('exp-submit-btn').innerText = 'Simpan Perubahan';
             }
             openModal('modalExpense');
@@ -6276,6 +6921,7 @@ async function openPieceworkCompletionModal() {
                 category: document.getElementById('exp-category').value,
                 desc: document.getElementById('exp-desc').value.trim(),
                 amount: Number(document.getElementById('exp-amount').value),
+                paymentMethod: document.getElementById('exp-payment-method').value,
                 createdBy: existing?.createdBy || appData.role.toUpperCase(),
                 status: existing?.status || 'Approved'
             };
@@ -7659,17 +8305,46 @@ async function openPieceworkCompletionModal() {
                 upload = await uploadMockupToCloud(pendingMockupFile, orderId);
             }
 
+            // Capture dimensi DTF di handler final (window.handleSaveOrder).
+            // Handler ini yang aktif; handler lama di atas sudah tertimpa.
+            const applicationRaw = document.getElementById('ord-sablon')?.value || '';
+            const applicationNormalized = window.ONPOINT_HPP?.normalizeApplication
+                ? window.ONPOINT_HPP.normalizeApplication(applicationRaw)
+                : String(applicationRaw).trim();
+            const isDtfOrder = applicationNormalized === 'Sablon DTF';
             const sizes = [];
-            document.querySelectorAll('#sizes-container > div').forEach(function(row) {
+            const invalidDtfInputs = [];
+            document.querySelectorAll('#sizes-container > div').forEach(function(row, rowIndex) {
+                const dtfDesigns = [...row.querySelectorAll('.dtf-position-row')].map(function(positionRow, designIndex) {
+                    const widthRaw = String(positionRow.querySelector('.dtf-width')?.value ?? '').trim();
+                    const heightRaw = String(positionRow.querySelector('.dtf-height')?.value ?? '').trim();
+                    const width = Number(widthRaw);
+                    const height = Number(heightRaw);
+                    const blank = !widthRaw && !heightRaw;
+                    const complete = !!widthRaw && !!heightRaw && Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
+                    if (!blank && !complete) invalidDtfInputs.push('Ukuran ' + (row.querySelector('.size-val')?.value || (rowIndex + 1)) + ', posisi ' + (designIndex + 1));
+                    return {
+                        position: positionRow.querySelector('.dtf-position')?.value || 'Lainnya',
+                        width_cm: complete ? width : 0,
+                        height_cm: complete ? height : 0
+                    };
+                }).filter(function(design) { return design.width_cm > 0 && design.height_cm > 0; });
                 sizes.push({
                     category: row.querySelector('.size-category')?.value || 'Dewasa',
                     sleeve: normalizeSleeveValue(row.querySelector('.sleeve-val')?.value),
-                    size: row.querySelector('.size-val').value,
-                    qty: Number(row.querySelector('.qty-val').value || 0),
-                    price: row.querySelector('.bonus-val')?.checked ? 0 : Number(row.querySelector('.price-val').value || 0),
-                    bonus: !!row.querySelector('.bonus-val')?.checked
+                    size: row.querySelector('.size-val')?.value || '',
+                    qty: Number(row.querySelector('.qty-val')?.value || 0),
+                    price: row.querySelector('.bonus-val')?.checked ? 0 : Number(row.querySelector('.price-val')?.value || 0),
+                    bonus: !!row.querySelector('.bonus-val')?.checked,
+                    dtfDesigns: isDtfOrder ? dtfDesigns : []
                 });
             });
+            if (isDtfOrder && invalidDtfInputs.length) {
+                throw new Error('Dimensi DTF belum lengkap: ' + invalidDtfInputs.join('; ') + '. Isi Lebar dan Tinggi dengan angka lebih dari 0 cm.');
+            }
+            if (isDtfOrder && sizes.some(function(item) { return item.dtfDesigns.length === 0; })) {
+                throw new Error('Dimensi DTF belum diisi. Setiap baris ukuran wajib memiliki minimal satu posisi desain dengan Lebar dan Tinggi.');
+            }
             const totalQty = sizes.reduce(function(sum, item) { return sum + item.qty; }, 0);
             const bonusQty = sizes.reduce(function(sum, item) { return sum + (item.bonus ? item.qty : 0); }, 0);
             const paidQty = totalQty - bonusQty;
@@ -7853,7 +8528,7 @@ async function openPieceworkCompletionModal() {
             try{
                 const [{data,error},{data:workRows,error:workError}]=await Promise.all([supabaseClient.from('community_projects')
                     .select('*, community_deposits(*, community_deposit_items(*)), community_production_batches(*, community_batch_allocations(*)), community_invoices(*, community_invoice_items(*), community_invoice_payments(*))')
-                    .is('deleted_at',null).order('created_at',{ascending:false}),supabaseClient.from('v_community_batch_work_detail').select('*')]);
+                    .order('created_at',{ascending:false}),supabaseClient.from('v_community_batch_work_detail').select('*')]);
                 if(error)throw sbError(error,'Gagal memuat Order Komunitas.');
                 if(workError)throw sbError(workError,'Gagal memuat penugasan dan hasil produksi.');
                 communityProjects=(data||[]).map(p=>{
@@ -7947,6 +8622,9 @@ async function openPieceworkCompletionModal() {
             const role=String(appData.role||'').toLowerCase();
             document.getElementById('community-assign-btn')?.classList.toggle('hidden',!['owner','cs'].includes(role));
             document.getElementById('community-complete-btn')?.classList.toggle('hidden',!['owner','produksi'].includes(role));
+            // Selalu tampilkan form item saat detail proyek dibuka agar kolom input
+            // tidak tersembunyi pada proyek yang sudah memiliki setoran sebelumnya.
+            communityOpenDepositForm();
         }
         function communityBackToProjects(){communitySelectedId=null;document.getElementById('community-project-detail').classList.add('hidden');document.getElementById('community-project-list-panel').classList.remove('hidden');communityRenderProjects();}
         function communityShowCreateProject(){document.getElementById('community-create-project-panel').classList.remove('hidden');document.getElementById('community-project-detail').classList.add('hidden');document.getElementById('community-project-list-panel').classList.add('hidden');}
@@ -7960,7 +8638,7 @@ async function openPieceworkCompletionModal() {
                 const {data,error}=await supabaseClient.from('community_projects').insert(payload).select('project_id').single();
                 if(error)throw sbError(error,'Gagal membuat proyek komunitas.');
                 ['community-project-name','community-project-customer','community-project-phone','community-project-deadline'].forEach(id=>document.getElementById(id).value='');
-                communityHideCreateProject();await communityLoadProjects();communityOpenProject(data.project_id);communityOpenDepositForm();
+                communityHideCreateProject();await communityLoadProjects();communityOpenProject(data.project_id);
                 showToast('Proyek berhasil dibuat. Silakan masukkan produk dan rincian ukurannya.','success');
             }catch(err){showToast('Proyek gagal disimpan: '+err.message,'error');}
         }
@@ -8023,6 +8701,74 @@ async function openPieceworkCompletionModal() {
         }
         function communityUpdateSizeEntryTotal(){const rows=[...document.querySelectorAll('#community-size-entry-rows .community-size-entry-row')];let total=0,paid=0,bonus=0,value=0;rows.forEach(row=>{const q=Math.max(0,Number(row.querySelector('.community-size-entry-qty').value)||0),isBonus=row.querySelector('.community-size-entry-bonus').checked;total+=q;if(isBonus)bonus+=q;else{paid+=q;value+=q*Math.max(0,Number(row.querySelector('.community-size-entry-price').value)||0);}});const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};set('community-size-entry-total',total.toLocaleString('id-ID')+' pcs');set('community-size-entry-paid',paid.toLocaleString('id-ID')+' pcs');set('community-size-entry-bonus',bonus.toLocaleString('id-ID')+' pcs');set('community-size-entry-value','Rp'+value.toLocaleString('id-ID'));}
         function communityCloseDepositForm(){document.getElementById('community-deposit-form').classList.add('hidden');}
+        async function communityCheckHpp(){
+            const button=document.getElementById('community-check-hpp-btn');
+            if(!button)return;
+            const original=button.innerHTML;
+            const safe=v=>String(v==null?'':v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+            const money=v=>formatRp(Number(v||0));
+            try{
+                if(!isCloudConfigured()||!cloudSessionToken||!window.ONPOINT_HPP)throw new Error('Koneksi atau modul Master HPP belum tersedia. Muat ulang aplikasi dan pastikan sesi login aktif.');
+                const product=document.getElementById('community-new-product')?.value.trim()||'';
+                const materialId=document.getElementById('community-new-fabric')?.value||'';
+                const application=document.getElementById('community-new-application')?.value||'';
+                if(!product||!materialId)throw new Error('Isi nama produk dan pilih bahan dari Master HPP terlebih dahulu.');
+                const rows=[...document.querySelectorAll('#community-size-entry-rows .community-size-entry-row')].map((row,index)=>{
+                    const designs=[...row.querySelectorAll('.community-dtf-position')].map(d=>({
+                        position:d.querySelector('.community-dtf-position-name')?.value||'Lainnya',
+                        width_cm:Number(d.querySelector('.community-dtf-width')?.value||0),
+                        height_cm:Number(d.querySelector('.community-dtf-height')?.value||0)
+                    }));
+                    return {index,category:row.querySelector('.community-size-entry-category')?.value||'Dewasa',
+                        sleeve:row.querySelector('.community-size-entry-sleeve')?.value||'Pendek',
+                        size:row.querySelector('.community-size-entry-size')?.value||'',
+                        qty:Number(row.querySelector('.community-size-entry-qty')?.value||0),
+                        bonus:!!row.querySelector('.community-size-entry-bonus')?.checked,
+                        dtfDesigns:designs};
+                }).filter(x=>x.qty||x.size);
+                if(!rows.length||rows.some(x=>!x.size||!Number.isInteger(x.qty)||x.qty<1))throw new Error('Lengkapi minimal satu rincian ukuran dengan jumlah pcs yang valid.');
+                const isDtf=window.ONPOINT_HPP.normalizeApplication(application)==='Sablon DTF';
+                if(isDtf&&rows.some(x=>!x.dtfDesigns.length||x.dtfDesigns.some(d=>d.width_cm<=0||d.height_cm<=0)))throw new Error('Lengkapi posisi serta dimensi lebar dan tinggi desain DTF pada setiap baris ukuran.');
+                button.disabled=true;button.innerHTML='<i class="fa-solid fa-spinner fa-spin mr-1"></i>Menghitung HPP...';
+                const config=await window.ONPOINT_HPP.loadConfiguration(supabaseClient);
+                const material=config.materials.find(m=>String(m.material_id)===String(materialId));
+                if(!material)throw new Error('Bahan tidak ditemukan di Master HPP. Muat ulang daftar bahan.');
+                let totalHpp=0,totalQty=0;
+                const totals={fabric:0,application:0,sew:0,packing:0,overhead:0,finishing:0,accessories:0,dtf:0};
+                const cards=[];
+                rows.forEach((row,index)=>{
+                    const result=window.ONPOINT_HPP.calculateOrder({
+                        order:{id:'COMMUNITY-HPP-PREVIEW',sablon:application,kain:material.material_name,
+                            materialId:material.material_id,materialGroupSnapshot:material.material_group,
+                            fabricPricePerKgSnapshot:Number(material.price_per_kg||0),
+                            fabricWastePercentSnapshot:Number(material.waste_percent||0)},
+                        items:[{item_id:'COMMUNITY-HPP-'+(index+1),category:row.category,size:row.size,
+                            sleeve:row.sleeve,qty:row.qty,bonus:row.bonus,dtfDesigns:row.dtfDesigns}],
+                        materials:config.materials,consumptions:config.consumptions,rules:config.rules,
+                        dtfMaster:config.dtfMaster,calculatedBy:appData.currentUserName||null
+                    });
+                    if(!result.complete){
+                        const missing=(result.missingInputs||[]).map(x=>'<li>'+safe(x)+'</li>').join('');
+                        throw new Error('HPP '+row.category+' '+row.size+' belum lengkap: '+(result.missingInputs||[]).join(', '));
+                    }
+                    const snap=result.snapshots?.[0];if(!snap)throw new Error('Hasil kalkulasi HPP tidak tersedia untuk '+row.size+'.');
+                    totalHpp+=Number(snap.total_hpp||0);totalQty+=row.qty;
+                    totals.fabric+=Number(snap.fabric_cost_per_piece||0)*row.qty;
+                    totals.application+=Number(snap.application_cost_per_piece||0)*row.qty;
+                    totals.dtf+=Number(snap.dtf_cost_per_piece||0)*row.qty;
+                    totals.sew+=Number(snap.sew_cost_per_piece||0)*row.qty;
+                    totals.packing+=Number(snap.packing_cost_per_piece||0)*row.qty;
+                    totals.overhead+=Number(snap.overhead_cost_per_piece||0)*row.qty;
+                    totals.finishing+=Number(snap.finishing_cost_per_piece||0)*row.qty;
+                    totals.accessories+=Number(snap.accessories_cost_per_piece||0)*row.qty;
+                    const dtfInfo=isDtf?'<p class="text-[10px] text-slate-500 mt-1">Area DTF: '+Number(snap.dtf_total_area_cm2||0).toLocaleString('id-ID')+' cm² · Film: '+Number(snap.dtf_film_length_meter||0).toLocaleString('id-ID',{maximumFractionDigits:4})+' m</p>':'';
+                    cards.push('<div class="border rounded-xl p-3"><div class="flex justify-between gap-2"><b>'+safe(row.category+' '+row.size+' / '+row.sleeve)+(row.bonus?' · BONUS':'')+'</b><span>'+row.qty+' pcs</span></div>'+dtfInfo+'<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3 text-xs"><span>Bahan <b class="block">'+money(Number(snap.fabric_cost_per_piece||0)*row.qty)+'</b></span><span>Aplikasi + DTF <b class="block">'+money((Number(snap.application_cost_per_piece||0)+Number(snap.dtf_cost_per_piece||0))*row.qty)+'</b></span><span>Jahit <b class="block">'+money(Number(snap.sew_cost_per_piece||0)*row.qty)+'</b></span><span>Packing <b class="block">'+money(Number(snap.packing_cost_per_piece||0)*row.qty)+'</b></span><span>Overhead <b class="block">'+money(Number(snap.overhead_cost_per_piece||0)*row.qty)+'</b></span><span>Finishing <b class="block">'+money(Number(snap.finishing_cost_per_piece||0)*row.qty)+'</b></span><span>Aksesoris <b class="block">'+money(Number(snap.accessories_cost_per_piece||0)*row.qty)+'</b></span></div><div class="border-t mt-3 pt-2 flex justify-between"><span>Total HPP item</span><b>'+money(snap.total_hpp)+'</b></div></div>');
+                });
+                const detail='<div class="grid grid-cols-2 sm:grid-cols-3 gap-3"><div class="rounded-xl bg-slate-900 text-white p-3"><p class="text-[11px] text-slate-300">Total HPP</p><b class="text-xl">'+money(totalHpp)+'</b></div><div class="rounded-xl bg-slate-50 border p-3"><p class="text-[11px] text-slate-500">HPP / pcs</p><b class="text-lg">'+money(totalQty?totalHpp/totalQty:0)+'</b></div><div class="rounded-xl bg-slate-50 border p-3"><p class="text-[11px] text-slate-500">Jumlah produksi</p><b class="text-lg">'+totalQty+' pcs</b></div></div><div class="border rounded-xl p-3"><b class="text-sm">Ringkasan biaya</b><div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs"><span>Bahan <b class="block">'+money(totals.fabric)+'</b></span><span>Aplikasi + DTF <b class="block">'+money(totals.application+totals.dtf)+'</b></span><span>Jahit <b class="block">'+money(totals.sew)+'</b></span><span>Packing <b class="block">'+money(totals.packing)+'</b></span><span>Overhead <b class="block">'+money(totals.overhead)+'</b></span><span>Finishing <b class="block">'+money(totals.finishing)+'</b></span><span>Aksesoris <b class="block">'+money(totals.accessories)+'</b></span></div></div><div><b class="text-sm">Rincian HPP per ukuran / item</b><div class="space-y-3 mt-2">'+cards.join('')+'</div></div><p class="text-[11px] text-slate-500">Simulasi menggunakan Master HPP terkini. Pemeriksaan ini tidak menyimpan item, snapshot HPP, pembayaran, atau jurnal.</p>';
+                showHppCheckModal(detail,'success');
+            }catch(err){showHppCheckModal('<div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><b>HPP belum dapat dihitung.</b><p class="mt-2">'+safe(err.message||'Pemeriksaan HPP gagal.')+'</p><p class="text-xs mt-2">Lengkapi Master HPP, ukuran, dan dimensi DTF jika digunakan. Pemeriksaan ini tidak mengubah data.</p></div>','warning');}
+            finally{button.disabled=false;button.innerHTML=original;}
+        }
         async function communitySaveDepositDemo(){
             const p=communityProjects.find(x=>x.id===communitySelectedId);
             const product=document.getElementById('community-new-product').value.trim();
@@ -8047,36 +8793,32 @@ async function openPieceworkCompletionModal() {
             }
             const date=document.getElementById('community-new-date').value||new Date().toISOString().slice(0,10);
             const application=document.getElementById('community-new-application').value;
+            let saved=0,incomplete=0;
             try{
                 if(!window.ONPOINT_HPP)throw new Error('Modul kalkulasi HPP belum dimuat.');
                 const config=await window.ONPOINT_HPP.loadConfiguration(supabaseClient);
                 const material=config.materials.find(m=>String(m.material_id)===String(materialId));
                 if(!material)throw new Error('Bahan tidak ditemukan di Master HPP. Muat ulang daftar bahan.');
-                const calculationItems=rows.map((row,index)=>({
-                    item_id:'COMMUNITY-'+p.id+'-'+Date.now()+'-'+(index+1),
-                    category:row.category==='Bayi'?'Anak-anak':row.category,
-                    size:row.size,sleeve:row.sleeve,qty:row.qty,bonus:row.bonus,dtfDesigns:row.dtfDesigns
-                }));
-                const hppResult=window.ONPOINT_HPP.calculateOrder({
-                    order:{
-                        id:'COMMUNITY-'+p.id,
-                        sablon:application,
-                        kain:material.material_name,
-                        materialId:material.material_id,
-                        materialGroupSnapshot:material.material_group,
-                        fabricPricePerKgSnapshot:Number(material.price_per_kg||0),
-                        fabricWastePercentSnapshot:Number(material.waste_percent||0)
-                    },
-                    items:calculationItems,
-                    materials:config.materials,
-                    consumptions:config.consumptions,
-                    rules:config.rules,
-                    dtfMaster:config.dtfMaster,
-                    calculatedBy:appData.currentUserName||null
-                });
-                const snapshots=new Map((hppResult.snapshots||[]).map(snap=>[snap.item_id,snap]));
-                const payloadItems=rows.map((row,index)=>{
-                    const snap=snapshots.get(calculationItems[index].item_id)||null;
+                for(const row of rows){
+                    const item={item_id:'COMMUNITY-'+p.id+'-'+(saved+1),category:row.category,size:row.size,sleeve:row.sleeve,qty:row.qty,bonus:row.bonus,dtfDesigns:row.dtfDesigns};
+                    const hppResult=window.ONPOINT_HPP.calculateOrder({
+                        order:{
+                            id:'COMMUNITY-'+p.id,
+                            sablon:application,
+                            kain:material.material_name,
+                            materialId:material.material_id,
+                            materialGroupSnapshot:material.material_group,
+                            fabricPricePerKgSnapshot:Number(material.price_per_kg||0),
+                            fabricWastePercentSnapshot:Number(material.waste_percent||0)
+                        },
+                        items:[item],
+                        materials:config.materials,
+                        consumptions:config.consumptions,
+                        rules:config.rules,
+                        dtfMaster:config.dtfMaster,
+                        calculatedBy:appData.currentUserName||null
+                    });
+                    const snap=hppResult.complete?hppResult.snapshots[0]:null;
                     const hppSnapshot={
                         complete:!!hppResult.complete,
                         calculation_version:hppResult.version,
@@ -8085,7 +8827,6 @@ async function openPieceworkCompletionModal() {
                         material_name:material.material_name,
                         application_type:application,
                         quantity:row.qty,
-                        display_category:row.category,
                         missing_inputs:hppResult.missingInputs||[],
                         unit_hpp:snap?Number(snap.total_unit_hpp):null,
                         total_hpp:snap?Number(snap.total_hpp):null,
@@ -8094,24 +8835,23 @@ async function openPieceworkCompletionModal() {
                         packing_cost_before_per_order_per_piece:snap?Number(snap.packing_cost_before_per_order_per_piece||0):null,
                         breakdown:snap
                     };
-                    return {
-                        product_name:product,fabric_name:material.material_name,category:row.category,size:row.size,
-                        sleeve:row.sleeve,quantity:row.qty,unit_price:row.price,application_type:application,
-                        is_bonus:row.bonus,dtf_designs:row.dtfDesigns,hpp_snapshot:hppSnapshot
-                    };
-                });
-                const {data:depositId,error}=await supabaseClient.rpc('community_add_deposit_with_hpp_batch',{
-                    p_project_id:p.id,p_deposit_date:date,p_items:payloadItems
-                });
-                if(error)throw sbError(error,'Setoran gagal disimpan.');
-                document.getElementById('community-new-product').value='';
+                    const {error}=await supabaseClient.rpc('community_add_deposit_with_hpp',{
+                        p_project_id:p.id,p_deposit_date:date,p_product_name:product,p_fabric_name:material.material_name,
+                        p_category:row.category,p_size:row.size,p_sleeve:row.sleeve,p_quantity:row.qty,
+                        p_unit_price:row.price,p_application_type:application,p_is_bonus:row.bonus,
+                        p_dtf_designs:row.dtfDesigns,p_hpp_snapshot:hppSnapshot
+                    });
+                    if(error)throw sbError(error,'Gagal menyimpan '+row.category+' '+row.size+'.');
+                    saved++;if(!hppResult.complete)incomplete++;
+                }
+                ['community-new-product'].forEach(id=>document.getElementById(id).value='');
                 document.getElementById('community-size-entry-rows').innerHTML='';
                 communityUpdateSizeEntryTotal();communityCloseDepositForm();
                 await communityLoadProjects();communityOpenProject(p.id);
                 const totalQty=rows.reduce((sum,row)=>sum+row.qty,0);
-                showToast('Setoran '+String(depositId||'').slice(0,8)+' tersimpan sebagai satu setoran berisi '+rows.length+' rincian ('+totalQty+' pcs). '+(hppResult.complete?'Snapshot HPP tersimpan; biaya per order dialokasikan ke seluruh ukuran.':'HPP belum lengkap; periksa Master HPP/ukuran DTF.'),hppResult.complete?'success':'info');
+                showToast(saved+' rincian berhasil disimpan ('+totalQty+' pcs). '+(incomplete?incomplete+' rincian HPP belum lengkap; periksa Master HPP/ukuran DTF.':'Snapshot HPP berhasil tersimpan untuk seluruh rincian.'),incomplete?'info':'success');
             }catch(err){
-                showToast('Setoran belum tersimpan. '+err.message,'error');
+                showToast((saved?'Sebagian rincian sudah tersimpan ('+saved+'/'+rows.length+'). Periksa daftar setoran sebelum mencoba lagi. ':'Belum ada rincian yang tersimpan. ')+err.message,'error');
             }
         }
         function communityRenderWork(p){
@@ -8230,9 +8970,12 @@ async function openPieceworkCompletionModal() {
             const amount=Number(raw);if(!Number.isFinite(amount)||amount<=0||amount>due){showToast('Nominal pembayaran tidak valid atau melebihi sisa tagihan.','error');return;}
             const payer=prompt('Nama pembayar:');if(payer===null)return;
             if(!payer.trim()){showToast('Nama pembayar wajib diisi.','error');return;}
-            const method=prompt('Metode pembayaran (TRANSFER/TUNAI):','TRANSFER');if(method===null)return;
+            const method=prompt('Metode pembayaran:\\n1. Transfer BCA\\n2. Transfer Mandiri\\n3. Transfer BRI\\n4. QRIS\\n5. Cash / Tunai','1');if(method===null)return;
+            const methodMap={'1':'Transfer BCA','2':'Transfer Mandiri','3':'Transfer BRI','4':'QRIS','5':'Cash / Tunai'};
+            const paymentMethod=methodMap[method.trim()]||method.trim();
+            if(!['Transfer BCA','Transfer Mandiri','Transfer BRI','QRIS','Cash / Tunai'].includes(paymentMethod)){showToast('Pilih metode pembayaran yang tersedia.','error');return;}
             try{
-                const {error}=await supabaseClient.rpc('community_record_invoice_payment',{p_invoice_id:invoiceId,p_payment_date:new Date().toISOString().slice(0,10),p_payer_name:payer.trim(),p_amount:amount,p_method:method.trim()||'TRANSFER',p_note:null});
+                const {error}=await supabaseClient.rpc('community_record_invoice_payment',{p_invoice_id:invoiceId,p_payment_date:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date()),p_payer_name:payer.trim(),p_amount:amount,p_method:paymentMethod,p_note:null});
                 if(error)throw sbError(error,'Gagal mencatat pembayaran.');
                 await communityLoadProjects();communityOpenProject(p.id);
                 showToast('Pembayaran berhasil dicatat.','success');
@@ -8488,6 +9231,17 @@ async function openPieceworkCompletionModal() {
   catch(e){window.applyAppTheme('light');}
 })();
 </script>
+    <div id="hpp-check-modal" class="hidden fixed inset-0 z-[10000] items-center justify-center bg-slate-950/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="hpp-check-modal-title" onclick="if(event.target===this)closeHppCheckModal()">
+        <div class="w-full max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl bg-white shadow-2xl flex flex-col">
+            <div class="flex items-center gap-3 border-b border-slate-200 p-4 sm:p-5">
+                <div id="hpp-check-modal-icon" class="w-10 h-10 rounded-xl flex items-center justify-center text-emerald-700 bg-emerald-100"><i class="fa-solid fa-calculator"></i></div>
+                <div class="min-w-0 flex-1"><h2 id="hpp-check-modal-title" class="font-extrabold text-slate-900">Rincian HPP Order</h2><p class="text-xs text-slate-500">Hasil simulasi pemeriksaan HPP</p></div>
+                <button type="button" onclick="closeHppCheckModal()" class="w-9 h-9 rounded-lg hover:bg-slate-100 text-slate-500" aria-label="Tutup"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="hpp-check-modal-body" class="overflow-y-auto p-4 sm:p-5 space-y-4"></div>
+            <div class="border-t border-slate-200 p-3 flex justify-end"><button type="button" onclick="closeHppCheckModal()" class="rounded-xl bg-slate-900 hover:bg-slate-800 px-5 py-2.5 text-sm font-bold text-white">Tutup</button></div>
+        </div>
+    </div>
     <script src="hpp-calculation.js"></script>
     <script src="hpp-management.js"></script>
 </body>
