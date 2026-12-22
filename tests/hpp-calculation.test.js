@@ -147,3 +147,18 @@ test('does not add a separate cutting fee on top of the sewing rate', () => {
   assert.equal(result.snapshots[0].cut_cost_per_piece, 0);
   assert.equal(result.snapshots[0].sew_cost_per_piece, 4000);
 });
+
+
+test('includes per-kilogram additional materials in each item HPP', () => {
+  const result = HPP.calculateOrder({
+    order, materials, consumptions,
+    rules: [
+      ...rules,
+      { cost_component:'bahan_tambahan', cost_label:'Bahan per kg', rate_basis:'per_kg', rate_amount:10000, active:true }
+    ],
+    items: [{ item_id:'ITEM-PER-KG',category:'Dewasa',size:'L',sleeve:'Pendek',qty:1 }]
+  });
+  assert.equal(result.complete,true);
+  assert.ok(Math.abs(result.snapshots[0].packing_cost_per_piece - 3120) < 0.001);
+  assert.ok(Math.abs(result.snapshots[0].total_unit_hpp - 49070) < 0.001);
+});
