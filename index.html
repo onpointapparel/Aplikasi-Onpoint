@@ -8548,7 +8548,7 @@ async function openPieceworkCompletionModal() {
             communityLoading=true;
             try{
                 const [{data,error},{data:workRows,error:workError}]=await Promise.all([supabaseClient.from('community_projects')
-                    .select('*, community_deposits(*, community_deposit_items(*)), community_production_batches(*, community_batch_allocations(*)), community_invoices(*, community_invoice_items(*), community_invoice_payments(*))')
+                    .select('*, community_deposits!community_deposits_project_id_fkey(*, community_deposit_items!community_deposit_items_deposit_id_fkey(*)), community_production_batches!community_production_batches_project_id_fkey(*, community_batch_allocations!community_batch_allocations_batch_id_fkey(*)), community_invoices!community_invoices_project_id_fkey(*, community_invoice_items!community_invoice_items_invoice_id_fkey(*), community_invoice_payments!community_invoice_payments_invoice_id_fkey(*))')
                     .order('created_at',{ascending:false}),supabaseClient.from('v_community_batch_work_detail').select('*')]);
                 if(error)throw sbError(error,'Gagal memuat Order Komunitas.');
                 // Kegagalan view penugasan tidak boleh menggagalkan daftar proyek dan KPI utama.
