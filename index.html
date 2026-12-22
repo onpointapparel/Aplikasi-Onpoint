@@ -1837,10 +1837,10 @@
          * Auth: Supabase Auth (email/password)
          * UI login tetap memilih ROLE, email tidak ditampilkan.
          * =======================================================*/
-        // FEATURE PREVIEW ONLY: connected to ONPOINT Production for controlled owner testing.
-        // Main branch and Production deployment configuration are not modified.
-        const SUPABASE_URL = 'https://feuycibgkdiyzvrvltbc.supabase.co';
-        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_TqQ1aiV1c66AdZQpVPzI4w_MKgPDoam';
+        // FEATURE PREVIEW ONLY: connected to the isolated konveksi-management-system-dev Supabase project.
+        // Never use this branch to write to ONPOINT Production.
+        const SUPABASE_URL = 'https://dugpkhguktgbmpnlzpfi.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_AHRjCl-pEDe7hVj_yZiALQ__PmQJ784';
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
             auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
         });
@@ -1894,11 +1894,14 @@
             return data;
         }
 
-        function normalizeOrderFromSupabase(o, items, payments, projectProducts = [], projectSizes = []) {
+        function normalizeOrderFromSupabase(o, items, payments, projectProducts = [], projectSizes = [], projectHppSnapshots = []) {
             const orderProducts = (projectProducts || []).filter(p => String(p.order_id) === String(o.order_id)).sort((a,b) => Number(a.sort_order || 0) - Number(b.sort_order || 0)).map(p => ({
                 id: p.product_id,
                 name: p.product_name || '',
                 fabric: p.fabric || '',
+                materialId: p.material_id || null,
+                materialGroupSnapshot: p.material_group_snapshot || '',
+                dtfDesigns: Array.isArray(p.dtf_designs) ? p.dtf_designs : [],
                 printMethod: p.print_method || '',
                 color: p.color || '',
                 specifications: p.specifications || '',
@@ -1913,7 +1916,8 @@
                     productPrintMethod: p.print_method || '', productColor: p.color || '', productSpecifications: p.specifications || '',
                     category: z.category || 'Dewasa', size: z.size || '',
                     sleeve: normalizeSleeveValue(z.sleeve), qty: Number(z.qty || 0),
-                    price: Number(z.unit_price || 0), subtotal: Number(z.subtotal || 0), bonus: z.bonus === true || z.bonus === 'true'
+                    price: Number(z.unit_price || 0), subtotal: Number(z.subtotal || 0), bonus: z.bonus === true || z.bonus === 'true',
+                    hppSnapshot: (projectHppSnapshots || []).filter(h => String(h.product_size_id) === String(z.product_size_id)).sort((a,b) => String(b.calculated_at || '').localeCompare(String(a.calculated_at || '')))[0] || null
                 }))
             }));
             const sizes = orderProducts.length ? orderProducts.flatMap(p => p.sizes) : (items || []).filter(x => String(x.order_id) === String(o.order_id)).map(x => ({
@@ -2155,16 +2159,17 @@
                     supabaseClient.from('defects').select('*').order('created_at', { ascending: false }),
                     supabaseClient.from('project_order_products').select('*').order('sort_order', { ascending: true }),
                     supabaseClient.from('project_order_product_sizes').select('*'),
+                    supabaseClient.from('project_order_product_hpp_snapshots').select('*').order('calculated_at', { ascending: false }),
                     supabaseClient.from('v_community_finance_transactions').select('*').order('transaction_date', { ascending: false })
                 ]);
-                const labels = ['orders','order_items','payments','customers','expenses','stock','defects','project_order_products','project_order_product_sizes','community_finance_transactions'];
+                const labels = ['orders','order_items','payments','customers','expenses','stock','defects','project_order_products','project_order_product_sizes','project_order_product_hpp_snapshots','community_finance_transactions'];
                 results.forEach((r,i) => {
                     if (!r.error) return;
                     const optionalProjectTable = i >= 7 && ['42P01','PGRST205'].includes(String(r.error.code || ''));
                     if (!optionalProjectTable) throw sbError(r.error, `Gagal memuat ${labels[i]}.`);
                     console.warn(`Tabel ${labels[i]} belum tersedia; data Project Order detail dilewati sampai migrasi disetujui.`, r.error.message);
                 });
-                const [orders, items, payments, customers, expenses, stock, defects, projectProducts, projectSizes, communityFinanceTransactions] = results.map(r => r.error ? [] : (r.data || []));
+                const [orders, items, payments, customers, expenses, stock, defects, projectProducts, projectSizes, projectHppSnapshots, communityFinanceTransactions] = results.map(r => r.error ? [] : (r.data || []));
 
                 // Periode keuangan harus disimpan bersama di Supabase, bukan hanya LocalStorage.
                 const { data: financeSetting, error: financeSettingError } = await supabaseClient
@@ -2181,7 +2186,7 @@
                 }
                 return { ok: true, data: {
                     financePeriods,
-                    orders: orders.map(o => normalizeOrderFromSupabase(o, items, payments, projectProducts, projectSizes)),
+                    orders: orders.map(o => normalizeOrderFromSupabase(o, items, payments, projectProducts, projectSizes, projectHppSnapshots)),
                     communityFinanceTransactions: communityFinanceTransactions.map(x => ({...x,amount:Number(x.amount||0)})),
                     payments,
                     customers,
@@ -2227,13 +2232,42 @@
             if (action === 'saveProjectOrder') {
                 const order=payload.order||{}, products=payload.products||[], row=orderToRow({...order,orderType:'PROJECT'});
                 if(!row.order_id||!products.length) throw new Error('Data Project Order tidak lengkap.');
+                if (!window.ONPOINT_HPP || typeof window.ONPOINT_HPP.calculateProjectOrderWithClient !== 'function') {
+                    throw new Error('Modul HPP Project Order belum dimuat.');
+                }
+                const hppResult = await window.ONPOINT_HPP.calculateProjectOrderWithClient(
+                    supabaseClient, order, products,
+                    { calculatedBy: appData.currentUserName || null, calculatedAt: payload.hppCalculatedAt || order.hppCalculatedAt || new Date().toISOString() }
+                );
+                if (hppResult.complete) {
+                    order.totalHpp = Number(hppResult.totals.total || 0);
+                    order.hppFabric = Number(hppResult.totals.fabric || 0);
+                    order.hppPrint = Number(hppResult.totals.print || 0);
+                    order.hppSew = Number(hppResult.totals.sew || 0);
+                    order.hppPack = Number(hppResult.totals.pack || 0);
+                }
                 const {data,error}=await supabaseClient.rpc('save_project_order_atomic',{
-                    p_order:row,p_products:products,
-                    p_initial_payment:payload.initialPayment||null,p_customer:payload.customer||null
+                    p_order:orderToRow({...order,orderType:'PROJECT'}),
+                    p_products:products,
+                    p_initial_payment:payload.initialPayment||null,p_customer:payload.customer||null,
+                    p_hpp_complete:hppResult.complete,
+                    p_hpp_snapshots:hppResult.complete?hppResult.snapshots:[],
+                    p_hpp_totals:hppResult.complete?hppResult.totals:{}
                 });
                 if(error) throw sbError(error,'Project Order gagal disimpan secara utuh.');
                 if(!data||data.ok!==true||data.order_id!==row.order_id) throw new Error('Verifikasi hasil simpan Project Order gagal.');
-                return data;
+                const localOrder=(appData.orders||[]).find(x=>String(x.id||x.order_id)===String(row.order_id));
+                if(localOrder){
+                    localOrder.totalHpp=Number(data.total_hpp||0);
+                    localOrder.hppFabric=Number(hppResult.totals?.fabric||0);
+                    localOrder.hppPrint=Number(hppResult.totals?.print||0);
+                    localOrder.hppSew=Number(hppResult.totals?.sew||0);
+                    localOrder.hppPack=Number(hppResult.totals?.pack||0);
+                    if(hppResult.complete)localOrder.projectProducts=(localOrder.projectProducts||products).map(product=>({...product,
+                        sizes:(product.sizes||[]).map(size=>({...size,hppSnapshot:hppResult.snapshots.find(x=>String(x.product_size_id||x.item_id)===String(size.id))||null}))
+                    }));
+                }
+                return {...data,hpp_complete:hppResult.complete,hpp_missing_inputs:hppResult.missingInputs||[]};
             }
 
             if (action === 'saveOrder') {
@@ -4025,16 +4059,27 @@
             const p=mode==='project';
             document.getElementById('form-new-order').classList.toggle('hidden',p);
             document.getElementById('form-project-order').classList.toggle('hidden',!p);
-            if(p&&!document.getElementById('project-products-list').children.length)addProjectProduct();
             if(p&&!document.getElementById('proj-deadline').value)document.getElementById('proj-deadline').valueAsDate=new Date();
+            if(p&&!orderMaterialMaster.length){
+                loadOrderMaterialOptions().then(()=>{if(!document.getElementById('project-products-list').children.length)addProjectProduct();})
+                    .catch(err=>showToast('Master Bahan gagal dimuat: '+err.message,'error'));
+            } else if(p&&!document.getElementById('project-products-list').children.length) addProjectProduct();
         }
         function addProjectProduct(){
             const id='PRD-'+Date.now()+'-'+(++projectProductCounter),card=document.createElement('div');
             card.className='project-product-card border rounded-xl p-4 space-y-3';card.dataset.id=id;
+            const materialOptions=orderMaterialMaster.filter(m=>m.active).map(m=>'<option value="'+String(m.material_id).replace(/"/g,'&quot;')+'">'+String(m.material_name).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</option>').join('');
             card.innerHTML=`<div class="flex justify-between"><b class="text-violet-700">Produk #${projectProductCounter}</b><button type="button" onclick="this.closest('.project-product-card').remove();calculateProjectOrder()" class="text-rose-600 text-xs">Hapus</button></div>
-<div class="grid md:grid-cols-3 gap-2"><input data-f="name" required placeholder="Jenis produk *" class="border rounded-lg p-2 text-sm"><input data-f="fabric" placeholder="Bahan" class="border rounded-lg p-2 text-sm"><input data-f="printMethod" placeholder="Metode aplikasi" class="border rounded-lg p-2 text-sm"><input data-f="color" placeholder="Warna" class="border rounded-lg p-2 text-sm"><input data-f="specifications" placeholder="Spesifikasi tambahan" class="border rounded-lg p-2 text-sm md:col-span-2"></div>
+<div class="grid md:grid-cols-3 gap-2"><input data-f="name" required placeholder="Jenis produk *" class="border rounded-lg p-2 text-sm"><select data-f="materialId" class="border rounded-lg p-2 text-sm"><option value="">Pilih bahan dari Master HPP</option>${materialOptions}<option value="${ORDER_NO_FABRIC_VALUE}">Tanpa Kain (Bawa Sendiri)</option></select><input data-f="printMethod" placeholder="Metode aplikasi (DTF/Plastisol/Jersey/Bordir)" class="border rounded-lg p-2 text-sm"><input data-f="color" placeholder="Warna" class="border rounded-lg p-2 text-sm"><input data-f="specifications" placeholder="Spesifikasi tambahan" class="border rounded-lg p-2 text-sm md:col-span-2"></div>
+<div class="border border-dashed rounded-lg p-3 space-y-2"><div class="flex items-center justify-between"><b class="text-xs">UKURAN DESAIN DTF (CM)</b><button type="button" onclick="addProjectDtfDesign(this)" class="text-violet-700 text-xs font-bold">+ Posisi DTF</button></div><div class="project-dtf-designs space-y-2"></div><p class="text-[10px] text-slate-400">Isi setiap posisi desain jika metode aplikasi produk menggunakan DTF.</p></div>
 <div class="flex justify-between"><b class="text-xs">UKURAN & QTY</b><button type="button" onclick="addProjectSize(this)" class="text-blue-600 text-xs">+ Ukuran</button></div><div class="project-sizes space-y-2"></div><div class="text-right text-xs">Qty: <b data-qty>0</b> · Subtotal: <b data-sum>Rp 0</b></div>`;
-            document.getElementById('project-products-list').appendChild(card);addProjectSize(card.querySelector('.project-sizes'));card.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculateProjectOrder));calculateProjectOrder();
+            document.getElementById('project-products-list').appendChild(card);addProjectSize(card.querySelector('.project-sizes'));addProjectDtfDesign(card.querySelector('.project-dtf-designs'));card.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',calculateProjectOrder));calculateProjectOrder();
+        }
+        function addProjectDtfDesign(target){
+            const list=target.classList?.contains('project-dtf-designs')?target:target.closest('.project-product-card').querySelector('.project-dtf-designs');
+            const row=document.createElement('div');row.className='project-dtf-design-row grid grid-cols-4 gap-2 items-end';
+            row.innerHTML=`<input data-dtf="position" placeholder="Posisi (Dada)" class="border rounded-lg p-2 text-xs col-span-2"><input data-dtf="width" type="number" min="0" step="0.1" placeholder="Lebar cm" class="border rounded-lg p-2 text-xs"><div class="flex gap-1"><input data-dtf="height" type="number" min="0" step="0.1" placeholder="Tinggi cm" class="border rounded-lg p-2 text-xs"><button type="button" onclick="this.closest('.project-dtf-design-row').remove();calculateProjectOrder()" class="text-rose-600 px-1">×</button></div>`;
+            list.appendChild(row);row.querySelectorAll('input').forEach(x=>x.addEventListener('input',calculateProjectOrder));
         }
         function projectSizeOptions(category){
             return category==='Anak-anak'?['XS','S','M','L','XL']:['S','M','L','XL','XXL','3XL','4XL'];
@@ -4060,8 +4105,11 @@
         function readProjectProducts(){
             return [...document.querySelectorAll('.project-product-card')].map(card=>{
                 const sizes=[...card.querySelectorAll('.project-size-row')].map((r,i)=>{const g=k=>r.querySelector('[data-k="'+k+'"]');return{id:card.dataset.id+'-SZ-'+(i+1),category:g('category').value,size:g('size').value.trim(),sleeve:g('sleeve').value,qty:Number(g('qty').value||0),price:Number(g('price').value||0),bonus:g('bonus').checked};});
-                const qtyTotal=sizes.reduce((a,z)=>a+z.qty,0),subtotal=sizes.reduce((a,z)=>a+(z.bonus?0:z.qty*z.price),0),field=k=>card.querySelector('[data-f="'+k+'"]').value.trim();
-                return{id:card.dataset.id,name:field('name'),fabric:field('fabric'),printMethod:field('printMethod'),color:field('color'),specifications:field('specifications'),sizes,qtyTotal,subtotal,unitPrice:qtyTotal?subtotal/qtyTotal:0};
+                const field=k=>card.querySelector('[data-f="'+k+'"]').value.trim();
+                const materialId=field('materialId'),material=orderMaterialMaster.find(m=>String(m.material_id)===String(materialId));
+                const dtfDesigns=[...card.querySelectorAll('.project-dtf-design-row')].map(r=>({position:r.querySelector('[data-dtf="position"]').value.trim(),width_cm:Number(r.querySelector('[data-dtf="width"]').value||0),height_cm:Number(r.querySelector('[data-dtf="height"]').value||0)})).filter(d=>d.width_cm>0&&d.height_cm>0);
+                const qtyTotal=sizes.reduce((a,z)=>a+z.qty,0),subtotal=sizes.reduce((a,z)=>a+(z.bonus?0:z.qty*z.price),0);
+                return{id:card.dataset.id,name:field('name'),materialId:materialId===ORDER_NO_FABRIC_VALUE?null:materialId,fabric:material?material.material_name:(materialId===ORDER_NO_FABRIC_VALUE?'Tanpa Kain (Bawa Sendiri)':''),materialGroupSnapshot:material?onpointMaterialGroup(material.material_group||material.material_name):'',printMethod:field('printMethod'),color:field('color'),specifications:field('specifications'),dtfDesigns,sizes,qtyTotal,subtotal,unitPrice:qtyTotal?subtotal/qtyTotal:0};
             });
         }
         function calculateProjectOrder(){
@@ -4075,7 +4123,7 @@
             if(!products.length||products.some(p=>!p.name||!p.sizes.length||p.sizes.some(z=>!z.size||z.qty<=0))){showToast('Lengkapi produk, ukuran, dan qty.','error');return;}
             const customer=document.getElementById('proj-customer').value.trim().toUpperCase(),phone=document.getElementById('proj-phone').value.trim(),id='PRJ-'+Date.now();
             const sizes=products.flatMap(p=>p.sizes.map(z=>({...z,productName:p.name}))),paidQty=sizes.filter(z=>!z.bonus).reduce((a,z)=>a+z.qty,0),bonusQty=sizes.filter(z=>z.bonus).reduce((a,z)=>a+z.qty,0);
-            const order={id,orderType:'PROJECT',customer,phone,sablon:'Project Multi Produk',kain:'Multi Bahan',deadline:document.getElementById('proj-deadline').value,dp:Number(document.getElementById('proj-dp').value||0),notes:document.getElementById('proj-notes').value,status:'Desain Pending',designStatus:'Belum desain',sizes,projectProducts:products,totalQty:qty,paidQty,bonusQty,totalPrice:sum,totalHpp:0,createdAt:new Date().toISOString().slice(0,10)};
+            const order={id,orderType:'PROJECT',customer,phone,sablon:'Project Multi Produk',kain:'Multi Bahan',deadline:document.getElementById('proj-deadline').value,dp:Number(document.getElementById('proj-dp').value||0),notes:document.getElementById('proj-notes').value,status:'Desain Pending',designStatus:'Belum desain',sizes,projectProducts:products,totalQty:qty,paidQty,bonusQty,totalPrice:sum,totalHpp:0,hppCalculatedAt:new Date().toISOString(),createdAt:new Date().toISOString().slice(0,10)};
             // Parent, produk, ukuran, DP, dan pelanggan disimpan dalam satu RPC/transaksi.
             const initialPayment=order.dp>0?{
                 payment_id:order.id+'-DP-AWAL',order_id:order.id,date:order.createdAt,amount:order.dp,
@@ -4094,7 +4142,7 @@
                 name:customer,phone,notes:'',updated_at:new Date().toISOString()
             };
             appData.orders.unshift(order);saveLocalState();
-            queueCloudSync('saveProjectOrder',{order,products,initialPayment,customer:customerRow});
+            queueCloudSync('saveProjectOrder',{order,products,initialPayment,customer:customerRow,hppCalculatedAt:order.hppCalculatedAt});
             showToast('Project Order '+id+' masuk antrean sinkronisasi. Pastikan status cloud berhasil sebelum menagih customer.','success');setOrderEntryMode('regular');document.getElementById('form-project-order').reset();document.getElementById('project-products-list').innerHTML='';setTimeout(()=>switchTab('daftar-pesanan'),500);
         }
 
@@ -5465,14 +5513,22 @@
           ev?.preventDefault?.();
           return showToast('Tarif Jahit hanya dapat diubah dari menu HPP. Tarif ini berlaku untuk semua jenis order.','info');
         }
+        function getProjectProductHppSewingRate(product){
+          const sizes=Array.isArray(product?.sizes)?product.sizes:[];
+          if(!sizes.length)return null;
+          const snapshots=sizes.map(z=>z.hppSnapshot).filter(Boolean);
+          if(snapshots.length!==sizes.length)return null;
+          const rates=[...new Set(snapshots.map(x=>Number(x.sew_cost_per_piece||0)))];
+          return rates.length===1?{rate:rates[0],calculatedAt:snapshots.map(x=>x.calculated_at||'').sort().pop()||''}:null;
+        }
         function refreshProjectSewingRateOptions(){
           const product=projectSewingProductIndex().get(String(document.getElementById('psc-product')?.value||''));
-          const group=onpointMaterialGroup(product?.fabric||product?.material||product?.bahan);
-          const rate=projectSewingRates.find(r=>r.material_group===group&&r.is_active!==false);
+          const group=onpointMaterialGroup(product?.materialGroupSnapshot||product?.fabric||product?.material||product?.bahan);
+          const snapshot=getProjectProductHppSewingRate(product);
           const select=document.getElementById('psc-rate');
-          if(select)select.innerHTML=rate
-            ?'<option value="'+pwEsc(rate.material_group)+'">'+pwEsc(rate.product_category)+' — '+formatRp(rate.rate_per_piece)+'/pcs</option>'
-            :'<option value="">Tarif untuk bahan '+pwEsc(onpointMaterialLabel(group))+' belum diatur di HPP</option>';
+          if(select)select.innerHTML=snapshot&&group
+            ?'<option value="'+pwEsc(group)+'">'+pwEsc(onpointMaterialLabel(group))+' — '+formatRp(snapshot.rate)+'/pcs (Snapshot HPP)</option>'
+            :'<option value="">Snapshot HPP per ukuran belum tersedia / belum lengkap</option>';
           previewProjectSewingRate();
         }
         function openProjectSewingComponentModal(){
@@ -5485,26 +5541,26 @@
           document.getElementById('psc-paid').value='0';document.getElementById('psc-bonus').value='0';openModal('modalProjectSewingComponent');
         }
         function previewProjectSewingRate(){
-          const group=document.getElementById('psc-rate')?.value;
-          const r=projectSewingRates.find(x=>String(x.material_group)===String(group));
+          const product=projectSewingProductIndex().get(String(document.getElementById('psc-product')?.value||''));
+          const snapshot=getProjectProductHppSewingRate(product);
           const el=document.getElementById('psc-rate-preview');
-          if(el)el.textContent=r?formatRp(r.rate_per_piece):'Tarif belum tersedia';
+          if(el)el.textContent=snapshot?formatRp(snapshot.rate)+' / pcs (snapshot saat order dibuat)':'Snapshot HPP belum tersedia';
         }
         async function handleSaveProjectSewingComponent(ev){
           ev.preventDefault();
           const productId=document.getElementById('psc-product').value;
           const group=document.getElementById('psc-rate').value;
-          const rate=projectSewingRates.find(x=>String(x.material_group)===String(group));
           const paid=Number(document.getElementById('psc-paid').value);
           const bonus=Number(document.getElementById('psc-bonus').value);
           const product=projectSewingProductIndex().get(String(productId));
-          const productGroup=onpointMaterialGroup(product?.fabric||product?.material||product?.bahan);
-          if(!product||!rate||rate.material_group!==productGroup||!Number.isInteger(paid)||!Number.isInteger(bonus)||paid<0||bonus<0||paid+bonus<1)
-            return showToast('Bahan produk harus cocok dengan tarif HPP dan jumlah komponen harus valid.','error');
+          const productGroup=onpointMaterialGroup(product?.materialGroupSnapshot||product?.fabric||product?.material||product?.bahan);
+          const hppSewing=getProjectProductHppSewingRate(product);
+          if(!product||!hppSewing||group!==productGroup||!Number.isInteger(paid)||!Number.isInteger(bonus)||paid<0||bonus<0||paid+bonus<1)
+            return showToast('Snapshot HPP per ukuran belum lengkap atau jumlah komponen tidak valid. Lengkapi HPP produk terlebih dahulu.','error');
           if(projectSewingComponents.some(x=>String(x.product_id)===String(productId)))
             return showToast('Komponen jahit untuk produk ini sudah dibuat.','error');
           if(paid+bonus>Number(product.qtyTotal||0))return showToast('Qty komponen tidak boleh melebihi qty produk.','error');
-          const row={component_id:projectSewingId('PSC'),product_id:productId,component_name:'Jahit '+onpointMaterialLabel(productGroup),component_type:'Jahit',paid_qty:paid,bonus_qty:bonus,rate_id:null,rate_snapshot:Number(rate.rate_per_piece),material_group_snapshot:productGroup,rate_snapshot_at:new Date().toISOString(),rate_source:'DEFAULT'};
+          const row={component_id:projectSewingId('PSC'),product_id:productId,component_name:'Jahit '+onpointMaterialLabel(productGroup),component_type:'Jahit',paid_qty:paid,bonus_qty:bonus,rate_id:null,rate_snapshot:Number(hppSewing.rate),material_group_snapshot:productGroup,rate_snapshot_at:new Date().toISOString(),rate_source:'DEFAULT'};
           const {error}=await supabaseClient.from('project_order_sewing_components').insert(row);
           if(error)return showToast('Gagal menyimpan komponen: '+error.message,'error');
           closeModal('modalProjectSewingComponent');await loadProjectSewingData();showToast('Komponen jahit tersimpan memakai tarif HPP bersama.','success');
@@ -8436,4 +8492,3 @@ async function openPieceworkCompletionModal() {
     <script src="hpp-management.js"></script>
 </body>
 </html>
-
