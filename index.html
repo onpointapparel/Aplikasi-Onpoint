@@ -8549,7 +8549,7 @@ async function openPieceworkCompletionModal() {
             try{
                 const [{data,error},{data:workRows,error:workError}]=await Promise.all([supabaseClient.from('community_projects')
                     .select('*, community_deposits!community_deposits_project_id_fkey(*, community_deposit_items!community_deposit_items_deposit_id_fkey(*)), community_production_batches!community_production_batches_project_id_fkey(*, community_batch_allocations!community_batch_allocations_batch_id_fkey(*)), community_invoices!community_invoices_project_id_fkey(*, community_invoice_items!community_invoice_items_invoice_id_fkey(*), community_invoice_payments!community_invoice_payments_invoice_id_fkey(*))')
-                    .order('created_at',{ascending:false}),supabaseClient.from('v_community_batch_work_detail').select('*')]);
+                    .order('created_at',{ascending:false}).is('deleted_at',null),supabaseClient.from('v_community_batch_work_detail').select('*')]);
                 if(error)throw sbError(error,'Gagal memuat Order Komunitas.');
                 // Kegagalan view penugasan tidak boleh menggagalkan daftar proyek dan KPI utama.
                 if(workError)console.warn('Detail penugasan komunitas tidak tersedia:',workError);
@@ -8558,10 +8558,11 @@ async function openPieceworkCompletionModal() {
                     (p.community_production_batches||[]).forEach(b=>(b.community_batch_allocations||[]).forEach(a=>{
                         allocationTotals[a.deposit_item_id]=(allocationTotals[a.deposit_item_id]||0)+Number(a.quantity||0);
                     }));
-                    const deposits=(p.community_deposits||[]).flatMap(dep=>(dep.community_deposit_items||[]).map(item=>({
+                    const invoicedItemIds=new Set((p.community_invoices||[]).flatMap(inv=>inv.community_invoice_items||[]).map(item=>String(item.deposit_item_id)));
+                    const deposits=(p.community_deposits||[]).flatMap(dep=>(dep.community_deposit_items||[]).filter(item=>!item.deleted_at).map(item=>({
                         id:item.deposit_item_id,depositId:dep.deposit_id,depositCode:dep.deposit_code,date:dep.deposit_date,
                         product:item.product_name,fabric:item.fabric_name,size:item.size_label,applicationType:item.application_type||'',qty:Number(item.quantity||0),
-                        price:Number(item.unit_price||0),category:item.category||'',sizeValue:item.size||'',sleeve:item.sleeve||'',bonus:item.is_bonus===true,dtfDesigns:Array.isArray(item.dtf_designs)?item.dtf_designs:[],hppSnapshot:item.hpp_snapshot||{},batchedQty:allocationTotals[item.deposit_item_id]||0
+                        price:Number(item.unit_price||0),category:item.category||'',sizeValue:item.size||'',sleeve:item.sleeve||'',bonus:item.is_bonus===true,dtfDesigns:Array.isArray(item.dtf_designs)?item.dtf_designs:[],hppSnapshot:item.hpp_snapshot||{},batchedQty:allocationTotals[item.deposit_item_id]||0,invoiced:invoicedItemIds.has(String(item.deposit_item_id))
                     })));
                     return {id:p.project_id,code:p.project_code,name:p.project_name,customer:p.customer_name,phone:p.customer_phone||'',
                         deadline:p.deadline||'',status:communityStatusLabel(p.status),statusCode:p.status,
@@ -8578,7 +8579,7 @@ async function openPieceworkCompletionModal() {
         async function communityDeleteProject(id){
             if(String(appData.role||'').toLowerCase()!=='owner'){showToast('Hanya Owner yang dapat mengarsipkan proyek.','error');return;}
             const project=communityProjects.find(p=>p.id===id);if(!project)return;
-            const ok=window.confirm('Arsipkan proyek "'+project.name+'"? Proyek akan disembunyikan dari daftar aktif, tetapi seluruh setoran, invoice, pembayaran, batch, dan riwayat produksi tetap tersimpan.');
+            const ok=window.confirm('Batalkan dan arsipkan proyek "'+project.name+'"? Proyek akan disembunyikan dari daftar aktif, tetapi seluruh setoran, invoice, pembayaran, batch, dan riwayat produksi tetap tersimpan. Uang yang sudah diterima tidak otomatis dikembalikan.');
             if(!ok)return;
             try{
                 const {data,error}=await supabaseClient.rpc('community_soft_delete_project',{p_project_id:id});
@@ -8586,7 +8587,7 @@ async function openPieceworkCompletionModal() {
                 if(data&&data.success===false)throw new Error(data.message||'Proyek tidak ditemukan atau sudah diarsipkan.');
                 if(communitySelectedId===id)communitySelectedId=null;
                 await communityLoadProjects();
-                showToast('Proyek berhasil diarsipkan. Riwayat transaksi tetap aman.','success');
+                showToast('Proyek berhasil dibatalkan dan diarsipkan. Riwayat setoran serta pembayaran tetap tersimpan.','success');
             }catch(err){showToast('Gagal mengarsipkan proyek: '+err.message,'error');}
         }
         function communityRender(){communityLoadProjects();}
@@ -8629,7 +8630,7 @@ async function openPieceworkCompletionModal() {
             document.getElementById('community-detail-deposits').textContent=p.deposits.length;
             document.getElementById('community-detail-unbatched').textContent=t.pending+' pcs';
             document.getElementById('community-owner-close').classList.toggle('hidden',appData.role!=='owner');
-            document.getElementById('community-deposit-list').innerHTML=p.deposits.length?p.deposits.map(d=>'<div class="p-4 flex flex-wrap items-center justify-between gap-3"><div class="flex items-start gap-3"><input type="checkbox" class="community-batch-check mt-1 accent-emerald-600" data-deposit="'+communityEsc(d.id)+'" '+(communityAllocated(d)>=Number(d.qty||0)?'disabled checked':'')+'><div><b class="text-xs">'+communityEsc(d.depositCode)+' · '+communityEsc(d.product)+'</b><p class="text-[10px] text-slate-500 mt-1">'+communityEsc(d.date)+' · '+communityEsc(d.fabric)+' · Ukuran '+communityEsc(d.size)+'</p><p class="text-[10px] text-slate-500 mt-1">'+d.qty+' pcs × '+communityMoney(d.price)+'</p><p class="text-[10px] '+(d.hppSnapshot?.complete?'text-emerald-700':'text-amber-700')+' mt-1">HPP / pcs: '+(d.hppSnapshot?.complete?communityMoney(d.hppSnapshot.unit_hpp):'Belum lengkap')+'</p></div></div><div class="text-right"><b class="text-xs">'+communityMoney(d.qty*d.price)+'</b><p class="text-[10px] mt-1 '+(communityAllocated(d)>=Number(d.qty||0)?'text-emerald-600':'text-amber-600')+'">'+communityAllocated(d)+'/'+d.qty+' pcs masuk batch · '+Math.max(0,d.qty-communityAllocated(d))+' pcs tersedia</p><div class="flex items-center justify-end gap-1 mt-1"><input type="number" min="1" max="'+Math.max(0,d.qty-communityAllocated(d))+'" value="'+Math.max(0,d.qty-communityAllocated(d))+'" class="community-batch-qty w-20 border rounded px-2 py-1 text-[10px]" data-deposit="'+communityEsc(d.id)+'" '+(communityAllocated(d)>=Number(d.qty||0)?'disabled':'')+'><span class="text-[9px] text-slate-400">qty batch</span></div><button onclick="communityReviseDeposit(\''+d.id+'\')" class="text-[10px] text-brand-600 font-bold mt-1">Revisi</button></div></div>').join(''):'<div class="p-6 text-center"><p class="text-sm font-bold text-slate-700">Belum ada item atau ukuran.</p><p class="text-xs text-slate-500 mt-1">Mulai dengan memasukkan produk dan rincian jumlah per ukuran.</p><button type="button" onclick="communityOpenDepositForm()" class="mt-3 bg-brand-600 text-white rounded-lg px-4 py-2 text-xs font-bold">+ Input Item & Ukuran</button></div>';
+            document.getElementById('community-deposit-list').innerHTML=p.deposits.length?p.deposits.map(d=>'<div class="p-4 flex flex-wrap items-center justify-between gap-3"><div class="flex items-start gap-3"><input type="checkbox" class="community-batch-check mt-1 accent-emerald-600" data-deposit="'+communityEsc(d.id)+'" '+(communityAllocated(d)>=Number(d.qty||0)?'disabled checked':'')+'><div><b class="text-xs">'+communityEsc(d.depositCode)+' · '+communityEsc(d.product)+'</b><p class="text-[10px] text-slate-500 mt-1">'+communityEsc(d.date)+' · '+communityEsc(d.fabric)+' · Ukuran '+communityEsc(d.size)+'</p><p class="text-[10px] text-slate-500 mt-1">'+d.qty+' pcs × '+communityMoney(d.price)+'</p><p class="text-[10px] '+(d.hppSnapshot?.complete?'text-emerald-700':'text-amber-700')+' mt-1">HPP / pcs: '+(d.hppSnapshot?.complete?communityMoney(d.hppSnapshot.unit_hpp):'Belum lengkap')+'</p></div></div><div class="text-right"><b class="text-xs">'+communityMoney(d.qty*d.price)+'</b><p class="text-[10px] mt-1 '+(communityAllocated(d)>=Number(d.qty||0)?'text-emerald-600':'text-amber-600')+'">'+communityAllocated(d)+'/'+d.qty+' pcs masuk batch · '+Math.max(0,d.qty-communityAllocated(d))+' pcs tersedia</p><div class="flex items-center justify-end gap-1 mt-1"><input type="number" min="1" max="'+Math.max(0,d.qty-communityAllocated(d))+'" value="'+Math.max(0,d.qty-communityAllocated(d))+'" class="community-batch-qty w-20 border rounded px-2 py-1 text-[10px]" data-deposit="'+communityEsc(d.id)+'" '+(communityAllocated(d)>=Number(d.qty||0)?'disabled':'')+'><span class="text-[9px] text-slate-400">qty batch</span></div><button onclick="communityReviseDeposit(\''+d.id+'\')" class="text-[10px] text-brand-600 font-bold mt-1">Revisi</button>'+(d.invoiced||communityAllocated(d)>0?'<span class="text-[9px] text-slate-400 mt-1 block">Terkunci: invoice/batch</span>':'<button onclick="communityDeleteDepositItem(&#39;'+d.id+'&#39;)" class="text-[10px] text-rose-600 font-bold mt-1">Hapus item</button>')+'</div></div>').join(''):'<div class="p-6 text-center"><p class="text-sm font-bold text-slate-700">Belum ada item atau ukuran.</p><p class="text-xs text-slate-500 mt-1">Mulai dengan memasukkan produk dan rincian jumlah per ukuran.</p><button type="button" onclick="communityOpenDepositForm()" class="mt-3 bg-brand-600 text-white rounded-lg px-4 py-2 text-xs font-bold">+ Input Item & Ukuran</button></div>';
             const by={};p.deposits.forEach(d=>{const k=d.product+'|'+d.fabric+'|'+d.size;by[k]=(by[k]||0)+d.qty;});
             document.getElementById('community-size-summary').innerHTML='<table class="w-full min-w-[500px] text-xs"><thead><tr class="text-left text-slate-500"><th class="p-2">Produk</th><th class="p-2">Bahan</th><th class="p-2">Ukuran</th><th class="p-2 text-right">Total Qty</th></tr></thead><tbody>'+Object.entries(by).map(([k,v])=>{const a=k.split('|');return '<tr class="border-t"><td class="p-2 font-semibold">'+communityEsc(a[0])+'</td><td class="p-2">'+communityEsc(a[1])+'</td><td class="p-2">'+communityEsc(a[2])+'</td><td class="p-2 text-right font-bold">'+v+'</td></tr>';}).join('')+'</tbody></table>';
             const billed=(p.invoices||[]).reduce((a,inv)=>a+Number(inv.total||0),0);
@@ -9002,6 +9003,22 @@ async function openPieceworkCompletionModal() {
                 await communityLoadProjects();communityOpenProject(p.id);
                 showToast('Pembayaran berhasil dicatat.','success');
             }catch(err){showToast('Pembayaran gagal dicatat: '+err.message,'error');}
+        }
+
+        async function communityDeleteDepositItem(id){
+            const p=communityProjects.find(x=>x.id===communitySelectedId),d=p?.deposits.find(x=>x.id===id);if(!p||!d)return;
+            if(d.invoiced||communityAllocated(d)>0){showToast('Item yang sudah masuk invoice atau batch produksi tidak dapat dihapus.','error');return;}
+            const reason=prompt('Alasan menghapus item '+d.depositCode+' · '+d.product+' · '+d.size+':');
+            if(reason===null)return;
+            if(!reason.trim()){showToast('Alasan penghapusan wajib diisi.','error');return;}
+            if(!confirm('Hapus item ini dari daftar proyek? Riwayat penghapusan akan disimpan. Setoran dan pembayaran lain tidak akan dihapus atau dikembalikan.'))return;
+            try{
+                const {data,error}=await supabaseClient.rpc('community_soft_delete_deposit_item',{p_deposit_item_id:id,p_reason:reason.trim()});
+                if(error)throw sbError(error,'Gagal menghapus item setoran.');
+                if(data&&data.success===false)throw new Error(data.message||'Item tidak dapat dihapus.');
+                await communityLoadProjects();
+                showToast('Item berhasil dihapus dari daftar. Riwayat transaksi tetap tersimpan.','success');
+            }catch(err){showToast('Item gagal dihapus: '+err.message,'error');}
         }
         async function communityReviseDeposit(id){
             const p=communityProjects.find(x=>x.id===communitySelectedId),d=p?.deposits.find(x=>x.id===id);if(!d)return;
