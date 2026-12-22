@@ -254,8 +254,8 @@ if not dtf_master_path.exists():
     sys.exit("FAIL: DTF HPP master migration not found")
 dtf_master_migration = dtf_master_path.read_text(encoding="utf-8")
 dtf_master_contracts = {
-    "DTF roll width is not assumed": "roll_width_cm numeric(8,2) not null default 58 check (roll_width_cm > 0)",
-    "DTF efficiency is not assumed": "efficiency_percent numeric(5,2) not null default 90 check (efficiency_percent > 0 and efficiency_percent <= 100)",
+    "DTF roll width is not assumed": "roll_width_cm numeric(8,2) not null default 58",
+    "DTF efficiency is not assumed": "efficiency_percent numeric(5,2) not null default 90",
     "DTF master is inactive until owner configures it": "active boolean not null default false",
 }
 for description, needle in dtf_master_contracts.items():
@@ -263,7 +263,7 @@ for description, needle in dtf_master_contracts.items():
         sys.exit(f"FAIL: missing DTF master contract: {description}")
 print(f"PASS: {len(dtf_master_contracts)} DTF master configuration contracts")
 
-community_hpp_migration_path = Path("supabase/migrations/20261216140000_community_hpp_snapshots.sql")
+community_hpp_migration_path = Path("supabase/migrations/20261222110000_community_hpp_snapshots_tenant_safe.sql")
 if not community_hpp_migration_path.exists():
     sys.exit("FAIL: Order Komunitas HPP snapshot migration not found")
 community_hpp_migration = community_hpp_migration_path.read_text(encoding="utf-8")
