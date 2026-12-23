@@ -6965,12 +6965,14 @@ async function openPieceworkCompletionModal() {
                 .order('category_name');
             if (error) throw sbError(error, 'Kategori pengeluaran gagal dimuat.');
             const { data:accounts, error:accountError } = await supabaseClient.from('financial_accounts')
-                .select('account_id,account_code,account_name,account_type,parent_code,is_active')
+                .select('account_id,account_code,account_name,account_type,parent_code,is_active,normal_balance')
                 .eq('is_active', true).order('account_code');
             if (accountError) throw sbError(accountError, 'Akun jurnal gagal dimuat.');
             const parentCodes = new Set((accounts || []).map(a => a.parent_code).filter(Boolean));
             expenseCategoryAccounts = (accounts || []).filter(a =>
-                !parentCodes.has(a.account_code) && ['expense','other_expense','cogs','asset'].includes(a.account_type)
+                !parentCodes.has(a.account_code) &&
+                (['expense','other_expense','cogs'].includes(a.account_type) ||
+                 (a.account_type === 'asset' && /^(13|14|15)/.test(a.account_code) && a.account_code !== '1590' && a.normal_balance === 'debit'))
             );
             expenseCategories = data || [];
             return expenseCategories;
