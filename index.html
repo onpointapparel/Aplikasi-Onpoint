@@ -980,6 +980,10 @@
                         <p class="text-slate-500 text-sm">Catat biaya operasional harian dan pembayaran upah borongan per pcs.</p>
                     </div>
                     <div class="flex gap-2">
+                        <button id="expense-category-settings-btn" onclick="openExpenseCategorySettings()" class="hidden border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold px-3 py-2.5 rounded-xl text-xs transition items-center space-x-2">
+                            <i class="fa-solid fa-list-check"></i>
+                            <span>Kategori & Akun</span>
+                        </button>
                         <button onclick="openExpenseModal()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center space-x-2">
                             <i class="fa-solid fa-plus"></i>
                             <span>Catat Pengeluaran</span>
@@ -1629,15 +1633,10 @@
                 <input type="hidden" id="exp-id">
                 <div>
                     <label class="font-semibold text-slate-600">Kategori Biaya</label>
-                    <select id="exp-category" class="w-full border p-2 rounded mt-1">
-                        <option value="Biaya Produksi Pembuatan Kaos">Biaya Produksi Pembuatan Kaos</option>
-                        <option value="Biaya Produksi Sablon DTF">Biaya Produksi Sablon DTF</option>
-                        <option value="Biaya Produksi Sablon Manual">Biaya Produksi Sablon Manual</option>
-                        <option value="Biaya Produksi Print Press Jersey">Biaya Produksi Print Press Jersey</option>
-                        <option value="Konsumsi">Konsumsi</option>
-                        <option value="Transportasi">Transportasi</option>
-                        <option value="Pengeluaran Lainnya">Pengeluaran Lainnya</option>
+                    <select id="exp-category" required class="w-full border p-2 rounded mt-1">
+                        <option value="">Memuat kategori...</option>
                     </select>
+                    <p class="text-[10px] text-slate-400 mt-1">Kategori menentukan akun jurnal otomatis. Pembukuan resmi berlaku mulai 1 Januari 2027.</p>
                 </div>
                 <div>
                     <label class="font-semibold text-slate-600">Sumber pembayaran</label>
@@ -1662,6 +1661,39 @@
                     <button id="exp-submit-btn" type="submit" class="px-4 py-2 bg-rose-600 text-white rounded font-semibold">Simpan Biaya</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL PENGATURAN KATEGORI PENGELUARAN - OWNER -->
+    <div id="modalExpenseCategories" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="bg-slate-900 text-white p-4 flex justify-between items-center">
+                <div><h3 class="font-bold text-sm">Pengaturan Kategori Pengeluaran</h3><p class="text-[10px] text-slate-300 mt-1">Khusus Owner · Hubungkan kategori ke akun jurnal</p></div>
+                <button onclick="closeModal('modalExpenseCategories')" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-5 text-xs">
+                <form id="expense-category-form" onsubmit="handleSaveExpenseCategory(event)" class="rounded-xl border bg-slate-50 p-4 space-y-3">
+                    <input type="hidden" id="expense-category-id">
+                    <div class="grid sm:grid-cols-2 gap-3">
+                        <label class="font-semibold text-slate-600">Nama kategori
+                            <input id="expense-category-name" required maxlength="80" class="w-full border p-2 rounded mt-1 bg-white" placeholder="Contoh: Sewa Toko">
+                        </label>
+                        <label class="font-semibold text-slate-600">Akun jurnal (Debit)
+                            <select id="expense-category-account" required class="w-full border p-2 rounded mt-1 bg-white"><option value="">Memuat akun...</option></select>
+                        </label>
+                    </div>
+                    <label class="inline-flex items-center gap-2 text-slate-600"><input id="expense-category-active" type="checkbox" checked class="rounded"> Kategori aktif untuk transaksi baru</label>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" onclick="resetExpenseCategoryForm()" class="px-3 py-2 bg-white border rounded font-semibold">Bersihkan</button>
+                        <button type="submit" class="px-4 py-2 bg-slate-900 text-white rounded font-bold">Simpan Kategori</button>
+                    </div>
+                </form>
+                <div>
+                    <h4 class="font-bold text-slate-800 mb-2">Daftar kategori dan akun jurnal</h4>
+                    <div id="expense-category-list" class="border rounded-xl divide-y overflow-hidden"><p class="p-4 text-slate-400">Memuat kategori...</p></div>
+                </div>
+                <p class="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">Kategori biaya produksi lama dinonaktifkan sementara agar tidak menggandakan HPP yang sudah dihitung otomatis dari order. Owner dapat mengaktifkannya setelah memastikan tidak ada pencatatan ganda.</p>
+            </div>
         </div>
     </div>
 
@@ -1959,8 +1991,8 @@
          * UI login tetap memilih ROLE, email tidak ditampilkan.
          * =======================================================*/
         // ONPOINT Production Supabase connection.
-        const SUPABASE_URL = 'https://feuycibgkdiyzvrvltbc.supabase.co';
-        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_TqQ1aiV1c66AdZQpVPzI4w_MKgPDoam';
+        const SUPABASE_URL = 'https://dugpkhguktgbmpnlzpfi.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_AHRjCl-pEDe7hVj_yZiALQ__PmQJ784';
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
             auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
         });
@@ -2311,7 +2343,7 @@
                     communityFinanceTransactions: communityFinanceTransactions.map(x => ({...x,amount:Number(x.amount||0)})),
                     payments,
                     customers,
-                    expenses: expenses.map(x => ({ id:x.expense_id, date:x.date, category:x.category, desc:x.description, amount:Number(x.amount||0), paymentMethod:x.payment_method||'', createdBy:x.created_by||'', status:x.status||'Approved' })),
+                    expenses: expenses.map(x => ({ id:x.expense_id, date:x.date, category:x.category, categoryId:x.category_id||'', journalId:x.journal_id||'', desc:x.description, amount:Number(x.amount||0), paymentMethod:x.payment_method||'', createdBy:x.created_by||'', status:x.status||'Approved' })),
                     stock: stock.map(x => ({ id:x.stock_id, type:x.type, name:x.name, qty:Number(x.qty||0), unit:x.unit||'', minQty:Number(x.min_qty||0), supplier:x.supplier||'', note:x.note||'' })),
                     defects: defects.map(x => ({ id:x.defect_id, orderId:x.order_id||'', date:x.date||x.created_at||'', division:x.type||'', defectType:x.type||'', qty:Number(x.qty||0), action:x.description||'', status:x.status||'Open' }))
                 }, config: {} };
@@ -2541,15 +2573,28 @@
             }
 
             if (action === 'deleteExpense') {
-                const id = payload.id;
-                const { error } = await supabaseClient.from('expenses').delete().eq('expense_id', id);
-                if (error) throw sbError(error, 'Gagal menghapus pengeluaran.');
-                return { ok:true };
+                const { data, error } = await supabaseClient.rpc('financial_delete_expense_with_reversal', { p_expense_id:String(payload.id || '') });
+                if (error) throw sbError(error, 'Gagal menghapus pengeluaran dan membalik jurnal terkait.');
+                return { ok:true, data };
+            }
+
+            if (action === 'saveExpense') {
+                const src = payload.expense || {};
+                const { data, error } = await supabaseClient.rpc('financial_save_expense_with_journal', {
+                    p_expense_id:String(src.id || src.expense_id || ''),
+                    p_expense_date:src.date || new Date().toISOString().slice(0,10),
+                    p_category_id:src.categoryId || src.category_id || null,
+                    p_description:src.desc || src.description || '',
+                    p_amount:Number(src.amount || 0),
+                    p_payment_method:src.paymentMethod || src.payment_method || 'Cash / Tunai',
+                    p_created_by:src.createdBy || appData.currentUserName || appData.role || null
+                });
+                if (error) throw sbError(error, 'Pengeluaran gagal disimpan atau jurnal otomatis gagal dibuat.');
+                return { ok:true, data };
             }
 
             const simple = {
                 savePayment: ['payments', 'payment', 'payment_id'],
-                saveExpense: ['expenses', 'expense', 'expense_id'],
                 saveStock: ['stock', 'stock', 'stock_id'],
                 saveDefect: ['defects', 'defect', 'defect_id'],
                 saveCustomer: ['customers', 'customer', 'customer_id']
@@ -2559,7 +2604,6 @@
                 const src = payload[key] || {};
                 let row;
                 if (action === 'savePayment') row = { payment_id:src.id||src.payment_id, order_id:src.orderId||src.order_id, date:src.date||new Date().toISOString().slice(0,10), amount:Number(src.amount||0), method:src.method||'', note:src.note||'', payer_name:src.payerName||src.payer_name||'', payment_type:src.paymentType||src.payment_type||'', created_by:src.createdBy||appData.currentUserName||'', created_at:src.created_at||new Date().toISOString() };
-                if (action === 'saveExpense') row = { expense_id:src.id||src.expense_id, date:src.date||'', category:src.category||'Operasional', description:src.desc||src.description||'', amount:Number(src.amount||0), payment_method:src.paymentMethod||src.payment_method||'Cash / Tunai', created_by:src.createdBy||appData.currentUserName||'', status:src.status||'Approved', created_at:src.created_at||new Date().toISOString(), updated_at:new Date().toISOString() };
                 if (action === 'saveStock') row = { stock_id:src.id||src.stock_id, type:src.type||'', name:src.name||'', qty:Number(src.qty||0), unit:src.unit||'', min_qty:Number(src.minQty??src.min_qty??0), supplier:src.supplier||'', note:src.note||'', updated_at:new Date().toISOString() };
                 if (action === 'saveDefect') row = { defect_id:src.id||src.defect_id, order_id:src.orderId||src.order_id||'', date:src.date||new Date().toISOString().slice(0,10), type:src.type||src.defectType||'', qty:Number(src.qty||0), description:src.description||src.action||'', status:src.status||'Open', created_by:src.createdBy||appData.currentUserName||'', created_at:src.created_at||new Date().toISOString() };
                 if (action === 'saveCustomer') row = { customer_id:src.id||src.customer_id, name:src.name||'', phone:src.phone||'', address:src.address||'', notes:src.notes||'', created_at:src.created_at||new Date().toISOString(), updated_at:new Date().toISOString() };
@@ -3199,6 +3243,8 @@
         let accountingComparisonReport = null;
         let accountingComparisonRange = null;
         let accountingAccounts = [];
+        let expenseCategories = [];
+        let expenseCategoryAccounts = [];
         let accountingTab = 'summary';
 
         function accountingDateString(date){
@@ -6913,22 +6959,208 @@ async function openPieceworkCompletionModal() {
             }
         }
 
-        function openExpenseModal(expenseId = null) {
-            const form = document.querySelector('#modalExpense form');
-            if (form) form.reset();
-            document.getElementById('exp-id').value = '';
-            document.getElementById('exp-submit-btn').innerText = 'Simpan Biaya';
-            const exp = expenseId ? appData.expenses.find(x => String(x.id) === String(expenseId)) : null;
-            if (exp) {
-                document.getElementById('exp-id').value = exp.id;
-                if (exp.category && !Array.from(document.getElementById('exp-category').options).some(o => o.value === exp.category)) document.getElementById('exp-category').add(new Option(exp.category, exp.category));
-                document.getElementById('exp-category').value = exp.category || 'Pengeluaran Lainnya';
-                document.getElementById('exp-desc').value = exp.desc || '';
-                document.getElementById('exp-amount').value = Number(exp.amount || 0);
-                document.getElementById('exp-payment-method').value = exp.paymentMethod || 'Cash / Tunai';
-                document.getElementById('exp-submit-btn').innerText = 'Simpan Perubahan';
+        async function loadExpenseCategories() {
+            const { data, error } = await supabaseClient.from('expense_categories')
+                .select('category_id,category_name,debit_account_id,is_active')
+                .order('category_name');
+            if (error) throw sbError(error, 'Kategori pengeluaran gagal dimuat.');
+            const { data:accounts, error:accountError } = await supabaseClient.from('financial_accounts')
+                .select('account_id,account_code,account_name,account_type,parent_code,is_active,normal_balance')
+                .eq('is_active', true).order('account_code');
+            if (accountError) throw sbError(accountError, 'Akun jurnal gagal dimuat.');
+            const parentCodes = new Set((accounts || []).map(a => a.parent_code).filter(Boolean));
+            expenseCategoryAccounts = (accounts || []).filter(a =>
+                !parentCodes.has(a.account_code) &&
+                (['expense','other_expense','cogs'].includes(a.account_type) ||
+                 (a.account_type === 'asset' && /^(13|14|15)/.test(a.account_code) && a.account_code !== '1590' && a.normal_balance === 'debit'))
+            );
+            expenseCategories = data || [];
+            return expenseCategories;
+        }
+
+        function renderExpenseCategorySelect(selectedId = '') {
+            const select = document.getElementById('exp-category');
+            if (!select) return;
+            const active = expenseCategories.filter(c => c.is_active);
+            select.innerHTML = '<option value="">Pilih kategori pengeluaran</option>' +
+                active.map(c => '<option value="' + accountingEsc(c.category_id) + '">' + accountingEsc(c.category_name) + '</option>').join('');
+            if (selectedId) select.value = selectedId;
+        }
+
+        function renderExpenseCategorySettingsList() {
+            const host = document.getElementById('expense-category-list');
+            if (!host) return;
+            if (!expenseCategories.length) {
+                host.innerHTML = '<p class="p-4 text-slate-400">Belum ada kategori.</p>';
+                return;
             }
-            openModal('modalExpense');
+            host.innerHTML = expenseCategories.map(c => {
+                const a = expenseCategoryAccounts.find(x => x.account_id === c.debit_account_id);
+                const actionLabel = c.is_active ? 'Nonaktifkan' : 'Aktifkan';
+                const actionClass = c.is_active
+                    ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                    : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100';
+                const categoryId = accountingEsc(c.category_id);
+                return '<div class="p-3 flex flex-wrap items-center justify-between gap-3">' +
+                    '<div class="min-w-0"><b class="block text-slate-800">' + accountingEsc(c.category_name) + '</b>' +
+                    '<span class="text-[10px] text-slate-500">' + accountingEsc(a ? a.account_code + ' · ' + a.account_name : 'Akun tidak ditemukan') + '</span></div>' +
+                    '<div class="flex items-center gap-2 flex-wrap"><span class="text-[10px] font-bold ' + (c.is_active ? 'text-emerald-700' : 'text-slate-400') + '">' + (c.is_active ? 'Aktif' : 'Nonaktif') + '</span>' +
+                    '<button type="button" data-expense-category-action="edit" data-category-id="' + categoryId + '" class="px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">Atur</button>' +
+                    '<button type="button" data-expense-category-action="toggle" data-category-id="' + categoryId + '" data-next-active="' + String(!c.is_active) + '" class="px-3 py-2 rounded-lg ' + actionClass + ' font-bold">' + actionLabel + '</button></div></div>';
+            }).join('');
+            if (!host.dataset.categoryActionsBound) {
+                host.dataset.categoryActionsBound = 'true';
+                host.addEventListener('click', event => {
+                    const button = event.target.closest('button[data-expense-category-action]');
+                    if (!button || !host.contains(button)) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const categoryId = button.dataset.categoryId;
+                    if (button.dataset.expenseCategoryAction === 'edit') {
+                        editExpenseCategory(categoryId);
+                    } else if (button.dataset.expenseCategoryAction === 'toggle') {
+                        toggleExpenseCategoryActive(categoryId, button.dataset.nextActive === 'true');
+                    }
+                });
+            }
+        }
+
+        async function openExpenseCategorySettings() {
+            if (String(appData.role).toLowerCase() !== 'owner') {
+                showToast('Hanya Owner yang dapat mengatur kategori dan akun jurnal.', 'error');
+                return;
+            }
+            try {
+                await loadExpenseCategories();
+                const accountSelect = document.getElementById('expense-category-account');
+                accountSelect.innerHTML = '<option value="">Pilih akun debit</option>' + expenseCategoryAccounts.map(a =>
+                    '<option value="' + accountingEsc(a.account_id) + '">' + accountingEsc(a.account_code + ' · ' + a.account_name) + '</option>'
+                ).join('');
+                renderExpenseCategorySettingsList();
+                resetExpenseCategoryForm();
+                openModal('modalExpenseCategories');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        function resetExpenseCategoryForm() {
+            const id = document.getElementById('expense-category-id');
+            if (id) id.value = '';
+            const name = document.getElementById('expense-category-name');
+            if (name) name.value = '';
+            const account = document.getElementById('expense-category-account');
+            if (account) account.value = '';
+            const active = document.getElementById('expense-category-active');
+            if (active) active.checked = true;
+            const submitButton = document.querySelector('#expense-category-form button[type="submit"]');
+            if (submitButton) submitButton.textContent = 'Simpan Kategori';
+        }
+
+        function editExpenseCategory(categoryId) {
+            const c = expenseCategories.find(x => String(x.category_id) === String(categoryId));
+            if (!c) {
+                showToast('Kategori tidak ditemukan. Muat ulang daftar kategori.', 'error');
+                return;
+            }
+            document.getElementById('expense-category-id').value = c.category_id;
+            document.getElementById('expense-category-name').value = c.category_name;
+            document.getElementById('expense-category-account').value = c.debit_account_id;
+            document.getElementById('expense-category-active').checked = !!c.is_active;
+            const submitButton = document.querySelector('#expense-category-form button[type="submit"]');
+            if (submitButton) submitButton.textContent = 'Simpan Perubahan';
+            const form = document.getElementById('expense-category-form');
+            if (form) {
+                form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                document.getElementById('expense-category-name')?.focus({ preventScroll: true });
+            }
+        }
+
+        async function toggleExpenseCategoryActive(categoryId, nextActive) {
+            if (String(appData.role || '').toLowerCase() !== 'owner') {
+                showToast('Hanya Owner yang dapat mengubah status kategori.', 'error');
+                return;
+            }
+            const category = expenseCategories.find(x => String(x.category_id) === String(categoryId));
+            if (!category) return showToast('Kategori tidak ditemukan.', 'error');
+            if (category.is_active === Boolean(nextActive)) return;
+            const action = nextActive ? 'mengaktifkan' : 'menonaktifkan';
+            if (!confirm('Yakin ingin ' + action + ' kategori "' + category.category_name + '"?')) return;
+            try {
+                const { error } = await supabaseClient.from('expense_categories')
+                    .update({ is_active: Boolean(nextActive), updated_at: new Date().toISOString() })
+                    .eq('category_id', category.category_id);
+                if (error) throw sbError(error, 'Status kategori gagal diperbarui.');
+                await loadExpenseCategories();
+                renderExpenseCategorySettingsList();
+                renderExpenseCategorySelect();
+                showToast('Kategori berhasil ' + (nextActive ? 'diaktifkan.' : 'dinonaktifkan.'), 'success');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        // Expose category handlers for classic-script and delegated-click compatibility.
+        window.editExpenseCategory = editExpenseCategory;
+        window.toggleExpenseCategoryActive = toggleExpenseCategoryActive;
+
+        async function handleSaveExpenseCategory(e) {
+            e.preventDefault();
+            if (String(appData.role).toLowerCase() !== 'owner') {
+                showToast('Hanya Owner yang dapat mengatur kategori pengeluaran.', 'error');
+                return;
+            }
+            const id = document.getElementById('expense-category-id').value;
+            const category_name = document.getElementById('expense-category-name').value.trim();
+            const debit_account_id = document.getElementById('expense-category-account').value;
+            const is_active = document.getElementById('expense-category-active').checked;
+            if (!category_name || !debit_account_id) {
+                showToast('Nama kategori dan akun jurnal wajib dipilih.', 'error');
+                return;
+            }
+            try {
+                if (id) {
+                    const { error } = await supabaseClient.from('expense_categories')
+                        .update({ category_name, debit_account_id, is_active, updated_at:new Date().toISOString() })
+                        .eq('category_id', id);
+                    if (error) throw sbError(error, 'Kategori gagal diperbarui.');
+                } else {
+                    const { data:userData } = await supabaseClient.auth.getUser();
+                    const { error } = await supabaseClient.from('expense_categories')
+                        .insert({ category_name, debit_account_id, is_active, created_by:userData?.user?.id || null });
+                    if (error) throw sbError(error, 'Kategori gagal ditambahkan.');
+                }
+                await loadExpenseCategories();
+                renderExpenseCategorySettingsList();
+                renderExpenseCategorySelect();
+                resetExpenseCategoryForm();
+                showToast(id ? 'Kategori berhasil diperbarui.' : 'Kategori baru berhasil ditambahkan.', 'success');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
+        }
+
+        async function openExpenseModal(expenseId = null) {
+            try {
+                await loadExpenseCategories();
+                const form = document.querySelector('#modalExpense form');
+                if (form) form.reset();
+                document.getElementById('exp-id').value = '';
+                document.getElementById('exp-submit-btn').innerText = 'Simpan Biaya';
+                const exp = expenseId ? appData.expenses.find(x => String(x.id) === String(expenseId)) : null;
+                renderExpenseCategorySelect(exp?.categoryId || '');
+                if (exp) {
+                    document.getElementById('exp-id').value = exp.id;
+                    if (exp.categoryId) document.getElementById('exp-category').value = exp.categoryId;
+                    document.getElementById('exp-desc').value = exp.desc || '';
+                    document.getElementById('exp-amount').value = Number(exp.amount || 0);
+                    document.getElementById('exp-payment-method').value = exp.paymentMethod || 'Cash / Tunai';
+                    document.getElementById('exp-submit-btn').innerText = 'Simpan Perubahan';
+                }
+                openModal('modalExpense');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
         }
 
         async function handleSaveExpense(e) {
@@ -6939,7 +7171,8 @@ async function openPieceworkCompletionModal() {
                 ...(existing || {}),
                 id: existingId || ('EXP-' + Date.now()),
                 date: existing?.date || new Date().toISOString().split('T')[0],
-                category: document.getElementById('exp-category').value,
+                categoryId: document.getElementById('exp-category').value,
+                category: document.getElementById('exp-category').selectedOptions[0]?.textContent || '',
                 desc: document.getElementById('exp-desc').value.trim(),
                 amount: Number(document.getElementById('exp-amount').value),
                 paymentMethod: document.getElementById('exp-payment-method').value,
@@ -6980,6 +7213,8 @@ async function openPieceworkCompletionModal() {
         function renderExpenses() {
             const body = document.getElementById('expense-table-body');
             if (!body) return;
+            const settingsButton = document.getElementById('expense-category-settings-btn');
+            if (settingsButton) settingsButton.classList.toggle('hidden', String(appData.role).toLowerCase() !== 'owner');
             body.innerHTML = '';
             appData.expenses.forEach(e => {
                 const actions = String(appData.role).toLowerCase() === 'owner' ? `
