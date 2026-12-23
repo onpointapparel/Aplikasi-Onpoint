@@ -7000,13 +7000,29 @@ async function openPieceworkCompletionModal() {
                 const actionClass = c.is_active
                     ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
                     : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100';
+                const categoryId = accountingEsc(c.category_id);
                 return '<div class="p-3 flex flex-wrap items-center justify-between gap-3">' +
                     '<div class="min-w-0"><b class="block text-slate-800">' + accountingEsc(c.category_name) + '</b>' +
                     '<span class="text-[10px] text-slate-500">' + accountingEsc(a ? a.account_code + ' · ' + a.account_name : 'Akun tidak ditemukan') + '</span></div>' +
                     '<div class="flex items-center gap-2 flex-wrap"><span class="text-[10px] font-bold ' + (c.is_active ? 'text-emerald-700' : 'text-slate-400') + '">' + (c.is_active ? 'Aktif' : 'Nonaktif') + '</span>' +
-                    '<button type="button" onclick="editExpenseCategory(\'' + c.category_id + '\')" class="px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">Atur</button>' +
-                    '<button type="button" onclick="toggleExpenseCategoryActive(\'' + c.category_id + '\',' + (!c.is_active) + ')" class="px-3 py-2 rounded-lg ' + actionClass + ' font-bold">' + actionLabel + '</button></div></div>';
+                    '<button type="button" data-expense-category-action="edit" data-category-id="' + categoryId + '" class="px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">Atur</button>' +
+                    '<button type="button" data-expense-category-action="toggle" data-category-id="' + categoryId + '" data-next-active="' + String(!c.is_active) + '" class="px-3 py-2 rounded-lg ' + actionClass + ' font-bold">' + actionLabel + '</button></div></div>';
             }).join('');
+            if (!host.dataset.categoryActionsBound) {
+                host.dataset.categoryActionsBound = 'true';
+                host.addEventListener('click', event => {
+                    const button = event.target.closest('button[data-expense-category-action]');
+                    if (!button || !host.contains(button)) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const categoryId = button.dataset.categoryId;
+                    if (button.dataset.expenseCategoryAction === 'edit') {
+                        editExpenseCategory(categoryId);
+                    } else if (button.dataset.expenseCategoryAction === 'toggle') {
+                        toggleExpenseCategoryActive(categoryId, button.dataset.nextActive === 'true');
+                    }
+                });
+            }
         }
 
         async function openExpenseCategorySettings() {
@@ -7083,6 +7099,10 @@ async function openPieceworkCompletionModal() {
                 showToast(err.message, 'error');
             }
         }
+
+        // Expose category handlers for classic-script and delegated-click compatibility.
+        window.editExpenseCategory = editExpenseCategory;
+        window.toggleExpenseCategoryActive = toggleExpenseCategoryActive;
 
         async function handleSaveExpenseCategory(e) {
             e.preventDefault();
