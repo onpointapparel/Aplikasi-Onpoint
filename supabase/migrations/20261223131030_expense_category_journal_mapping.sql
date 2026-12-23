@@ -63,10 +63,10 @@ cross join (values
  ('Pembelian Mesin dan Peralatan','1510',true),
  ('Konsumsi','6500',true),
  ('Operasional','6500',true),
- ('Biaya Produksi Pembuatan Kaos','5300',false),
- ('Biaya Produksi Sablon DTF','5300',false),
- ('Biaya Produksi Sablon Manual','5300',false),
- ('Biaya Produksi Print Press Jersey','5300',false)
+ ('Biaya Produksi Pembuatan Kaos','1320',false),
+ ('Biaya Produksi Sablon DTF','1320',false),
+ ('Biaya Produksi Sablon Manual','1320',false),
+ ('Biaya Produksi Print Press Jersey','1320',false)
 ) v(category_name,account_code,is_active)
 join public.financial_accounts a on a.tenant_id=t.tenant_id and a.account_code=v.account_code and a.is_active
 where t.slug='onpoint-apparel-dev'
