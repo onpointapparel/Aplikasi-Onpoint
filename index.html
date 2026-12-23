@@ -6996,11 +6996,16 @@ async function openPieceworkCompletionModal() {
             }
             host.innerHTML = expenseCategories.map(c => {
                 const a = expenseCategoryAccounts.find(x => x.account_id === c.debit_account_id);
+                const actionLabel = c.is_active ? 'Nonaktifkan' : 'Aktifkan';
+                const actionClass = c.is_active
+                    ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                    : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100';
                 return '<div class="p-3 flex flex-wrap items-center justify-between gap-3">' +
                     '<div class="min-w-0"><b class="block text-slate-800">' + accountingEsc(c.category_name) + '</b>' +
                     '<span class="text-[10px] text-slate-500">' + accountingEsc(a ? a.account_code + ' · ' + a.account_name : 'Akun tidak ditemukan') + '</span></div>' +
-                    '<div class="flex items-center gap-2"><span class="text-[10px] font-bold ' + (c.is_active ? 'text-emerald-700' : 'text-slate-400') + '">' + (c.is_active ? 'Aktif' : 'Nonaktif') + '</span>' +
-                    '<button type="button" onclick="editExpenseCategory(\'' + c.category_id + '\')" class="px-2 py-1 rounded bg-blue-50 text-blue-700 font-bold">Atur</button></div></div>';
+                    '<div class="flex items-center gap-2 flex-wrap"><span class="text-[10px] font-bold ' + (c.is_active ? 'text-emerald-700' : 'text-slate-400') + '">' + (c.is_active ? 'Aktif' : 'Nonaktif') + '</span>' +
+                    '<button type="button" onclick="editExpenseCategory(\'' + c.category_id + '\')" class="px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold">Atur</button>' +
+                    '<button type="button" onclick="toggleExpenseCategoryActive(\'' + c.category_id + '\',' + (!c.is_active) + ')" class="px-3 py-2 rounded-lg ' + actionClass + ' font-bold">' + actionLabel + '</button></div></div>';
             }).join('');
         }
 
@@ -7032,15 +7037,51 @@ async function openPieceworkCompletionModal() {
             if (account) account.value = '';
             const active = document.getElementById('expense-category-active');
             if (active) active.checked = true;
+            const submitButton = document.querySelector('#expense-category-form button[type="submit"]');
+            if (submitButton) submitButton.textContent = 'Simpan Kategori';
         }
 
         function editExpenseCategory(categoryId) {
-            const c = expenseCategories.find(x => x.category_id === categoryId);
-            if (!c) return;
+            const c = expenseCategories.find(x => String(x.category_id) === String(categoryId));
+            if (!c) {
+                showToast('Kategori tidak ditemukan. Muat ulang daftar kategori.', 'error');
+                return;
+            }
             document.getElementById('expense-category-id').value = c.category_id;
             document.getElementById('expense-category-name').value = c.category_name;
             document.getElementById('expense-category-account').value = c.debit_account_id;
             document.getElementById('expense-category-active').checked = !!c.is_active;
+            const submitButton = document.querySelector('#expense-category-form button[type="submit"]');
+            if (submitButton) submitButton.textContent = 'Simpan Perubahan';
+            const form = document.getElementById('expense-category-form');
+            if (form) {
+                form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                document.getElementById('expense-category-name')?.focus({ preventScroll: true });
+            }
+        }
+
+        async function toggleExpenseCategoryActive(categoryId, nextActive) {
+            if (String(appData.role || '').toLowerCase() !== 'owner') {
+                showToast('Hanya Owner yang dapat mengubah status kategori.', 'error');
+                return;
+            }
+            const category = expenseCategories.find(x => String(x.category_id) === String(categoryId));
+            if (!category) return showToast('Kategori tidak ditemukan.', 'error');
+            if (category.is_active === Boolean(nextActive)) return;
+            const action = nextActive ? 'mengaktifkan' : 'menonaktifkan';
+            if (!confirm('Yakin ingin ' + action + ' kategori "' + category.category_name + '"?')) return;
+            try {
+                const { error } = await supabaseClient.from('expense_categories')
+                    .update({ is_active: Boolean(nextActive), updated_at: new Date().toISOString() })
+                    .eq('category_id', category.category_id);
+                if (error) throw sbError(error, 'Status kategori gagal diperbarui.');
+                await loadExpenseCategories();
+                renderExpenseCategorySettingsList();
+                renderExpenseCategorySelect();
+                showToast('Kategori berhasil ' + (nextActive ? 'diaktifkan.' : 'dinonaktifkan.'), 'success');
+            } catch (err) {
+                showToast(err.message, 'error');
+            }
         }
 
         async function handleSaveExpenseCategory(e) {
