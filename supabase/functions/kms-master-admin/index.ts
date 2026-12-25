@@ -135,7 +135,9 @@ Deno.serve(async (req: Request) => {
       return respond(500, { ok: false, code: "AUTH_ACCOUNT_CREATE_FAILED", error: "Gagal membuat identitas autentikasi akun." });
     }
 
-    const { data: profileId, error: profileError } = await adminClient.rpc(
+    // Invoke the SECURITY DEFINER RPC with the caller JWT so auth.uid()
+    // remains the verified Master Admin identity inside PostgreSQL.
+    const { data: profileId, error: profileError } = await userClient.rpc(
       "kms_master_admin_create_account",
       {
         p_auth_user_id: created.user.id,
@@ -198,7 +200,7 @@ Deno.serve(async (req: Request) => {
     const active = typeof body.active === "boolean" ? body.active : null;
     const reason = typeof body.reason === "string" ? body.reason.trim() : "";
 
-    if (!uuidPattern.test(tenantId) || !uuidPattern.test(userId)) {
+    if (!uuidPattern.test(tenantId) || !/^[a-z0-9_-]{3,64}$/i.test(userId)) {
       return respond(400, { ok: false, code: "INVALID_ACCOUNT_REFERENCE", error: "ID tenant atau akun tidak valid." });
     }
     if (active === null) {
@@ -208,7 +210,9 @@ Deno.serve(async (req: Request) => {
       return respond(400, { ok: false, code: "INVALID_REASON", error: "Alasan perubahan wajib diisi (3-500 karakter)." });
     }
 
-    const { data, error } = await adminClient.rpc("kms_master_admin_set_account_active", {
+    // Keep the caller JWT on the RPC so PostgreSQL can verify auth.uid()
+    // against the Master Admin actor supplied by this request.
+    const { data, error } = await userClient.rpc("kms_master_admin_set_account_active", {
       p_tenant_id: tenantId,
       p_target_user_id: userId,
       p_active: active,
