@@ -141,6 +141,15 @@ A direct `information_schema` / catalog comparison was also run; it confirms tha
   - `orders.deadline`: Production `timestamptz`, Development `text`.
 - Production's broad permissive role policies were found to be more permissive than Development. They were replaced with explicit role/command policies and verified with active Owner, CS, and Produksi session contexts. See `docs/KMS_ROLE_ACCESS_AUDIT.md`.
 
+
+### Repository filename versus applied ledger versions
+
+Two earlier feature migrations still have repository filenames that do not match the live ledger version(s):
+- Repository file `20261225150000_private_design_mockups_signed_url_access.sql`; Production ledger records `private_design_mockups_signed_url_access` as `20261225145420`, while Development records it as `20261225150053`.
+- Repository file `20261225150100_kms_master_admin_schema_prod_compatible.sql`; Production ledger records `kms_master_admin_schema_prod_compatible` as `20261225150243`. Development already has its UUID-compatible Master Admin schema under its earlier baseline.
+
+Do not run `supabase db push` against either environment until these version discrepancies are reconciled deliberately. A naive push may replay DDL that has already been applied. The three later security migrations added during this pass use the exact version IDs recorded by the environment where each was applied; the Dev Master Admin grant migration is written with dynamic signature detection so it remains compatible with both text and UUID variants.
+
 ## Reconciliation conclusion
 
 The schema differences are significant enough that automated replay or mass migration repair would be unsafe. Reconcile each unmatched migration against the actual object definitions and business semantics; preserve the Production legacy text identifiers and the differing date/quantity types until a separately tested data migration is designed.
