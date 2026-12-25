@@ -148,12 +148,21 @@ Deno.serve(async (req: Request) => {
   };
   if (approved && order.status === "Desain Pending") patch.status = "Antrian";
 
-  const { data: updated, error: updateError } = await admin
+  let decisionUpdate = admin
     .from("orders")
     .update(patch)
     .eq("order_id", order.order_id)
     .eq("tenant_id", order.tenant_id)
-    .eq("approval_token", token)
+    .eq("approval_token", token);
+
+  // Optimistic status guard prevents two concurrent customer decisions from
+  // overwriting one another after both read the same pending approval.
+  if (order.approval_status == null || order.approval_status === "") {
+    decisionUpdate = decisionUpdate.is("approval_status", order.approval_status ?? null);
+  } else {
+    decisionUpdate = decisionUpdate.eq("approval_status", order.approval_status);
+  }
+  const { data: updated, error: updateError } = await decisionUpdate
     .select("order_id")
     .maybeSingle();
 
