@@ -237,6 +237,12 @@
             
             <form id="form-login" onsubmit="handleLogin(event)" class="p-6 sm:p-8 space-y-5">
                 <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500 mb-2">Username</label>
+                    <input type="text" id="login-username" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Masukkan username..."
+                           class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none transition">
+                </div>
+
+                <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500 mb-2">Pilih Akses Sistem</label>
                     <select id="login-role" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-brand-500 focus:outline-none transition">
                         <option value="cs" selected>Customer Service (CS)</option>
@@ -2041,14 +2047,6 @@
             auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
         });
 
-        // Email hanya digunakan internal untuk Supabase Auth.
-        // Tidak pernah ditampilkan pada form login.
-        const ROLE_AUTH_EMAIL = Object.freeze({
-            cs: 'nanakrisnamulyana@gmail.com',
-            produksi: 'nanakrisna60@gmail.com',
-            owner: 'onpointapparel00@gmail.com'
-        });
-
         let cloudSessionToken = '';
         let currentTenantId = '';
         let orderMaterialMaster = [];
@@ -2330,15 +2328,29 @@
             if (action === 'ping') return { ok: true, app: 'ONPOINT APPAREL', version: 'SUPABASE' };
 
             if (action === 'login') {
-                const role = String(payload.role || '').toLowerCase();
-                const email = ROLE_AUTH_EMAIL[role];
-                if (!email) throw new Error('Role login tidak valid.');
+                const role = String(payload.role || '').trim().toLowerCase();
+                const username = String(payload.username || '').trim().toLowerCase();
+                if (!['owner', 'cs', 'produksi'].includes(role)) throw new Error('Role login tidak valid.');
+                if (!/^[a-z0-9._-]{3,30}$/.test(username)) throw new Error('Username harus 3-30 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
                 if (!payload.password) throw new Error('Password wajib diisi.');
-                const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: payload.password });
-                if (error) throw sbError(error, 'Login Supabase gagal.');
+
+                const { data, error } = await supabaseClient.functions.invoke('kms-auth', {
+                    body: { action: 'login', role, username, password: payload.password }
+                });
+                if (error) throw sbError(error, 'Login gagal. Periksa username, role, dan password.');
+                if (!data?.session?.access_token || !data?.session?.refresh_token) {
+                    throw new Error(data?.error || 'Layanan login tidak mengembalikan sesi yang valid.');
+                }
+
+                const { data: sessionData, error: sessionError } = await supabaseClient.auth.setSession({
+                    access_token: data.session.access_token,
+                    refresh_token: data.session.refresh_token
+                });
+                if (sessionError) throw sbError(sessionError, 'Sesi login tidak dapat disimpan.');
+
                 try {
                     const profile = await getCurrentProfile(role);
-                    return { ok: true, token: data.session?.access_token || '', user: profile };
+                    return { ok: true, token: sessionData.session?.access_token || '', user: profile };
                 } catch (err) {
                     await supabaseClient.auth.signOut();
                     throw err;
@@ -3189,12 +3201,13 @@
         async function handleLogin(e) {
             e.preventDefault();
             const role = document.getElementById('login-role').value;
+            const username = document.getElementById('login-username').value.trim().toLowerCase();
             const pass = document.getElementById('login-password').value;
             const errorEl = document.getElementById('login-error');
             errorEl.classList.add('hidden');
             setLoginBusy(true, 'Memverifikasi...');
             try {
-                const result = await cloudRequest('login', { role, password: pass });
+                const result = await cloudRequest('login', { role, username, password: pass });
                 if (!result.user?.tenant_id) throw new Error('Akun belum memiliki pemetaan tenant. Login dihentikan demi keamanan.');
                 currentTenantId = String(result.user.tenant_id);
                 loadFastSyncQueue();
@@ -3226,6 +3239,7 @@
             document.getElementById('login-screen').classList.remove('hidden');
             document.getElementById('main-app').classList.add('hidden');
             document.getElementById('login-password').value = '';
+            document.getElementById('login-username').value = '';
             cloudSessionToken = '';
             currentTenantId = '';
             fastSyncQueue = [];
