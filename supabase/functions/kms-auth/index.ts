@@ -52,7 +52,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: profile, error: profileError } = await adminClient
       .from("users")
-      .select("auth_user_id, role, active")
+      .select("auth_user_id, role, active, tenant_id")
       .eq("username", username)
       .maybeSingle();
 
@@ -67,10 +67,31 @@ Deno.serve(async (req: Request) => {
 
     if (!profile || profile.active !== true ||
         String(profile.role ?? "").toLowerCase() !== role ||
-        !profile.auth_user_id) {
+        !profile.auth_user_id || !profile.tenant_id) {
       return jsonResponse({
         error: "Username, role, atau password tidak sesuai."
       }, 401);
+    }
+
+    // Block login for suspended/closed tenants before issuing a session.
+    const { data: tenant, error: tenantError } = await adminClient
+      .from("tenants")
+      .select("status")
+      .eq("tenant_id", profile.tenant_id)
+      .maybeSingle();
+
+    if (tenantError) {
+      console.error("kms-auth tenant status lookup failed:", {
+        code: tenantError.code, message: tenantError.message
+      });
+      return jsonResponse({
+        error: "Status bisnis belum dapat diverifikasi. Silakan coba kembali."
+      }, 503);
+    }
+    if (!tenant || tenant.status !== "active") {
+      return jsonResponse({
+        error: "Akun bisnis sedang tidak aktif. Hubungi administrator."
+      }, 403);
     }
 
     const { data: authResult, error: authLookupError } =
