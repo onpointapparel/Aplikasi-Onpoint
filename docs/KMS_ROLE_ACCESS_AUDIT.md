@@ -60,3 +60,11 @@ These are database RLS tests, not full browser/API tests. They verify read visib
 - A static guard-presence scan of authenticated-callable public `SECURITY DEFINER` functions found no function missing all recognized identity/tenant/role guard patterns. This is a heuristic source scan, not a substitute for manual review of every code path.
 - Supabase Security Advisor still reports 21 callable `SECURITY DEFINER` warnings in Production and 22 in Development. These include intended RPCs and context helpers; each requires individual review before changing its grant or security mode. No blanket revoke was applied.
 - Leaked Password Protection remains disabled because the organization is on the Free plan; Supabase documents this feature as Pro and above.
+
+## Cross-tenant isolation test
+
+- A temporary tenant row was created inside a transaction for each active Production role (Owner, CS, Produksi).
+- Each user's tenant mapping was temporarily switched to that test tenant, the SQL session was set to `authenticated`, and the same tenant-scoped resources were queried.
+- All three roles saw 0 rows for orders, customers, payments, and expenses while mapped to the temporary tenant.
+- The transaction was rolled back. A follow-up query confirmed 0 leftover test tenants.
+- This validates the restrictive tenant guards against existing Production rows without leaving test data behind.
