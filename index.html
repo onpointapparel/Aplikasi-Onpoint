@@ -3142,6 +3142,7 @@
                     loadFastSyncQueue();
                     loadLocalState();
                     cloudSessionToken = session.access_token || '';
+                    setTimeout(processFastSyncQueue, 300);
                     appData.role = savedRole;
                     appData.currentUserName = profile.name || '';
                     document.getElementById('login-screen').classList.add('hidden');
@@ -3213,6 +3214,7 @@
                 loadFastSyncQueue();
                 loadLocalState();
                 cloudSessionToken = result.token || '';
+                setTimeout(processFastSyncQueue, 300);
                 appData.role = role;
                 appData.currentUserName = result.user?.name || '';
                 sessionStorage.setItem('onpoint_cloud_token', cloudSessionToken);
@@ -3227,9 +3229,12 @@
                 showToast(`Login berhasil. Selamat datang, ${roleName}.`, 'success');
                 loadCloudDataAfterLogin().then(ok => { if (ok) { renderAll(); startCSNotificationPolling(); } });
             } catch (err) {
+                await supabaseClient.auth.signOut().catch(()=>{});
+                currentTenantId = '';
+                fastSyncQueue = [];
                 setLoginBusy(false);
                 document.getElementById('login-password').value = '';
-                errorEl.innerText = err.message || 'Login gagal. Periksa role, password, dan koneksi Supabase.';
+                errorEl.innerText = err.message || 'Login gagal. Periksa username, role, password, dan koneksi Supabase.';
                 errorEl.classList.remove('hidden');
             }
         }
