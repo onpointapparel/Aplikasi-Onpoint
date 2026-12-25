@@ -2074,9 +2074,16 @@
         function normalizeMockupStoragePath(value) {
             const raw = String(value || '').trim();
             if (!raw) return '';
-            const match = raw.match(/\\/storage\\/v1\\/object\\/(?:public|sign)\\/design-mockups\\/([^?]+)/i);
-            if (match) {
-                try { return decodeURIComponent(match[1]); } catch (_) { return match[1]; }
+            const markers = [
+                '/storage/v1/object/public/design-mockups/',
+                '/storage/v1/object/sign/design-mockups/'
+            ];
+            for (const marker of markers) {
+                const at = raw.indexOf(marker);
+                if (at >= 0) {
+                    const path = raw.slice(at + marker.length).split('?')[0];
+                    try { return decodeURIComponent(path); } catch (_) { return path; }
+                }
             }
             return raw;
         }
