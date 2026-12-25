@@ -2050,6 +2050,7 @@
         });
 
         let cloudSessionToken = '';
+        let currentTenantId = '';
         let orderMaterialMaster = [];
         const ORDER_NO_FABRIC_VALUE = '__ONPOINT_NO_FABRIC__';
         const ORDER_LEGACY_MATERIAL_VALUE = '__ONPOINT_LEGACY_MATERIAL__';
@@ -2077,7 +2078,7 @@
             if (!session?.user?.id) throw new Error('Sesi Supabase tidak ditemukan. Silakan login kembali.');
             const { data, error } = await supabaseClient
                 .from('users')
-                .select('user_id,role,name,active,auth_user_id')
+                .select('user_id,role,name,active,auth_user_id,tenant_id')
                 .eq('auth_user_id', session.user.id)
                 .maybeSingle();
             if (error) throw sbError(error, 'Gagal membaca profil pengguna dari public.users.');
@@ -2933,9 +2934,20 @@
         let fastSyncRunning = false;
         let fastRenderScheduled = false;
 
+        function getTenantScopedStorageKey(baseKey) {
+            return currentTenantId ? `${baseKey}:${currentTenantId}` : null;
+        }
+
         function loadFastSyncQueue() {
+            const storageKey = getTenantScopedStorageKey(FAST_SYNC_QUEUE_KEY);
+            if (!storageKey) {
+                // Legacy unscoped queues are deliberately quarantined; never replay
+                // pending writes under a different tenant's authenticated session.
+                fastSyncQueue = [];
+                return;
+            }
             try {
-                const raw = localStorage.getItem(FAST_SYNC_QUEUE_KEY);
+                const raw = localStorage.getItem(storageKey);
                 fastSyncQueue = raw ? JSON.parse(raw) : [];
                 if (!Array.isArray(fastSyncQueue)) fastSyncQueue = [];
             } catch (e) {
@@ -2944,8 +2956,10 @@
         }
 
         function persistFastSyncQueue() {
+            const storageKey = getTenantScopedStorageKey(FAST_SYNC_QUEUE_KEY);
+            if (!storageKey) return;
             try {
-                localStorage.setItem(FAST_SYNC_QUEUE_KEY, JSON.stringify(fastSyncQueue));
+                localStorage.setItem(storageKey, JSON.stringify(fastSyncQueue));
             } catch (e) {
                 console.warn('Queue sinkronisasi tidak dapat disimpan:', e);
             }
@@ -3111,6 +3125,10 @@
                     const savedRole = sessionStorage.getItem('onpoint_cloud_role') || '';
                     if (!savedRole) return;
                     const profile = await getCurrentProfile(savedRole);
+                    if (!profile.tenant_id) throw new Error('Akun belum memiliki pemetaan tenant.');
+                    currentTenantId = String(profile.tenant_id);
+                    loadFastSyncQueue();
+                    loadLocalState();
                     cloudSessionToken = session.access_token || '';
                     appData.role = savedRole;
                     appData.currentUserName = profile.name || '';
@@ -3128,10 +3146,13 @@
         });
 
         function saveLocalState() {
-            try {
-                localStorage.setItem('onpoint_app_v4_data', JSON.stringify(appData));
-            } catch (e) {
-                console.error('Gagal menyimpan LocalStorage', e);
+            const storageKey = getTenantScopedStorageKey('onpoint_app_v4_data');
+            if (storageKey) {
+                try {
+                    localStorage.setItem(storageKey, JSON.stringify(appData));
+                } catch (e) {
+                    console.error('Gagal menyimpan LocalStorage', e);
+                }
             }
 
             // Jangan render seluruh aplikasi berkali-kali dalam satu event.
@@ -3140,11 +3161,12 @@
         }
 
         function loadLocalState() {
-            const saved = localStorage.getItem('onpoint_app_v4_data');
+            const storageKey = getTenantScopedStorageKey('onpoint_app_v4_data');
+            if (!storageKey) return;
+            const saved = localStorage.getItem(storageKey);
             if (saved) {
-                try { 
-                    let parsed = JSON.parse(saved);
-                    // Merge to ensure new properties like passwords exist in old saves
+                try {
+                    const parsed = JSON.parse(saved);
                     appData = { ...appData, ...parsed };
                 } catch (e) {}
             }
@@ -3173,6 +3195,10 @@
             setLoginBusy(true, 'Memverifikasi...');
             try {
                 const result = await cloudRequest('login', { role, password: pass });
+                if (!result.user?.tenant_id) throw new Error('Akun belum memiliki pemetaan tenant. Login dihentikan demi keamanan.');
+                currentTenantId = String(result.user.tenant_id);
+                loadFastSyncQueue();
+                loadLocalState();
                 cloudSessionToken = result.token || '';
                 appData.role = role;
                 appData.currentUserName = result.user?.name || '';
@@ -3201,6 +3227,8 @@
             document.getElementById('main-app').classList.add('hidden');
             document.getElementById('login-password').value = '';
             cloudSessionToken = '';
+            currentTenantId = '';
+            fastSyncQueue = [];
             sessionStorage.removeItem('onpoint_cloud_token');
             sessionStorage.removeItem('onpoint_cloud_role');
             stopCSNotificationPolling();
