@@ -9325,7 +9325,7 @@ async function openPieceworkCompletionModal() {
             const modal=document.getElementById('community-payment-modal');
             if(modal)modal.classList.add('hidden');
             const form=document.getElementById('community-payment-form');if(form)form.reset();
-            const submit=document.getElementById('community-payment-submit');if(submit){submit.disabled=false;submit.innerHTML='<i class="fa-solid fa-check mr-1"></i>Simpan Pembayaran>';}
+            const submit=document.getElementById('community-payment-submit');if(submit){submit.disabled=false;submit.innerHTML='<i class="fa-solid fa-check mr-1"></i>Simpan Pembayaran';}
         }
         function communityRecordInvoicePayment(invoiceId){
             const p=communityProjects.find(x=>x.id===communitySelectedId),inv=p?.invoices.find(x=>x.id===invoiceId);if(!inv)return;
