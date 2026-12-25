@@ -112,8 +112,35 @@ Generated from live Supabase migration ledgers on 2026-12-25. This is a name-lev
 - Both environments contain divergent legacy migration histories. Reconcile by comparing actual schema objects, policies, function definitions, grants, and data invariants feature by feature.
 - Production uses `public.users.user_id text` (legacy `USR-*` identifiers); Development uses `public.users.user_id uuid`. Migrations touching user identifiers must retain environment-specific compatibility or use dynamic SQL with verified type handling.
 - The private Master Admin registry has RLS enabled in both environments. Production Master Admin RPCs use text user IDs; Development RPCs use UUID user IDs.
-- Two new security migrations are present on the feature branch: `20261225160000_enable_master_admin_private_table_rls.sql` (Production) and `20261225160500_harden_kms_master_admin_rpc_dev.sql` (Development).
+- Three applied security migrations are now committed using their exact database ledger versions: `20261225151853_enable_master_admin_private_table_rls.sql` (Production), `20261225151941_harden_kms_master_admin_rpc_dev.sql` (Development), and `20261225152400_tighten_production_role_policies.sql` (Production).
 
 ## Remaining verification
 - Complete a semantic schema diff and review all unmatched migrations before any future automated migration replay.
 - Keep this document updated after every intentional migration applied directly to either environment.
+
+## Live schema comparison snapshot (2026-12-25)
+
+A direct `information_schema` / catalog comparison was also run; it confirms that ledger drift corresponds to real schema differences, not just version-number naming.
+
+| Object | Production | Development |
+|---|---:|---:|
+| Public base tables | 58 | 56 |
+| Public columns | 892 | 791 |
+| Public functions | 61 | 61 |
+| Public RLS policies | 163 | 114 |
+
+- Production-only base tables: `audit_log`, `project_order_product_hpp_snapshots`. No Development-only base tables were found.
+- Column comparison: 103 columns exist only in Production, 2 only in Development, and 9 shared columns have different types.
+- Shared function comparison: 20 function definitions differ; 7 function signatures exist only in Production and 7 only in Development.
+- Policy catalogs differ substantially. Tenant-isolation guards are RESTRICTIVE in both environments, and every public base table has RLS enabled.
+- Important type differences:
+  - `public.users.user_id`: Production `text` (legacy `USR-*`), Development `uuid`.
+  - `kms_account_audit_logs.target_user_id` and `kms_password_recovery.target_user_id`: Production `text`, Development `uuid`.
+  - `defects.date`, `expenses.date`, `payments.date`, `payroll_payments.payment_date`: Production `timestamptz`, Development `date`.
+  - `defects.qty`: Production `numeric`, Development `integer`.
+  - `orders.deadline`: Production `timestamptz`, Development `text`.
+- Production's broad permissive role policies were found to be more permissive than Development. They were replaced with explicit role/command policies and verified with active Owner, CS, and Produksi session contexts. See `docs/KMS_ROLE_ACCESS_AUDIT.md`.
+
+## Reconciliation conclusion
+
+The schema differences are significant enough that automated replay or mass migration repair would be unsafe. Reconcile each unmatched migration against the actual object definitions and business semantics; preserve the Production legacy text identifiers and the differing date/quantity types until a separately tested data migration is designed.
