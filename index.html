@@ -9059,66 +9059,35 @@ async function openPieceworkCompletionModal() {
             }
             const date=document.getElementById('community-new-date').value||new Date().toISOString().slice(0,10);
             const application=document.getElementById('community-new-application').value;
-            let saved=0,incomplete=0;
             try{
                 if(!window.ONPOINT_HPP)throw new Error('Modul kalkulasi HPP belum dimuat.');
                 const config=await window.ONPOINT_HPP.loadConfiguration(supabaseClient);
                 const material=config.materials.find(m=>String(m.material_id)===String(materialId));
                 if(!material)throw new Error('Bahan tidak ditemukan di Master HPP. Muat ulang daftar bahan.');
-                for(const row of rows){
-                    const item={item_id:'COMMUNITY-'+p.id+'-'+(saved+1),category:row.category,size:row.size,sleeve:row.sleeve,qty:row.qty,bonus:row.bonus,dtfDesigns:row.dtfDesigns};
+                const preparedItems=[];
+                let incomplete=0;
+                for(let index=0;index<rows.length;index++){
+                    const row=rows[index];
+                    const item={item_id:'COMMUNITY-'+p.id+'-'+(index+1),category:row.category,size:row.size,sleeve:row.sleeve,qty:row.qty,bonus:row.bonus,dtfDesigns:row.dtfDesigns};
                     const hppResult=window.ONPOINT_HPP.calculateOrder({
-                        order:{
-                            id:'COMMUNITY-'+p.id,
-                            sablon:application,
-                            kain:material.material_name,
-                            materialId:material.material_id,
-                            materialGroupSnapshot:material.material_group,
-                            fabricPricePerKgSnapshot:Number(material.price_per_kg||0),
-                            fabricWastePercentSnapshot:Number(material.waste_percent||0)
-                        },
-                        items:[item],
-                        materials:config.materials,
-                        consumptions:config.consumptions,
-                        rules:config.rules,
-                        dtfMaster:config.dtfMaster,
-                        calculatedBy:appData.currentUserName||null
+                        order:{id:'COMMUNITY-'+p.id,sablon:application,kain:material.material_name,materialId:material.material_id,materialGroupSnapshot:material.material_group,fabricPricePerKgSnapshot:Number(material.price_per_kg||0),fabricWastePercentSnapshot:Number(material.waste_percent||0)},
+                        items:[item],materials:config.materials,consumptions:config.consumptions,rules:config.rules,dtfMaster:config.dtfMaster,calculatedBy:appData.currentUserName||null
                     });
                     const snap=hppResult.complete?hppResult.snapshots[0]:null;
-                    const hppSnapshot={
-                        complete:!!hppResult.complete,
-                        calculation_version:hppResult.version,
-                        calculated_at:new Date().toISOString(),
-                        material_id:material.material_id,
-                        material_name:material.material_name,
-                        application_type:application,
-                        quantity:row.qty,
-                        missing_inputs:hppResult.missingInputs||[],
-                        unit_hpp:snap?Number(snap.total_unit_hpp):null,
-                        total_hpp:snap?Number(snap.total_hpp):null,
-                        per_order_cost_total:snap?Number(snap.per_order_cost_total||0):0,
-                        unit_hpp_before_per_order:snap?Number(snap.unit_hpp_before_per_order):null,
-                        packing_cost_before_per_order_per_piece:snap?Number(snap.packing_cost_before_per_order_per_piece||0):null,
-                        breakdown:snap
-                    };
-                    const {error}=await supabaseClient.rpc('community_add_deposit_with_hpp',{
-                        p_project_id:p.id,p_deposit_date:date,p_product_name:product,p_fabric_name:material.material_name,
-                        p_category:row.category,p_size:row.size,p_sleeve:row.sleeve,p_quantity:row.qty,
-                        p_unit_price:row.price,p_application_type:application,p_is_bonus:row.bonus,
-                        p_dtf_designs:row.dtfDesigns,p_hpp_snapshot:hppSnapshot
-                    });
-                    if(error)throw sbError(error,'Gagal menyimpan '+row.category+' '+row.size+'.');
-                    saved++;if(!hppResult.complete)incomplete++;
+                    const hppSnapshot={complete:!!hppResult.complete,calculation_version:hppResult.version,calculated_at:new Date().toISOString(),material_id:material.material_id,material_name:material.material_name,application_type:application,quantity:row.qty,missing_inputs:hppResult.missingInputs||[],unit_hpp:snap?Number(snap.total_unit_hpp):null,total_hpp:snap?Number(snap.total_hpp):null,per_order_cost_total:snap?Number(snap.per_order_cost_total||0):0,unit_hpp_before_per_order:snap?Number(snap.unit_hpp_before_per_order):null,packing_cost_before_per_order_per_piece:snap?Number(snap.packing_cost_before_per_order_per_piece||0):null,breakdown:snap};
+                    if(!hppResult.complete)incomplete++;
+                    preparedItems.push({category:row.category,size:row.size,sleeve:row.sleeve,quantity:row.qty,unit_price:row.price,is_bonus:row.bonus,dtf_designs:row.dtfDesigns,hpp_snapshot:hppSnapshot});
                 }
-                ['community-new-product'].forEach(id=>document.getElementById(id).value='');
+                const {data:depositId,error}=await supabaseClient.rpc('community_add_deposit_batch_with_hpp',{p_project_id:p.id,p_deposit_date:date,p_product_name:product,p_fabric_name:material.material_name,p_application_type:application,p_items:preparedItems});
+                if(error)throw sbError(error,'Gagal menyimpan satu setoran ukuran.');
+                document.getElementById('community-new-product').value='';
                 document.getElementById('community-size-entry-rows').innerHTML='';
                 communityUpdateSizeEntryTotal();communityCloseDepositForm();
                 await communityLoadProjects();communityOpenProject(p.id);
                 const totalQty=rows.reduce((sum,row)=>sum+row.qty,0);
-                showToast(saved+' rincian berhasil disimpan ('+totalQty+' pcs). '+(incomplete?incomplete+' rincian HPP belum lengkap; periksa Master HPP/ukuran DTF.':'Snapshot HPP berhasil tersimpan untuk seluruh rincian.'),incomplete?'info':'success');
-            }catch(err){
-                showToast((saved?'Sebagian rincian sudah tersimpan ('+saved+'/'+rows.length+'). Periksa daftar setoran sebelum mencoba lagi. ':'Belum ada rincian yang tersimpan. ')+err.message,'error');
-            }
+                const savedDeposit=communityProjects.find(x=>x.id===p.id)?.deposits.find(x=>String(x.depositId)===String(depositId));
+                showToast('1 setoran berhasil disimpan: '+(savedDeposit?.depositCode||'nomor setoran baru')+' · '+rows.length+' rincian ukuran · '+totalQty+' pcs. '+(incomplete?incomplete+' rincian HPP belum lengkap.':'Snapshot HPP tersimpan untuk seluruh rincian.'),incomplete?'info':'success');
+            }catch(err){showToast('Setoran tidak tersimpan. Tidak ada rincian ukuran yang disimpan sebagian. '+err.message,'error');}
         }
         function communityRenderWork(p){
             const el=document.getElementById('community-work-list');if(!el)return;
@@ -9245,19 +9214,29 @@ async function openPieceworkCompletionModal() {
         }
         function communityRenderDepositSpkButtons(p){
             const el=document.getElementById('community-spk-list');if(!el)return;
-            const groups=new Map();(p.deposits||[]).forEach(d=>{const k=String(d.depositId);if(!groups.has(k))groups.set(k,{id:d.depositId,code:d.depositCode,date:d.date,items:[]});groups.get(k).items.push(d);});
-            const list=[...groups.values()];
-            el.innerHTML='<h5 class="text-[10px] font-extrabold text-slate-600 uppercase mb-2">SPK Produksi per Setoran</h5>'+(list.length?list.map(d=>'<div class="flex justify-between items-center border rounded-lg p-2"><div><b class="text-[10px]">'+communityEsc(d.code)+'</b><p class="text-[9px] text-slate-500">'+communityEsc(d.date)+' · '+d.items.reduce((n,x)=>n+Number(x.qty||0),0)+' pcs</p></div><button onclick="communityOpenDepositSpk(\''+p.id+'\',\''+d.id+'\')" class="bg-slate-800 text-white rounded-lg px-3 py-2 text-[10px] font-bold">Cetak SPK</button></div>').join(''):'<p class="text-[10px] text-slate-400">Belum ada setoran.</p>');
+            const groups=new Map();
+            (p.deposits||[]).forEach(d=>{const key=String(d.depositId);if(!groups.has(key))groups.set(key,{id:d.depositId,code:d.depositCode,date:d.date,items:[]});groups.get(key).items.push(d);});
+            const list=[...groups.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+            el.innerHTML='<h5 class="text-[10px] font-extrabold text-slate-600 uppercase mb-2">SPK per Kedatangan / Setoran Klien</h5>'+
+                (list.length?list.map(d=>'<div class="flex justify-between items-center gap-3 border rounded-lg p-3"><div><b class="text-[11px]">'+communityEsc(d.code)+'</b><p class="text-[10px] text-slate-500">'+communityEsc(d.date)+' · '+d.items.length+' rincian ukuran · '+d.items.reduce((n,x)=>n+Number(x.qty||0),0)+' pcs</p></div><button onclick="communityOpenDepositSpk(\''+p.id+'\',\''+d.id+'\')" class="bg-slate-800 text-white rounded-lg px-3 py-2 text-[10px] font-bold whitespace-nowrap"><i class="fa-solid fa-print mr-1"></i>Cetak 1 SPK</button></div>').join(''):'<p class="text-[10px] text-slate-400">Belum ada setoran.</p>');
         }
         function communityOpenDepositSpk(projectId,depositId){
             const p=communityProjects.find(x=>String(x.id)===String(projectId));if(!p)return;
-            const items=(p.deposits||[]).filter(x=>String(x.depositId)===String(depositId));if(!items.length)return showToast('Setoran tidak ditemukan.','error');
-            const qty=items.reduce((n,x)=>n+Number(x.qty||0),0),paid=items.filter(x=>!x.bonus).reduce((n,x)=>n+Number(x.qty||0),0),bonus=qty-paid;
-            const boxes=items.map(x=>'<div class="border rounded-lg p-3 text-center '+(x.bonus?'bg-amber-50 border-amber-300':'')+'"><b class="block text-xs">'+communityEsc(x.product)+'</b><span class="text-[10px]">'+communityEsc(x.category||'Dewasa')+' · '+communityEsc(x.sleeve||'Pendek')+'</span><b class="block text-2xl">'+communityEsc(x.size)+'</b><strong>'+Number(x.qty||0)+' PCS</strong><p class="text-[9px] font-bold">'+(x.bonus?'BONUS / GRATIS':'BERBAYAR')+'</p></div>').join('');
+            const items=(p.deposits||[]).filter(x=>String(x.depositId)===String(depositId));
+            if(!items.length)return showToast('Setoran tidak ditemukan.','error');
+            const grouped=new Map();
+            items.forEach(x=>{const key=[x.product,x.fabric,x.category,x.sleeve,x.size,x.bonus?'BONUS':'BERBAYAR',x.price].join('|');if(!grouped.has(key))grouped.set(key,{...x,qty:0});grouped.get(key).qty+=Number(x.qty||0);});
+            const lines=[...grouped.values()];
+            const qty=lines.reduce((n,x)=>n+Number(x.qty||0),0),paid=lines.filter(x=>!x.bonus).reduce((n,x)=>n+Number(x.qty||0),0),bonus=lines.filter(x=>x.bonus).reduce((n,x)=>n+Number(x.qty||0),0);
+            const total=lines.reduce((n,x)=>n+Number(x.qty||0)*Number(x.price||0),0);
+            const rows=lines.map((x,i)=>'<tr class="border-b text-xs '+(x.bonus?'bg-amber-50':'')+'"><td class="p-2 text-center">'+(i+1)+'</td><td class="p-2">'+communityEsc(x.product)+'</td><td class="p-2">'+communityEsc(x.category||'Dewasa')+'</td><td class="p-2">'+communityEsc(x.sleeve||'Pendek')+'</td><td class="p-2 text-center font-black">'+communityEsc(x.size)+'</td><td class="p-2 text-center">'+(x.bonus?'<b class="text-amber-700">BONUS</b>':'Berbayar')+'</td><td class="p-2 text-right">'+Number(x.qty||0)+'</td></tr>').join('');
             const area=document.getElementById('printable-area'),title=document.getElementById('print-modal-title'),actions=document.getElementById('invoice-download-actions');
-            area.innerHTML='<div class="max-w-4xl mx-auto bg-white border rounded-xl p-6 text-slate-900"><div class="flex justify-between border-b-4 border-slate-900 pb-4 mb-5"><div><b class="text-brand-600">ONPOINT APPAREL</b><h1 class="text-2xl font-black">SURAT PERINTAH KERJA</h1><p class="text-[10px] text-slate-400">ORDER KOMUNITAS · PER SETORAN</p></div><div class="text-right"><b>'+communityEsc(items[0].depositCode)+'</b><p class="text-xs">'+communityEsc(items[0].date)+'</p></div></div><div class="grid grid-cols-2 gap-4 mb-5 text-sm"><div>Proyek<b class="block">'+communityEsc(p.name)+'</b></div><div>Customer<b class="block">'+communityEsc(p.customer)+'</b></div></div><div class="grid grid-cols-3 gap-3 text-center mb-5"><div>Total produksi<b class="block text-xl">'+qty+'</b></div><div>Berbayar<b class="block text-xl">'+paid+'</b></div><div>Bonus<b class="block text-xl">'+bonus+'</b></div></div><h3 class="font-bold text-xs uppercase mb-3">Rincian ukuran setoran</h3><div class="grid grid-cols-2 sm:grid-cols-4 gap-3">'+boxes+'</div><div class="mt-8 border-t pt-4 grid grid-cols-2 gap-8 text-xs"><div>Catatan produksi<div class="h-14 border-b"></div></div><div class="text-center">Penanggung jawab produksi<div class="h-14 border-b"></div>ONPOINT APPAREL</div></div></div>';
-            title.textContent='SPK Order Komunitas per Setoran';if(actions)actions.classList.add('hidden');openModal('modalPrint');
+            area.innerHTML='<div class="max-w-4xl mx-auto bg-white border rounded-xl p-6 text-slate-900"><div class="flex justify-between items-start border-b-4 border-slate-900 pb-4 mb-5"><div><b class="text-brand-600 tracking-widest">ONPOINT APPAREL</b><h1 class="text-2xl font-black mt-1">SURAT PERINTAH KERJA</h1><p class="text-[10px] text-slate-500">ORDER KOMUNITAS · SATU KALI SETORAN KLIEN</p></div><div class="text-right"><b class="text-lg">'+communityEsc(items[0].depositCode)+'</b><p class="text-xs text-slate-500 mt-1">'+communityEsc(items[0].date)+'</p></div></div><div class="grid grid-cols-2 gap-4 mb-5 text-sm"><div><span class="text-[10px] uppercase text-slate-400">Nama proyek</span><b class="block text-base">'+communityEsc(p.name)+'</b><span class="text-xs text-slate-500">'+communityEsc(p.code||'')+'</span></div><div><span class="text-[10px] uppercase text-slate-400">Customer</span><b class="block text-base">'+communityEsc(p.customer)+'</b><span class="text-xs text-slate-500">'+communityEsc(p.phone||'-')+'</span></div></div><div class="mb-4 text-xs"><b>Produk:</b> '+communityEsc(items[0].product)+' &nbsp; <b>Bahan:</b> '+communityEsc(items[0].fabric)+' &nbsp; <b>Aplikasi:</b> '+communityEsc(items[0].applicationType||'-')+'</div><table class="w-full border-collapse"><thead class="bg-slate-100"><tr class="text-[10px] uppercase"><th class="p-2">No</th><th class="p-2 text-left">Produk</th><th class="p-2 text-left">Kategori</th><th class="p-2 text-left">Lengan</th><th class="p-2">Ukuran</th><th class="p-2">Jenis</th><th class="p-2 text-right">Qty (pcs)</th></tr></thead><tbody>'+rows+'</tbody></table><div class="grid grid-cols-4 gap-2 mt-4 text-center text-xs"><div class="bg-slate-50 rounded-lg p-3"><span class="text-slate-500">Rincian ukuran</span><b class="block text-lg">'+lines.length+'</b></div><div class="bg-slate-50 rounded-lg p-3"><span class="text-slate-500">Total pcs</span><b class="block text-lg">'+qty+'</b></div><div class="bg-emerald-50 rounded-lg p-3"><span class="text-emerald-700">Berbayar</span><b class="block text-lg">'+paid+'</b></div><div class="bg-amber-50 rounded-lg p-3"><span class="text-amber-700">Bonus</span><b class="block text-lg">'+bonus+'</b></div></div><div class="mt-4 flex justify-end text-sm"><b>Total nilai item berbayar: '+communityMoney(total)+'</b></div><div class="mt-8 border-t pt-4 grid grid-cols-2 gap-8 text-xs"><div>Catatan / instruksi produksi:<div class="h-14 border-b mt-2"></div></div><div class="text-center">Penanggung jawab produksi<div class="h-14 border-b mt-2"></div>ONPOINT APPAREL</div></div></div>';
+            title.textContent='SPK Order Komunitas · '+items[0].depositCode;
+            if(actions)actions.classList.add('hidden');
+            openModal('modalPrint');
         }
+
         async function communityCompleteAssignment(projectId,assignmentId){
             const p=communityProjects.find(x=>String(x.id)===String(projectId)),w=p?.work.find(x=>String(x.assignment_id)===String(assignmentId));
             if(!p||!w)return showToast('Penugasan tidak ditemukan.','error');
