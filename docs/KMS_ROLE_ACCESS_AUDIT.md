@@ -1,0 +1,54 @@
+# KMS / ONPOINT role-access audit
+
+Date: 2026-12-25  
+Environment: ONPOINT Production (Supabase project `feuycibgkdiyzvrvltbc`), compared with KMS Development.
+
+## Production policy hardening applied
+
+The Production database had permissive `*_team_access` policies granting `ALL` operations to Owner, CS, and Production on tables where Development used narrower per-command policies. PostgreSQL permissive policies combine with OR, so those broad policies could override the intended command-specific restrictions.
+
+Removed broad policies:
+- `customers_team_access`
+- `expenses_team_access`
+- `defects_team_access`
+- `order_items_team_access`
+- `orders_team_access`
+- `payments_team_access`
+- `settings_team_access`
+- `stock_team_access`
+- `payroll_periods_team_read`
+
+Replaced them with explicit per-role/per-command policies matching the Development model. Existing RESTRICTIVE tenant isolation guards remain enabled and unchanged.
+
+## Expected role matrix
+
+| Resource | Owner | CS | Produksi |
+|---|---|---|---|
+| Customers | Read/write | Read/write | No direct access |
+| Expenses | Read/write | No direct access | No direct access |
+| Defects | Read/update/delete; create | Read | Read/create |
+| Orders | Read/update; create/delete | Read/update; create/delete | Read/update |
+| Order items | Read | Read | Read |
+| Payments | Read/create/update/delete | Read/create/update | No direct access |
+| Settings | Read/write | No direct access | No direct access |
+| Stock | Read/write/delete | Read | Read/write |
+| Payroll periods | Read/write | No direct access | No direct access |
+| Employees | Read/write | No direct access | No direct access |
+| Payroll items/payments | Read/write | No direct access | No direct access |
+
+## Database-level verification
+
+Tested using actual active Production Auth user IDs while switching the SQL session to the `authenticated` database role. The session identity was set through the Postgres JWT claim context; no password was read or changed.
+
+Observed visible row counts:
+- Owner: customers 52, expenses 41, orders 56, order items 269, payments 102, settings 5, stock 5, payroll periods 4.
+- CS: customers 52, expenses 0, orders 56, order items 269, payments 102, settings 0, stock 5, payroll periods 0.
+- Produksi: customers 0, expenses 0, orders 56, order items 269, payments 0, settings 0, stock 5, payroll periods 0.
+
+The defects table currently returns zero rows for all three roles; its command-level policies were compared with Development but row visibility cannot be proven from an empty table.
+
+All base tables in the exposed `public` schema have RLS enabled in both environments. The Production and Development tenant guards remain RESTRICTIVE.
+
+## Important distinction
+
+These are database RLS tests, not full browser/API tests. They verify read visibility and inspect write policies; they do not replace a real client test of every insert/update/delete flow. The Production and Development policy catalogs still differ in names/counts because their migration histories diverged. Keep the schema/migration reconciliation task open and do not replay historical migrations automatically.
