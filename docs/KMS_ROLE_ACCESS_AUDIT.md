@@ -52,3 +52,11 @@ All base tables in the exposed `public` schema have RLS enabled in both environm
 ## Important distinction
 
 These are database RLS tests, not full browser/API tests. They verify read visibility and inspect write policies; they do not replace a real client test of every insert/update/delete flow. The Production and Development policy catalogs still differ in names/counts because their migration histories diverged. Keep the schema/migration reconciliation task open and do not replay historical migrations automatically.
+
+## Additional security checks
+
+- Public base tables with RLS disabled: 0 in Production and 0 in Development.
+- Public `SECURITY DEFINER` functions: 28 in Production and 27 in Development; every one has a pinned `search_path`.
+- A static guard-presence scan of authenticated-callable public `SECURITY DEFINER` functions found no function missing all recognized identity/tenant/role guard patterns. This is a heuristic source scan, not a substitute for manual review of every code path.
+- Supabase Security Advisor still reports 21 callable `SECURITY DEFINER` warnings in Production and 22 in Development. These include intended RPCs and context helpers; each requires individual review before changing its grant or security mode. No blanket revoke was applied.
+- Leaked Password Protection remains disabled because the organization is on the Free plan; Supabase documents this feature as Pro and above.
