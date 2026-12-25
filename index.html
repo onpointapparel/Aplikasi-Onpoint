@@ -2049,6 +2049,7 @@
 
         let cloudSessionToken = '';
         let currentTenantId = '';
+        let mockupSignedUrlRefreshTimer = null;
         let orderMaterialMaster = [];
         const ORDER_NO_FABRIC_VALUE = '__ONPOINT_NO_FABRIC__';
         const ORDER_LEGACY_MATERIAL_VALUE = '__ONPOINT_LEGACY_MATERIAL__';
@@ -2113,6 +2114,16 @@
         async function refreshAllMockupSignedUrls() {
             const orders = Array.isArray(appData.orders) ? appData.orders : [];
             await Promise.all(orders.map(order => refreshOrderMockupSignedUrl(order)));
+        }
+
+        function scheduleMockupSignedUrlRefresh() {
+            if (mockupSignedUrlRefreshTimer) clearInterval(mockupSignedUrlRefreshTimer);
+            mockupSignedUrlRefreshTimer = setInterval(async () => {
+                if (!cloudSessionToken) return;
+                await refreshAllMockupSignedUrls();
+                scheduleMockupSignedUrlRefresh();
+                scheduleFastRender();
+            }, 45 * 60 * 1000);
         }
 
         async function getCurrentProfile(expectedRole) {
@@ -3312,6 +3323,8 @@
             cloudSessionToken = '';
             currentTenantId = '';
             fastSyncQueue = [];
+            if (mockupSignedUrlRefreshTimer) clearInterval(mockupSignedUrlRefreshTimer);
+            mockupSignedUrlRefreshTimer = null;
             sessionStorage.removeItem('onpoint_cloud_token');
             sessionStorage.removeItem('onpoint_cloud_role');
             stopCSNotificationPolling();
