@@ -2071,6 +2071,43 @@
             return data?.session || null;
         }
 
+        function normalizeMockupStoragePath(value) {
+            const raw = String(value || '').trim();
+            if (!raw) return '';
+            const match = raw.match(/\\/storage\\/v1\\/object\\/(?:public|sign)\\/design-mockups\\/([^?]+)/i);
+            if (match) {
+                try { return decodeURIComponent(match[1]); } catch (_) { return match[1]; }
+            }
+            return raw;
+        }
+
+        async function refreshOrderMockupSignedUrl(order) {
+            if (!order) return '';
+            const raw = normalizeMockupStoragePath(order.designMockupCloud || order.designMockupLocal || '');
+            if (!raw) { order.designMockupSignedUrl = ''; return ''; }
+            if (!raw.startsWith('orders/')) {
+                order.designMockupSignedUrl = raw;
+                return raw;
+            }
+            const { data, error } = await supabaseClient.storage
+                .from('design-mockups')
+                .createSignedUrl(raw, 3600);
+            if (error) {
+                order.designMockupSignedUrl = '';
+                console.warn('Signed URL mockup tidak dapat dibuat:', error.message);
+                return '';
+            }
+            order.designMockupLocal = raw;
+            order.designMockupCloud = raw;
+            order.designMockupSignedUrl = data?.signedUrl || '';
+            return order.designMockupSignedUrl;
+        }
+
+        async function refreshAllMockupSignedUrls() {
+            const orders = Array.isArray(appData.orders) ? appData.orders : [];
+            await Promise.all(orders.map(order => refreshOrderMockupSignedUrl(order)));
+        }
+
         async function getCurrentProfile(expectedRole) {
             const session = await getAuthSession();
             if (!session?.user?.id) throw new Error('Sesi Supabase tidak ditemukan. Silakan login kembali.');
@@ -2139,8 +2176,9 @@
                 updatedAt: o.updated_at,
                 designStatus: o.design_status || '',
                 designVersion: o.design_version || 'V1',
-                designMockupLocal: o.design_mockup_local || '',
-                designMockupCloud: o.design_mockup_cloud || '',
+                designMockupLocal: normalizeMockupStoragePath(o.design_mockup_cloud || o.design_mockup_local || ''),
+                designMockupCloud: normalizeMockupStoragePath(o.design_mockup_cloud || o.design_mockup_local || ''),
+                designMockupSignedUrl: '',
                 totalQty: Number(o.total_qty || 0),
                 totalPrice: Number(o.total_price || 0),
                 totalHpp: Number(o.total_hpp || 0),
@@ -2307,8 +2345,8 @@
                 order_type: String(o.orderType || o.order_type || 'REGULAR').toUpperCase(),
                 deadline: o.deadline || '', dp: Number(o.dp || 0), status: o.status || '',
                 design_status: o.design_status || o.designStatus || '', design_version: o.design_version || o.designVersion || 'V1',
-                design_mockup_local: o.design_mockup_local || o.designMockupLocal || '',
-                design_mockup_cloud: o.design_mockup_cloud || o.designMockupCloud || '', notes: o.notes || '',
+                design_mockup_local: normalizeMockupStoragePath(o.design_mockup_local || o.designMockupLocal || o.design_mockup_cloud || o.designMockupCloud || ''),
+                design_mockup_cloud: normalizeMockupStoragePath(o.design_mockup_cloud || o.designMockupCloud || o.design_mockup_local || o.designMockupLocal || ''), notes: o.notes || '',
                 total_qty: Number(o.total_qty ?? o.totalQty ?? 0), total_price: Number(o.total_price ?? o.totalPrice ?? 0),
                 total_hpp: Number(o.total_hpp ?? o.totalHpp ?? 0), hpp_fabric: Number(o.hpp_fabric ?? o.hppFabric ?? 0),
                 hpp_print: Number(o.hpp_print ?? o.hppPrint ?? 0), hpp_sew: Number(o.hpp_sew ?? o.hppSew ?? 0),
@@ -2743,18 +2781,17 @@
                         cacheControl: '3600'
                     });
                 if (error) throw sbError(error, 'Gagal upload mockup ke Supabase Storage.');
-                const { data: publicData } = supabaseClient.storage
+                const { data: signedData, error: signedError } = await supabaseClient.storage
                     .from('design-mockups')
-                    .getPublicUrl(data.path);
-                const publicUrl = publicData?.publicUrl || '';
-                if (!publicUrl) throw new Error('URL mockup tidak berhasil dibuat.');
+                    .createSignedUrl(data.path, 3600);
+                if (signedError || !signedData?.signedUrl) throw sbError(signedError, 'Mockup tersimpan tetapi URL privat gagal dibuat.');
                 return {
                     ok: true,
                     fileId: data.path,
                     path: data.path,
-                    url: publicUrl,
-                    downloadUrl: publicUrl,
-                    thumbnailUrl: publicUrl
+                    url: signedData.signedUrl,
+                    downloadUrl: signedData.signedUrl,
+                    thumbnailUrl: signedData.signedUrl
                 };
             }
             throw new Error('Fitur backend belum dipetakan: ' + action);
@@ -2831,6 +2868,7 @@
                         bonus: s.bonus === true || s.bonus === 'true' || s.is_bonus === true || s.is_bonus === 'true'
                     })) : []
                 })) : [];
+                await refreshAllMockupSignedUrls();
                 appData.expenses = Array.isArray(d.expenses) ? d.expenses.map(x => ({
                     id: x.id || x.expense_id,
                     date: x.date || '',
@@ -5213,7 +5251,7 @@
                 if(o.designStatus === 'Approved') badgeClass = 'bg-emerald-100 text-emerald-700 border border-emerald-200';
 
                 // Display Mockup Thumbnail if exists
-                let imgThumb = o.designMockupLocal || 'https://via.placeholder.com/150?text=No+Image';
+                let imgThumb = o.designMockupSignedUrl || o.designMockupLocal || 'https://via.placeholder.com/150?text=No+Image';
 
                 container.innerHTML += `
                     <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row gap-4 items-start sm:items-center hover:border-brand-300 transition shadow-sm">
@@ -5300,7 +5338,7 @@
             }
 
             const preview = document.getElementById('mockup-preview-box');
-            const img = order.designMockupLocal || order.designMockupCloud || '';
+            const img = order.designMockupSignedUrl || order.designMockupLocal || order.designMockupCloud || '';
             if (preview) preview.innerHTML = img
                 ? `<img src="${img}" class="max-h-40 mx-auto rounded-lg border object-contain"><p class="text-[10px] text-slate-500">Mockup saat ini • ${order.designVersion || 'V1'}</p>`
                 : `<i class="fa-solid fa-image text-3xl text-slate-400"></i><p class="text-xs text-slate-600">Belum ada mockup</p>`;
@@ -5320,7 +5358,7 @@
             if (!order) return showToast('Pesanan tidak ditemukan.', 'error');
             window.mockupEditOrderId = order.id;
 
-            const current = order.designMockupLocal || order.designMockupCloud || '';
+            const current = order.designMockupSignedUrl || order.designMockupLocal || order.designMockupCloud || '';
             const title = document.getElementById('mockup-edit-title');
             const version = document.getElementById('mockup-edit-version');
             const img = document.getElementById('mockup-edit-current');
@@ -5360,8 +5398,9 @@
                 const note = document.getElementById('mockup-edit-note')?.value.trim() || '';
 
                 order.designVersion = nextVersion;
-                order.designMockupLocal = upload.thumbnailUrl || upload.url || '';
-                order.designMockupCloud = upload.url || upload.downloadUrl || '';
+                order.designMockupLocal = upload.path || upload.fileId;
+                order.designMockupCloud = upload.path || upload.fileId;
+                order.designMockupSignedUrl = upload.thumbnailUrl || upload.url || '';
                 order.designStatus = 'Menunggu approval';
                 order.status = 'Desain Pending';
                 order.approvalStatus = 'Pending';
@@ -5526,7 +5565,7 @@
             }
 
             const imgEl = document.getElementById('apv-image');
-            const img = o.designMockupCloud || o.designMockupLocal || '';
+            const img = o.designMockupSignedUrl || o.designMockupCloud || o.designMockupLocal || '';
             if (img) { imgEl.src = img; imgEl.classList.remove('hidden'); }
             else { imgEl.removeAttribute('src'); imgEl.classList.add('hidden'); }
             openModal('modalApprovalPreview');
@@ -8734,8 +8773,9 @@ async function openPieceworkCompletionModal() {
                 designStatus: designStatus,
                 designVersion: isNew ? 'V1' : (oldOrder?.designVersion || 'V1'),
                 // Jangan simpan base64 besar di localStorage/Google Sheets. Simpan URL file cloud.
-                designMockupLocal: upload ? (upload.thumbnailUrl || upload.url || '') : (oldOrder?.designMockupLocal || ''),
-                designMockupCloud: upload ? (upload.url || upload.downloadUrl || '') : (manualCloudUrl || oldOrder?.designMockupCloud || ''),
+                designMockupLocal: upload ? (upload.path || upload.fileId) : (manualCloudUrl || oldOrder?.designMockupLocal || ''),
+                designMockupCloud: upload ? (upload.path || upload.fileId) : (manualCloudUrl || oldOrder?.designMockupCloud || ''),
+                designMockupSignedUrl: upload ? (upload.thumbnailUrl || upload.url || '') : (oldOrder?.designMockupSignedUrl || manualCloudUrl || ''),
                 sizes: sizes,
                 // Pertahankan riwayat pembayaran lama saat order diedit. DP awal akan
                 // disinkronkan sebagai transaksi pembayaran tersendiri setelah order tersimpan.
