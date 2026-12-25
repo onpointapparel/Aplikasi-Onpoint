@@ -8823,6 +8823,10 @@ async function openPieceworkCompletionModal() {
                 createdAt: isNew ? new Date().toISOString().split('T')[0] : oldOrder?.createdAt
             };
 
+            if (String(orderObj.designMockupCloud || '').startsWith('orders/')) {
+                await refreshOrderMockupSignedUrl(orderObj);
+            }
+
             // Jangan menghitung ulang snapshot lama hanya karena order disimpan ulang
             // untuk perubahan catatan/mockup. HPP baru dihitung saat input produksi berubah.
             const oldSizesForHpp = Array.isArray(oldOrder?.sizes) ? oldOrder.sizes : [];
