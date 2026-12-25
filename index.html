@@ -3253,6 +3253,8 @@
             stopCSNotificationPolling();
             closeCSNotificationPanel();
             setLoginBusy(false);
+            // Clear in-memory state before another tenant can sign in on this browser.
+            window.location.reload();
         }
 
         function setupNavigation() {
