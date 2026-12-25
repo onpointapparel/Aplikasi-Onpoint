@@ -2749,11 +2749,30 @@
                 return { ok:true };
             }
             if (action === 'generateApprovalLink') {
-                const orderId = String(payload.orderId||'');
-                const token = (crypto.randomUUID().replace(/-/g,'') + crypto.randomUUID().replace(/-/g,'')).slice(0,64);
-                const { error } = await supabaseClient.from('orders').update({ approval_token:token, approval_status:'Pending', approval_created_at:new Date().toISOString() }).eq('order_id',orderId);
-                if (error) throw sbError(error,'Gagal membuat token approval.');
-                return { ok:true, orderId, token };
+                const orderId = String(payload.orderId || '');
+                const { data: existing, error: readError } = await supabaseClient
+                    .from('orders')
+                    .select('approval_token,approval_status')
+                    .eq('order_id', orderId)
+                    .maybeSingle();
+                if (readError) throw sbError(readError, 'Gagal memeriksa link approval sebelumnya.');
+                if (!existing) throw new Error('Pesanan tidak ditemukan.');
+                if (!payload.regenerate && /^[a-f0-9]{48,64}$/i.test(String(existing.approval_token || ''))) {
+                    return { ok: true, orderId, token: existing.approval_token };
+                }
+                const token = (crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '')).slice(0, 64);
+                const { error } = await supabaseClient.from('orders')
+                    .update({
+                        approval_token: token,
+                        approval_status: 'Pending',
+                        approval_note: '',
+                        approval_created_at: new Date().toISOString(),
+                        approved_at: null,
+                        approved_by_customer: false
+                    })
+                    .eq('order_id', orderId);
+                if (error) throw sbError(error, 'Gagal membuat token approval.');
+                return { ok: true, orderId, token };
             }
             if (action === 'syncSnapshot') {
                 const d = payload.data || {};
@@ -5520,8 +5539,7 @@
             const token = result.token;
             if (!token) throw new Error('Server tidak mengembalikan token approval.');
 
-            // URL approval WA WAJIB membawa token + URL backend Apps Script.
-            // Tanpa parameter api, approval.html tidak tahu harus menghubungi backend mana.
+            // Approval page uses the token-only private approval gateway.
             const url = new URL('approval.html', window.location.href);
             url.searchParams.set('t', token);
             o.approvalToken = token;
