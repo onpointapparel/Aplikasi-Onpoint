@@ -63,73 +63,137 @@
 
 <script>
 (function(){
-  const params=new URLSearchParams(location.search);
-  const token=params.get('t')||params.get('token')||'';
-  const api=(params.get('api')||'').trim().replace(/\/$/,'');
-  let current=null;
+  const params = new URLSearchParams(location.search);
+  const token = params.get('t') || params.get('token') || '';
+  const SUPABASE_URL = 'https://feuycibgkdiyzvrvltbc.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_TqQ1aiV1c66AdZQpVPzI4w_MKgPDoam';
+  const endpoint = SUPABASE_URL + '/functions/v1/approval-gateway';
+  let current = null;
 
-  const $=id=>document.getElementById(id);
-  function showError(msg){$('loading').classList.add('hidden');$('content').classList.add('hidden');$('error').classList.remove('hidden');$('error-text').textContent=msg}
-  function esc(v){return String(v==null?'':v)}
-  function statusClass(status){
-    if(status==='Approved') return 'status approved';
-    if(status==='Revision Requested') return 'status revision';
+  const $ = id => document.getElementById(id);
+  function showError(message) {
+    $('loading').classList.add('hidden');
+    $('content').classList.add('hidden');
+    $('error').classList.remove('hidden');
+    $('error-text').textContent = String(message || 'Link approval tidak dapat dibuka.');
+  }
+  function statusClass(status) {
+    if (status === 'Approved') return 'status approved';
+    if (status === 'Revision Requested') return 'status revision';
     return 'status pending';
   }
-  function statusText(status){
-    if(status==='Approved') return '✓ Desain sudah disetujui';
-    if(status==='Revision Requested') return '↻ Menunggu revisi dari tim desain';
+  function statusText(status) {
+    if (status === 'Approved') return '✓ Desain sudah disetujui';
+    if (status === 'Revision Requested') return '↻ Menunggu revisi dari tim desain';
     return '● Menunggu approval customer';
   }
-  async function setData(d){
-    current=d;
-    $('customer').textContent=esc(d.customer||'Customer'); $('order').textContent=esc(d.orderId); $('version').textContent=esc(d.designVersion||'V1');
-    $('qty').textContent=(Number(d.totalQty||0)).toLocaleString('id-ID')+' Pcs'; $('fabric').textContent=esc(d.kain||'-'); $('print').textContent=esc(d.sablon||'-');
-    const st=d.approvalStatus||'Pending'; $('status').className=statusClass(st); $('status').textContent=statusText(st);
-    if(d.approvalNote){$('server-note').textContent='Catatan terakhir: '+d.approvalNote;$('server-note').classList.remove('hidden')}
-    if(d.mockupUrl){ await loadMockupImage(); }
-    else {$('mockup').classList.add('hidden');$('empty').classList.remove('hidden')}
-    const finished=['Approved','Revision Requested'].includes(st);
-    $('decision-area').classList.toggle('hidden',finished);$('done-area').classList.toggle('hidden',!finished);
+  async function callGateway(payload) {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_PUBLISHABLE_KEY
+      },
+      body: JSON.stringify({ ...payload, token }),
+      cache: 'no-store'
+    });
+    let result;
+    try { result = await response.json(); }
+    catch (_) { throw new Error('Layanan approval mengirim respons yang tidak valid.'); }
+    if (!response.ok || result.ok === false) {
+      throw new Error(result.error || 'Permintaan approval gagal diproses.');
+    }
+    return result;
   }
-  async function loadMockupImage(){
-    if(!api) throw new Error('URL backend belum ikut di dalam link approval.');
-    if(!/^https:\/\/script\.google\.com\//i.test(api)) throw new Error('URL backend approval tidak valid.');
-    const u=api+(api.includes('?')?'&':'?')+'action=getApprovalImage&token='+encodeURIComponent(token);
-    const r=await fetch(u,{method:'GET',cache:'no-store'});
-    const text=await r.text(); let j;
-    try{j=JSON.parse(text)}catch(e){throw new Error('Backend gambar tidak mengembalikan JSON yang valid. Pastikan Apps Script sudah redeploy.');}
-    if(!r.ok||j.ok===false) throw new Error(j.error||'Preview gambar tidak dapat dimuat.');
-    const dataUrl=j.dataUrl || (j.data&&j.data.dataUrl) || '';
-    if(!dataUrl) throw new Error('Backend tidak mengirim data gambar.');
-    $('empty').textContent='Memuat preview mockup...';
-    $('mockup').onload=function(){$('mockup').classList.remove('hidden');$('empty').classList.add('hidden')};
-    $('mockup').onerror=function(){throw new Error('Data gambar diterima tetapi browser gagal menampilkannya.')};
-    $('mockup').src=dataUrl;
+  function setData(data) {
+    current = data;
+    $('customer').textContent = String(data.customer || 'Customer');
+    $('order').textContent = String(data.orderId || '');
+    $('version').textContent = String(data.designVersion || 'V1');
+    $('qty').textContent = Number(data.totalQty || 0).toLocaleString('id-ID') + ' Pcs';
+    $('fabric').textContent = String(data.kain || '-');
+    $('print').textContent = String(data.sablon || '-');
+
+    const status = data.approvalStatus || 'Pending';
+    $('status').className = statusClass(status);
+    $('status').textContent = statusText(status);
+    if (data.approvalNote) {
+      $('server-note').textContent = 'Catatan terakhir: ' + data.approvalNote;
+      $('server-note').classList.remove('hidden');
+    } else {
+      $('server-note').classList.add('hidden');
+    }
+
+    if (data.mockupUrl) {
+      $('mockup').onload = function() {
+        $('mockup').classList.remove('hidden');
+        $('empty').classList.add('hidden');
+      };
+      $('mockup').onerror = function() {
+        $('mockup').classList.add('hidden');
+        $('empty').textContent = 'Preview mockup tidak dapat dimuat. Muat ulang halaman.';
+        $('empty').classList.remove('hidden');
+      };
+      $('mockup').src = data.mockupUrl;
+      $('empty').textContent = 'Memuat preview mockup...';
+      $('empty').classList.remove('hidden');
+    } else {
+      $('mockup').removeAttribute('src');
+      $('mockup').classList.add('hidden');
+      $('empty').textContent = 'Mockup belum tersedia.';
+      $('empty').classList.remove('hidden');
+    }
+
+    const finished = ['Approved', 'Revision Requested'].includes(status);
+    $('decision-area').classList.toggle('hidden', finished);
+    $('done-area').classList.toggle('hidden', !finished);
   }
-  async function getData(){
-    if(!token) throw new Error('Token approval tidak ditemukan pada link.');
-    if(!api) throw new Error('URL backend belum ikut di dalam link approval. Buat ulang link approval dari aplikasi ONPOINT APPAREL V3.');
-    const u=api+(api.includes('?')?'&':'?')+'action=getApproval&token='+encodeURIComponent(token);
-    const r=await fetch(u,{method:'GET',cache:'no-store'}); const text=await r.text(); let j; try{j=JSON.parse(text)}catch(e){throw new Error('Backend tidak mengembalikan JSON yang valid. Pastikan Apps Script sudah di-deploy sebagai Web App.')}
-    if(!r.ok||j.ok===false) throw new Error(j.error||'Data approval tidak dapat dibaca.'); return j.data;
+  async function getData() {
+    if (!/^[a-f0-9]{48,64}$/i.test(token)) throw new Error('Token approval tidak ditemukan atau tidak valid.');
+    const result = await callGateway({ action: 'getApproval' });
+    return result.data;
   }
-  async function submitDecision(kind){
-    const note=kind==='revision'?$('revision-note').value.trim():'';
-    if(kind==='revision'&&!note) return alert('Tuliskan catatan revisi terlebih dahulu.');
-    if(!confirm(kind==='approve'?'Yakin desain ini sudah benar dan boleh masuk proses produksi?':'Kirim permintaan revisi ke tim desain?')) return;
-    const btn=kind==='revision'?$('send-revision'):$('approve-btn'); btn.disabled=true; btn.textContent='Mengirim...';
-    try{
-      const r=await fetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'approveDesign',token,approvalAction:kind,note})});
-      const text=await r.text(); let j; try{j=JSON.parse(text)}catch(e){throw new Error('Respons backend bukan JSON valid.')}
-      if(!r.ok||j.ok===false) throw new Error(j.error||'Keputusan gagal disimpan.');
-      $('revision-modal').classList.add('hidden'); alert(j.message||'Berhasil.'); const d=await getData(); setData(d);
-    }catch(e){alert('Gagal: '+(e.message||e))}finally{btn.disabled=false;btn.textContent=kind==='revision'?'Kirim Revisi':'✓ Saya Setujui'}
+  async function submitDecision(kind) {
+    const note = kind === 'revision' ? $('revision-note').value.trim() : '';
+    if (kind === 'revision' && note.length < 3) return alert('Tuliskan catatan revisi minimal 3 karakter.');
+    if (!confirm(kind === 'approve'
+      ? 'Yakin desain ini sudah benar dan boleh masuk proses produksi?'
+      : 'Kirim permintaan revisi ke tim desain?')) return;
+
+    const button = kind === 'revision' ? $('send-revision') : $('approve-btn');
+    button.disabled = true;
+    button.textContent = 'Mengirim...';
+    try {
+      const result = await callGateway({ action: 'approveDesign', approvalAction: kind, note });
+      $('revision-modal').classList.add('hidden');
+      alert(result.message || 'Keputusan berhasil disimpan.');
+      setData(await getData());
+    } catch (error) {
+      alert('Gagal: ' + (error.message || error));
+    } finally {
+      button.disabled = false;
+      button.textContent = kind === 'revision' ? 'Kirim Revisi' : '✓ Saya Setujui';
+    }
   }
-  window.submitDecision=submitDecision; window.closeRevision=()=>{$('revision-modal').classList.add('hidden')};
-  $('revision-btn').onclick=()=>{$('revision-note').value='';$('revision-modal').classList.remove('hidden');$('revision-note').focus()};
-  $('approve-btn').onclick=()=>submitDecision('approve');
-  (async()=>{try{setData(await getData());$('loading').classList.add('hidden');$('content').classList.remove('hidden')}catch(e){showError(e.message||String(e))}})();
+
+  window.submitDecision = submitDecision;
+  window.closeRevision = () => $('revision-modal').classList.add('hidden');
+  $('revision-btn').onclick = () => {
+    $('revision-note').value = '';
+    $('revision-modal').classList.remove('hidden');
+    $('revision-note').focus();
+  };
+  $('approve-btn').onclick = () => submitDecision('approve');
+
+  (async () => {
+    try {
+      setData(await getData());
+      $('loading').classList.add('hidden');
+      $('content').classList.remove('hidden');
+    } catch (error) {
+      showError(error.message || String(error));
+    }
+  })();
 })();
 </script>
 </body>
