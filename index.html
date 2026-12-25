@@ -2769,7 +2769,7 @@
                 if (readError) throw sbError(readError, 'Gagal memeriksa link approval sebelumnya.');
                 if (!existing) throw new Error('Pesanan tidak ditemukan.');
                 if (!payload.regenerate && /^[a-f0-9]{48,64}$/i.test(String(existing.approval_token || ''))) {
-                    return { ok: true, orderId, token: existing.approval_token };
+                    return { ok: true, orderId, token: existing.approval_token, approvalStatus: existing.approval_status || 'Pending' };
                 }
                 const token = (crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '')).slice(0, 64);
                 const { error } = await supabaseClient.from('orders')
@@ -2783,7 +2783,7 @@
                     })
                     .eq('order_id', orderId);
                 if (error) throw sbError(error, 'Gagal membuat token approval.');
-                return { ok: true, orderId, token };
+                return { ok: true, orderId, token, approvalStatus: 'Pending' };
             }
             if (action === 'syncSnapshot') {
                 const d = payload.data || {};
@@ -5556,7 +5556,7 @@
             const url = new URL('approval.html', window.location.href);
             url.searchParams.set('t', token);
             o.approvalToken = token;
-            o.approvalStatus = o.approvalStatus || 'Pending';
+            o.approvalStatus = result.approvalStatus || 'Pending';
             o.approvalUrl = url.toString();
             saveLocalState();
             return o.approvalUrl;
