@@ -6093,7 +6093,7 @@
                     var employee = entry.employee;
                     if (entry.qty <= 0 || entry.gross < 0) continue;
                     var existing = getPayrollEmployeeItem(period.period_id, employee.id || employee.employee_id);
-                    var paid = existing ? getPayrollPaidFor(period.period_id, employee.id || employee.employee_id) : 0;
+                    var paid = existing ? Math.max(Number(existing.paid_amount || 0), getPayrollPaidFor(period.period_id, employee.id || employee.employee_id)) : 0;
                     var row = {
                         payroll_item_id: (existing && existing.payroll_item_id) || ('PITEM-' + Date.now() + '-' + String(employee.id || employee.employee_id)),
                         period_id: period.period_id,
@@ -6701,7 +6701,7 @@ async function openPieceworkCompletionModal() {
             closeModal('modalPieceworkCompletion');
             await loadPieceworkData();
             await loadPayrollData();
-            showToast('Hasil kerja berhasil dicatat untuk '+Number(data||0)+' pekerja roster dan otomatis masuk payroll.','success');
+            showToast(Number(data||0)>0?'Hasil kerja berhasil dicatat untuk '+Number(data)+' pekerja roster dan otomatis masuk payroll.':'Permintaan ini sudah pernah diproses; tidak ada catatan atau upah ganda.','success');
         }
         function openPayrollPaymentModal(employeeId) {
             const p = getActivePayrollPeriod();
