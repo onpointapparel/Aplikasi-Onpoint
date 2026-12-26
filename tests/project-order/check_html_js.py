@@ -232,17 +232,20 @@ stage_script_contracts = {
     "stage tracker reads tenant-scoped progress": "from('community_production_stage_progress')",
     "stage tracker uses the protected reporting RPC": "rpc('community_report_stage_progress'",
 }
-production_dashboard_contracts = {
-    "production team receives a dedicated dashboard navigation entry": "{ id: 'production-dashboard', label: 'Dashboard Produksi'",
-    "production dashboard has its own view": 'id="view-production-dashboard"',
-    "production dashboard renders community batch progress": "communityRenderProductionDashboard()",
-    "production dashboard reports through the existing stage RPC": "communityReportStageProgress(\\'",
-    "production dashboard refreshes after recording progress": "await window.communityRenderProductionDashboard();",
+production_task_workspace_contracts = {
+    "Task Divisi Produksi remains the shared production workspace": 'id="view-daftar-pengerjaan"',
+    "separate Dashboard Produksi view is removed": 'id="view-production-dashboard"',
+    "Community Order task cards are included in the task view": "activeCommunityProjects",
+    "Community Order cards update production status": "unifiedUpdateCommunityStatus",
+    "Owner can open Task Divisi Produksi": "{ id: 'daftar-pengerjaan', label: 'Task Divisi Produksi'",
 }
-for description, needle in production_dashboard_contracts.items():
-    if needle not in source and needle not in stage_script:
-        sys.exit(f"FAIL: missing Production dashboard contract: {description}")
-print(f"PASS: {len(production_dashboard_contracts)} Production dashboard integration contracts")
+for description, needle in production_task_workspace_contracts.items():
+    if description == "separate Dashboard Produksi view is removed":
+        if needle in source:
+            sys.exit("FAIL: separate Dashboard Produksi view must be removed")
+    elif needle not in source:
+        sys.exit(f"FAIL: missing Task Divisi Produksi contract: {description}")
+print(f"PASS: {len(production_task_workspace_contracts)} single Task Divisi Produksi integration contracts")
 
 for description, needle in stage_script_contracts.items():
     if needle not in stage_script:
