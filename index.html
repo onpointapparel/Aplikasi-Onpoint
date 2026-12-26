@@ -2054,9 +2054,15 @@
          * Auth: Supabase Auth (email/password)
          * UI login tetap memilih ROLE, email tidak ditampilkan.
          * =======================================================*/
-        // ONPOINT APPAREL Production database: onpoint-apparel-v2.
-        const SUPABASE_URL = 'https://feuycibgkdiyzvrvltbc.supabase.co';
-        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_TqQ1aiV1c66AdZQpVPzI4w_MKgPDoam';
+        // Pisahkan database berdasarkan domain: domain resmi memakai Production,
+        // sedangkan Preview Vercel dan localhost memakai Development agar pengujian aman.
+        const ONPOINT_USE_PRODUCTION_DATABASE = window.location.hostname.toLowerCase() === 'aplikasi-onpoint.vercel.app';
+        const SUPABASE_URL = ONPOINT_USE_PRODUCTION_DATABASE
+            ? 'https://feuycibgkdiyzvrvltbc.supabase.co'
+            : 'https://dugpkhguktgbmpnlzpfi.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = ONPOINT_USE_PRODUCTION_DATABASE
+            ? 'sb_publishable_TqQ1aiV1c66AdZQpVPzI4w_MKgPDoam'
+            : 'sb_publishable_AHRjCl-pEDe7hVj_yZiALQ__PmQJ784';
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
             auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
         });
