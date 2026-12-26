@@ -70,21 +70,21 @@ begin
   end if;
 
   if exists (
-    select 1 from jsonb_array_elements(p_workers) w
-    where nullif(trim(w->>'employee_id'),'') is null
-       or coalesce((w->>'rate_per_piece')::numeric,0) <= 0
+    select 1 from jsonb_array_elements(p_workers) as w(value)
+    where nullif(trim(w.value->>'employee_id'),'') is null
+       or coalesce((w.value->>'rate_per_piece')::numeric,0) <= 0
   ) then
     raise exception 'Setiap pekerja harus memiliki ID dan tarif per pcs lebih dari nol.';
   end if;
 
   if (select count(*) from jsonb_array_elements(p_workers))
-     <> (select count(distinct w->>'employee_id') from jsonb_array_elements(p_workers) w) then
+     <> (select count(distinct w.value->>'employee_id') from jsonb_array_elements(p_workers) as w(value)) then
     raise exception 'Pekerja yang sama tidak boleh dimasukkan dua kali.';
   end if;
 
-  select coalesce(sum((w->>'rate_per_piece')::numeric),0),count(*)
+  select coalesce(sum((w.value->>'rate_per_piece')::numeric),0),count(*)
     into v_sum,v_count
-  from jsonb_array_elements(p_workers) w;
+  from jsonb_array_elements(p_workers) as w(value);
 
   if round(v_sum,2) <> round(v_target,2) then
     raise exception 'Total pembagian Rp% harus sama dengan tarif HPP Rp%.',
