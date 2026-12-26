@@ -465,7 +465,7 @@ if not unified_production_script.exists():
     sys.exit("FAIL: unified production dashboard script not found")
 unified_script = unified_production_script.read_text(encoding="utf-8")
 unified_contracts = {
-    "unified queue includes regular orders": "appData?.orders",
+    "unified queue includes regular orders": "Array.isArray(appData.orders)",
     "unified queue includes Project Order records": "Project Order",
     "unified queue includes Community Orders": "communityProjects",
     "regular order status reuses existing status update": "updateOrderStatus(orderId, status)",
