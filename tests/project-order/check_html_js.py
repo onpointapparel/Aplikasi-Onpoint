@@ -285,19 +285,25 @@ print(f"PASS: {len(parser.items)} inline JavaScript blocks parsed by Node.js")
 
 sync_start = source.index("async function syncJahitPayroll()")
 sync_end = source.index("async function syncSablonCommunityPayroll()", sync_start)
-legacy_payroll_sync = source[sync_start:sync_end]
-if "v_onpoint_shared_production_rates" not in legacy_payroll_sync:
-    sys.exit("FAIL: legacy sewing payroll must use shared HPP material tariffs")
-if "employee.rate" in legacy_payroll_sync:
-    sys.exit("FAIL: legacy sewing payroll must not fall back to an employee-specific rate")
-if "unclassifiedOrders" not in legacy_payroll_sync:
-    sys.exit("FAIL: legacy sewing payroll must stop on unknown material classifications")
-if "employee.rate" in legacy_payroll_sync:
-    sys.exit("FAIL: legacy sewing payroll must not use employee-specific tariffs")
+jahit_payroll_sync = source[sync_start:sync_end]
+jahit_payroll_contracts = {
+    "Jahit payroll uses the unified employee-attributed source view": "v_onpoint_piecework_payroll_sources",
+    "Jahit payroll is filtered to the active period and division": ".eq('period_id', period.period_id)" + "\n                    .eq('division', 'Jahit')",
+    "Jahit payroll groups results by actual employee": "grouped.get(employeeId)",
+    "Jahit payroll does not assign all orders to the first employee": "source.employee_id",
+    "Jahit payroll keeps existing paid amount": "getPayrollPaidFor(period.period_id",
+    "Jahit payroll uses idempotent period/employee upsert": "onConflict: 'period_id,employee_id'",
+    "unrecorded completed orders are not guessed or auto-assigned": "sistem tidak akan menebak pembagian upah",
+}
+for description, needle in jahit_payroll_contracts.items():
+    if needle not in jahit_payroll_sync:
+        sys.exit(f"FAIL: missing Jahit payroll sync contract: {description}")
+if "var employee = employees[0]" in jahit_payroll_sync or "unclassifiedOrders" in jahit_payroll_sync:
+    sys.exit("FAIL: Jahit payroll sync must not auto-assign legacy orders to one worker")
 if "item?.rate || e.rate" in source:
     sys.exit("FAIL: payroll UI must not display employee-specific tariff as fallback")
-print("PASS: legacy sewing payroll uses shared material tariffs and fails closed on unknown fabric")
-print("PASS: employee-specific tariffs are not exposed as current payroll rates")
+print(f"PASS: {len(jahit_payroll_contracts)} employee-attributed Jahit payroll sync contracts")
+print("PASS: payroll sync does not guess worker allocation")
 
 
 dtf_master_path = Path("supabase/migrations/20261220113233_hpp_dtf_area_atomic_save.sql")
