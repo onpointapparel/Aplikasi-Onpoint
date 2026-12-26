@@ -5983,136 +5983,78 @@
             var period = getActivePayrollPeriod();
             if (!period || String(period.status).toUpperCase() !== 'OPEN') return showToast('Pilih periode gaji yang masih terbuka.', 'error');
 
-            var employees = appData.employees.filter(function (employee) {
-                return employee.active !== false && String(employee.type || '').toLowerCase() === 'jahit';
-            });
-            if (!employees.length) return showToast('Belum ada karyawan divisi Jahit aktif.', 'error');
-
-            var employee = employees[0];
-            if (employees.length > 1) {
-                var choices = employees.map(function (item, index) { return (index + 1) + '. ' + item.name; }).join('\n');
-                var answer = prompt('Pilih karyawan Jahit yang akan disinkronkan:\n\n' + choices, '1');
-                if (answer === null) return;
-                var selectedIndex = Number(answer) - 1;
-                if (!employees[selectedIndex]) return showToast('Pilihan karyawan tidak valid.', 'error');
-                employee = employees[selectedIndex];
-            }
-
-            var eligibleStatuses = new Set(['QC & Packing', 'Selesai / Lunas']);
-            var startDate = new Date(String(period.start_date).slice(0, 10) + 'T00:00:00');
-            var endDate = new Date(String(period.end_date).slice(0, 10) + 'T23:59:59');
-            var regularOrders = (appData.orders || []).filter(function (order) {
-                if (!eligibleStatuses.has(String(order.status || '').trim())) return false;
-                if (String(order.orderType || order.order_type || 'REGULAR').toUpperCase() !== 'REGULAR') return false;
-                var rawDate = order.updatedAt || order.createdAt || order.created_at || '';
-                var date = new Date(rawDate);
-                return !Number.isNaN(date.getTime()) && date >= startDate && date <= endDate;
-            });
-
-            var completedRegularOrderIds = new Set();
-            var pieceworkQty = 0;
-            var pieceworkGross = 0;
             try {
-                var results = await Promise.all([
-                    supabaseClient.from('production_piecework_completions').select('order_id')
-                        .eq('period_id', period.period_id).eq('division', 'Jahit'),
-                    supabaseClient.from('v_onpoint_piecework_payroll_sources').select('qty,amount')
-                        .eq('period_id', period.period_id).eq('employee_id', employee.id).eq('division', 'Jahit')
-                ]);
-                if (results[0].error) throw sbError(results[0].error, 'Gagal membaca ledger borongan reguler.');
-                if (results[1].error) throw sbError(results[1].error, 'Gagal membaca sumber payroll gabungan.');
-                completedRegularOrderIds = new Set((results[0].data || []).map(function (row) { return String(row.order_id); }));
-                pieceworkQty = (results[1].data || []).reduce(function (sum, row) { return sum + Number(row.qty || 0); }, 0);
-                pieceworkGross = (results[1].data || []).reduce(function (sum, row) { return sum + Number(row.amount || 0); }, 0);
-            } catch (error) {
-                console.error('syncJahitPayroll unified source:', error);
-                return showToast('Sinkronisasi dihentikan karena sumber borongan tidak dapat dibaca: ' + error.message, 'error');
-            }
+                // Payroll Jahit harus bersumber dari Catat Hasil agar setiap pcs
+                // dibebankan kepada penjahit yang benar, bukan karyawan pertama.
+                var sourceResult = await supabaseClient.from('v_onpoint_piecework_payroll_sources')
+                    .select('source_type,source_key,order_id,product_ref,employee_id,division,qty,rate_per_piece,amount,completed_at')
+                    .eq('period_id', period.period_id)
+                    .eq('division', 'Jahit');
+                if (sourceResult.error) throw sbError(sourceResult.error, 'Gagal membaca sumber hasil borongan Jahit.');
 
-            var legacyOrders = regularOrders.filter(function (order) {
-                return !completedRegularOrderIds.has(String(order.id || order.orderId || order.order_id));
-            });
-            var sewingTariffByMaterial = new Map();
-            if (legacyOrders.length) {
-                var tariffResult = await supabaseClient.from('v_onpoint_shared_production_rates')
-                    .select('material_group,rate_amount')
-                    .eq('cost_component', 'jahit')
-                    .eq('active', true);
-                if (tariffResult.error) return showToast('Gagal membaca tarif jahit bersama dari HPP: ' + tariffResult.error.message, 'error');
-                (tariffResult.data || []).forEach(function (row) {
-                    sewingTariffByMaterial.set(String(row.material_group), Number(row.rate_amount || 0));
+                var employeeMap = new Map((appData.employees || []).map(function (employee) {
+                    return [String(employee.id || employee.employee_id), employee];
+                }));
+                var grouped = new Map();
+                (sourceResult.data || []).forEach(function (source) {
+                    var employeeId = String(source.employee_id || '');
+                    var employee = employeeMap.get(employeeId);
+                    if (!employeeId || !employee || employee.active === false || String(employee.type || employee.division || '').toLowerCase() !== 'jahit') return;
+                    var current = grouped.get(employeeId) || { employee: employee, qty: 0, gross: 0, rows: 0, sources: new Set() };
+                    // source_key is stable across repeated syncs; a source is counted once.
+                    if (current.sources.has(String(source.source_key))) return;
+                    current.sources.add(String(source.source_key));
+                    current.qty += Number(source.qty || 0);
+                    current.gross += Number(source.amount || 0);
+                    current.rows += 1;
+                    grouped.set(employeeId, current);
                 });
-            }
 
-            var legacyOrderRows = legacyOrders.map(function (order) {
-                var materialGroup = onpointMaterialGroup(order.kain || order.fabric || order.material || order.bahan);
-                var fallback = (Array.isArray(order.sizes) ? order.sizes : []).reduce(function (sub, size) {
-                    return sub + Number(size.qty || 0);
-                }, 0);
-                var qty = Number(order.totalQty || fallback || 0);
-                var rate = materialGroup ? sewingTariffByMaterial.get(materialGroup) : null;
-                return {
-                    orderId: order.id || order.orderId || order.order_id,
-                    materialGroup: materialGroup,
-                    qty: qty,
-                    rate: rate,
-                    gross: rate == null ? null : qty * rate
-                };
-            });
-            var unclassifiedOrders = legacyOrderRows.filter(function (row) {
-                return !row.materialGroup || row.rate == null || !Number.isFinite(row.rate);
-            });
-            if (unclassifiedOrders.length) {
-                var unclassifiedList = unclassifiedOrders.slice(0, 5).map(function (row) { return row.orderId; }).join(', ');
-                return showToast('Sinkronisasi dihentikan. Kelompok bahan belum jelas atau tarif HPP belum tersedia pada order: ' + unclassifiedList + '. Perbarui bahan order terlebih dahulu.', 'error');
-            }
-            var regularQty = legacyOrderRows.reduce(function (sum, row) { return sum + row.qty; }, 0);
-            var regularGross = legacyOrderRows.reduce(function (sum, row) { return sum + Number(row.gross || 0); }, 0);
-            var materialBreakdown = ['cotton','poliester','jersey'].map(function (group) {
-                var rows = legacyOrderRows.filter(function (row) { return row.materialGroup === group; });
-                var qty = rows.reduce(function (sum, row) { return sum + row.qty; }, 0);
-                return qty ? onpointMaterialLabel(group) + ': ' + qty + ' pcs' : '';
-            }).filter(Boolean).join(', ');
+                if (!grouped.size) {
+                    var eligibleStatuses = new Set(['QC & Packing', 'Selesai / Lunas']);
+                    var startDate = new Date(String(period.start_date).slice(0, 10) + 'T00:00:00');
+                    var endDate = new Date(String(period.end_date).slice(0, 10) + 'T23:59:59');
+                    var completedOrders = (appData.orders || []).filter(function (order) {
+                        if (!eligibleStatuses.has(String(order.status || '').trim())) return false;
+                        if (String(order.orderType || order.order_type || 'REGULAR').toUpperCase() !== 'REGULAR') return false;
+                        var rawDate = order.updatedAt || order.createdAt || order.created_at || '';
+                        var date = new Date(rawDate);
+                        return !Number.isNaN(date.getTime()) && date >= startDate && date <= endDate;
+                    });
+                    var orderCount = completedOrders.length;
+                    return showToast(orderCount
+                        ? 'Ada ' + orderCount + ' order selesai pada periode ini, tetapi belum ada Catat Hasil Jahit yang mengaitkan qty dengan penjahit. Buka Catat Hasil untuk mencatat setiap penjahit; sistem tidak akan menebak pembagian upah.'
+                        : 'Belum ada Catat Hasil Jahit pada periode ' + period.period_name + '.', 'info');
+                }
 
-            var bonusQty = legacyOrders.reduce(function (sum, order) {
-                var fromField = Number(order.bonusQty || 0);
-                var fallback = (Array.isArray(order.sizes) ? order.sizes : []).reduce(function (sub, size) {
-                    return sub + ((size.bonus === true || size.bonus === 'true') ? Number(size.qty || 0) : 0);
-                }, 0);
-                return sum + (fromField || fallback);
-            }, 0);
-            var totalQty = regularQty + pieceworkQty;
-            var gross = regularGross + pieceworkGross;
-            if (totalQty <= 0 || gross < 0) return showToast('Belum ada borongan Jahit untuk ' + employee.name + ' pada periode ' + period.period_name + '.', 'info');
-
-            var existing = getPayrollEmployeeItem(period.period_id, employee.id);
-            var paid = existing ? getPayrollPaidFor(period.period_id, employee.id) : 0;
-            var row = {
-                payroll_item_id: (existing && existing.payroll_item_id) || ('PITEM-' + Date.now()),
-                period_id: period.period_id,
-                employee_id: employee.id,
-                employee_name: employee.name,
-                division: 'Jahit',
-                qty: totalQty,
-                rate: Number((gross / totalQty).toFixed(2)),
-                gross_amount: gross,
-                paid_amount: paid,
-                remaining_amount: Math.max(0, gross - paid),
-                status: payrollStatus(gross, paid),
-                notes: [
-                    'Sinkron gabungan borongan Jahit periode ' + period.period_name,
-                    'Reguler legacy: ' + legacyOrders.length + ' order • ' + regularQty + ' pcs • ' + formatRp(regularGross) + ' (' + (materialBreakdown || 'tanpa rincian bahan') + ', termasuk ' + bonusQty + ' bonus)',
-                    'Hasil kerja tercatat: ' + pieceworkQty + ' pcs • ' + formatRp(pieceworkGross) + ' dari sumber payroll gabungan',
-                    'Total: ' + totalQty + ' pcs • ' + formatRp(gross)
-                ].join(' | '),
-                created_at: (existing && existing.created_at) || new Date().toISOString(),
-                updated_at: new Date().toISOString()
-            };
-            try {
-                var upsertResult = await supabaseClient.from('payroll_items').upsert(row, { onConflict: 'period_id,employee_id' });
-                if (upsertResult.error) throw sbError(upsertResult.error, 'Gagal menyimpan snapshot Jahit.');
+                var saved = 0;
+                for (const entry of grouped.values()) {
+                    var employee = entry.employee;
+                    if (entry.qty <= 0 || entry.gross < 0) continue;
+                    var existing = getPayrollEmployeeItem(period.period_id, employee.id || employee.employee_id);
+                    var paid = existing ? getPayrollPaidFor(period.period_id, employee.id || employee.employee_id) : 0;
+                    var row = {
+                        payroll_item_id: (existing && existing.payroll_item_id) || ('PITEM-' + Date.now() + '-' + String(employee.id || employee.employee_id)),
+                        period_id: period.period_id,
+                        employee_id: employee.id || employee.employee_id,
+                        employee_name: employee.name || '',
+                        division: 'Jahit',
+                        qty: entry.qty,
+                        rate: Number((entry.gross / entry.qty).toFixed(2)),
+                        gross_amount: entry.gross,
+                        paid_amount: paid,
+                        remaining_amount: Math.max(0, entry.gross - paid),
+                        status: payrollStatus(entry.gross, paid),
+                        notes: 'Sinkron otomatis dari ' + entry.rows + ' catatan hasil Jahit periode ' + period.period_name + '. Sumber payroll per penjahit.',
+                        created_at: (existing && existing.created_at) || new Date().toISOString(),
+                        updated_at: new Date().toISOString()
+                    };
+                    var upsertResult = await supabaseClient.from('payroll_items').upsert(row, { onConflict: 'period_id,employee_id' });
+                    if (upsertResult.error) throw sbError(upsertResult.error, 'Gagal menyimpan payroll ' + employee.name + '.');
+                    saved += 1;
+                }
                 await loadPayrollData();
-                showToast('Payroll ' + employee.name + ': ' + regularQty + ' pcs order lama + ' + pieceworkQty + ' pcs hasil kerja = ' + totalQty + ' pcs • ' + formatRp(gross) + '.', 'success');
+                showToast('Sinkronisasi Jahit berhasil: ' + saved + ' karyawan diperbarui dari catatan hasil yang sudah ditautkan ke penjahit.', 'success');
             } catch (error) {
                 console.error('syncJahitPayroll:', error);
                 showToast('Gagal sinkronisasi Jahit: ' + error.message, 'error');
