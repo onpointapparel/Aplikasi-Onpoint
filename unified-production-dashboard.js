@@ -28,7 +28,7 @@
   function renderUnifiedQueue() {
     const container = document.getElementById('production-stage-dashboard-list');
     if (!container) return;
-    const orders = Array.isArray((typeof appData !== 'undefined' && Array.isArray(appData.orders) ? appData.orders : [])) ? window.appData.orders : [];
+    const orders = typeof appData !== 'undefined' && Array.isArray(appData.orders) ? appData.orders : [];
     const community = (typeof communityProjects !== 'undefined' && Array.isArray(communityProjects) ? communityProjects : []);
     const regularRows = orders.map(order => {
       const type = String(order.orderType || order.order_type || '').toUpperCase();
@@ -98,7 +98,7 @@
   window.unifiedUpdateCommunityStatus = async function (projectId, status) {
     if (!canUpdate() || !STATUS.includes(status) || !supabaseClient) return;
     try {
-      const { error } = await window.supabaseClient.rpc('community_update_production_status', {
+      const { error } = await supabaseClient.rpc('community_update_production_status', {
         p_project_id: projectId,
         p_status: status
       });
