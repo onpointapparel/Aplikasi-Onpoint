@@ -30,7 +30,7 @@
     if (!container) return;
     const orders = typeof appData !== 'undefined' && Array.isArray(appData.orders) ? appData.orders : [];
     const community = (typeof communityProjects !== 'undefined' && Array.isArray(communityProjects) ? communityProjects : []);
-    const regularRows = orders.map(order => {
+    const regularRows = orders.filter(order => String(order.status || '') !== 'Desain Pending').map(order => {
       const type = String(order.orderType || order.order_type || '').toUpperCase();
       return {
         key: 'order:' + order.id,
