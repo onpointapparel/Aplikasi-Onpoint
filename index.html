@@ -6626,8 +6626,7 @@ async function loadPieceworkData() {
             if (preview) {
                 if (!material) preview.innerText = 'Pilih kelompok bahan order agar tarif jahit tepat.';
                 else if (!rate) preview.innerText = 'Tarif Jahit bahan ' + onpointMaterialLabel(material) + ' belum diatur di HPP.';
-                else if (String(appData.role || '').toLowerCase() === 'produksi') preview.innerText = 'Tarif tersedia · dikelola Owner';
-                else preview.innerText = formatRp(Number(rate.rate_per_piece || 0)) + ' / pcs · ' + onpointMaterialLabel(material);
+                else preview.innerText = 'Tarif setiap pekerja mengikuti roster Owner · ' + onpointMaterialLabel(material);
             }
         }
         function refreshPieceworkPeriod() {
