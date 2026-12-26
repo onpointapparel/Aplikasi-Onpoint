@@ -6021,10 +6021,23 @@
                         var date = new Date(rawDate);
                         return !Number.isNaN(date.getTime()) && date >= startDate && date <= endDate;
                     });
-                    var orderCount = completedOrders.length;
-                    return showToast(orderCount
-                        ? 'Ada ' + orderCount + ' order selesai pada periode ini, tetapi belum ada Catat Hasil Jahit yang mengaitkan qty dengan penjahit. Buka Catat Hasil untuk mencatat setiap penjahit; sistem tidak akan menebak pembagian upah.'
-                        : 'Belum ada Catat Hasil Jahit pada periode ' + period.period_name + '.', 'info');
+                    // Customer-supplied blank garments for print-only orders do not
+                    // create sewing work or sewing payroll. Do not block Jahit sync.
+                    var noSewingOrders = completedOrders.filter(function (order) {
+                        var material = String(order.kain || order.fabric || order.material || order.bahan || '').trim().toLowerCase();
+                        return /tanpa\\s*kain|bawa\\s*sendiri|customer\\s*(membawa|bawa)\\s*bahan/.test(material);
+                    });
+                    var sewingOrders = completedOrders.filter(function (order) {
+                        return noSewingOrders.indexOf(order) === -1;
+                    });
+                    if (!sewingOrders.length) {
+                        return showToast(noSewingOrders.length
+                            ? noSewingOrders.length + ' order Tanpa Kain (Bawa Sendiri) dilewati dari payroll Jahit karena tidak ada pekerjaan jahit. Upah Sablon tetap dicatat melalui menu borongan Sablon.'
+                            : 'Belum ada Catat Hasil Jahit pada periode ' + period.period_name + '.', 'info');
+                    }
+                    return showToast('Ada ' + sewingOrders.length + ' order yang berpotensi memiliki pekerjaan Jahit tetapi belum memiliki Catat Hasil. ' +
+                        (noSewingOrders.length ? noSewingOrders.length + ' order Tanpa Kain dilewati karena hanya memerlukan Sablon. ' : '') +
+                        'Buka Catat Hasil untuk mencatat penjahit sebenarnya; sistem tidak akan menebak pembagian upah.', 'info');
                 }
 
                 var saved = 0;
