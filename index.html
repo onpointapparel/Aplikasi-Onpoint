@@ -1212,8 +1212,8 @@
                         </div>
                     </div>
                     <div class="p-4 flex flex-wrap gap-2 border-b border-slate-100">
-                        <button onclick="syncJahitPayroll()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i> Sync Jahit Selesai</button>
-                        <button onclick="openSablonPayrollModal()" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-paint-roller mr-1"></i> Tambah Borongan Sablon</button><button onclick="syncSablonCommunityPayroll()" class="bg-violet-600 hover:bg-violet-700 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i> Sync Sablon Komunitas</button>
+                        <button onclick="syncJahitPayroll()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i> Rekonsiliasi Jahit</button>
+                        <button onclick="openSablonPayrollModal()" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-paint-roller mr-1"></i> Catat Hasil Sablon</button><button onclick="syncSablonCommunityPayroll()" class="bg-violet-600 hover:bg-violet-700 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i> Rekonsiliasi Sablon Komunitas</button>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-xs">
@@ -1880,10 +1880,10 @@
         <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
             <div class="bg-purple-700 text-white p-4 flex justify-between items-center"><h3 class="font-bold text-sm">Tambah Borongan Sablon</h3><button onclick="closeModal('modalSablonPayroll')"><i class="fa-solid fa-xmark"></i></button></div>
             <form onsubmit="handleSaveSablonPayroll(event)" class="p-5 space-y-4 text-xs">
-                <div><label class="font-bold text-slate-700">Karyawan Sablon</label><select id="sablon-employee" required class="w-full border p-2.5 rounded-lg mt-1"></select></div>
-                <div><label class="font-bold text-slate-700">Jenis Sablon</label><select id="sablon-application" onchange="refreshSablonPayrollRate()" required class="w-full border p-2.5 rounded-lg mt-1"><option>Sablon Plastisol</option></select><p class="text-[10px] text-slate-500 mt-1">Upah sablon hanya berlaku untuk Plastisol.</p></div>
-                <div><label class="font-bold text-slate-700">Order / Keterangan</label><input id="sablon-description" required class="w-full border p-2.5 rounded-lg mt-1" placeholder="Contoh: ORD-00125 / Sablon 50 pcs"></div>
-                <div class="grid grid-cols-2 gap-3"><div><label class="font-bold text-slate-700">Jumlah Pcs</label><input id="sablon-qty" type="number" min="1" required class="w-full border p-2.5 rounded-lg mt-1"></div><div><label class="font-bold text-slate-700">Tarif HPP / Pcs</label><input id="sablon-rate" type="number" min="0" readonly class="w-full border p-2.5 rounded-lg mt-1 bg-slate-50"><p id="sablon-rate-note" class="text-[10px] text-slate-500 mt-1">Tarif otomatis dari master HPP.</p></div></div>
+                <div><label class="font-bold text-slate-700">Jenis Sablon</label><select id="sablon-application" disabled class="w-full border p-2.5 rounded-lg mt-1 bg-slate-50"><option>Sablon Plastisol</option></select><p class="text-[10px] text-slate-500 mt-1">Upah Sablon hanya untuk Plastisol. DTF dan Jersey tidak memiliki upah Sablon.</p></div>
+                <div><label class="font-bold text-slate-700">Nomor Order Reguler</label><input id="sablon-description" required class="w-full border p-2.5 rounded-lg mt-1" placeholder="Contoh: ORD-00125"></div>
+                <div><label class="font-bold text-slate-700">Jumlah Pcs Selesai</label><input id="sablon-qty" type="number" min="1" required class="w-full border p-2.5 rounded-lg mt-1"></div>
+                <div class="rounded-lg bg-purple-50 border border-purple-100 p-3 text-purple-800"><b>Roster Sablon Plastisol</b><p id="sablon-rate-note" class="text-[10px] mt-1">Tarif per pekerja dan pembagiannya diambil dari roster Owner.</p></div>
                 <div><label class="font-bold text-slate-700">Catatan</label><input id="sablon-note" class="w-full border p-2.5 rounded-lg mt-1"></div>
                 <div class="flex justify-end gap-2 border-t pt-3"><button type="button" onclick="closeModal('modalSablonPayroll')" class="px-3 py-2 bg-slate-100 rounded-lg font-bold">Batal</button><button class="px-4 py-2 bg-purple-600 text-white rounded-lg font-bold">Simpan Borongan</button></div>
             </form>
@@ -1893,7 +1893,7 @@
     
 <div id="modalProjectSewingRate" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-xl rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Tarif Jahit Bersama</b><button type="button" onclick="closeModal('modalProjectSewingRate')">✕</button></div><p class="text-xs text-slate-500">Tarif Project Order mengikuti master HPP yang sama dengan Reguler dan Order Komunitas. Tidak ada tarif khusus Project Order.</p><div id="project-sewing-rates-list" class="mt-4 border-t pt-3 space-y-2 text-xs"></div><div class="flex justify-end mt-4"><button type="button" onclick="closeModal('modalProjectSewingRate')" class="bg-slate-800 text-white rounded-lg px-4 py-2 font-bold">Tutup</button></div></div></div>
 <div id="modalProjectSewingComponent" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-xl rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Atur Komponen Jahit Project Order</b><button type="button" onclick="closeModal('modalProjectSewingComponent')">✕</button></div><form onsubmit="handleSaveProjectSewingComponent(event)" class="space-y-3 text-xs"><label class="block">Project Order / Produk<select id="psc-product" required class="w-full border rounded-lg p-2 mt-1"></select></label><label class="block">Tarif Komponen<select id="psc-rate" required onchange="previewProjectSewingRate()" class="w-full border rounded-lg p-2 mt-1"></select></label><div class="grid grid-cols-2 gap-3"><label>Qty Berbayar<input id="psc-paid" type="number" min="0" value="0" required class="w-full border rounded-lg p-2 mt-1"></label><label>Qty Bonus<input id="psc-bonus" type="number" min="0" value="0" required class="w-full border rounded-lg p-2 mt-1"></label></div><div class="rounded-lg bg-violet-50 p-3 flex justify-between"><span>Tarif snapshot / pcs</span><b id="psc-rate-preview">Rp0</b></div><div class="flex justify-end"><button class="bg-violet-600 text-white rounded-lg px-4 py-2 font-bold">Simpan Komponen</button></div></form></div></div>
-<div id="modalProjectSewingAssignment" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-lg rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Pembagian Komponen ke Penjahit</b><button type="button" onclick="closeModal('modalProjectSewingAssignment')">✕</button></div><form onsubmit="handleSaveProjectSewingAssignment(event)" class="space-y-3 text-xs"><label class="block">Komponen<select id="psa-component" required class="w-full border rounded-lg p-2 mt-1"></select></label><label class="block">Penjahit<select id="psa-employee" required class="w-full border rounded-lg p-2 mt-1"></select></label><label class="block">Jumlah Dibagikan (pcs)<input id="psa-qty" type="number" min="1" required class="w-full border rounded-lg p-2 mt-1"></label><label class="block">Catatan<input id="psa-note" class="w-full border rounded-lg p-2 mt-1"></label><div class="flex justify-end"><button class="bg-blue-600 text-white rounded-lg px-4 py-2 font-bold">Simpan Pembagian</button></div></form></div></div>
+<div id="modalProjectSewingAssignment" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-lg rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Pembagian Komponen ke Penjahit</b><button type="button" onclick="closeModal('modalProjectSewingAssignment')">✕</button></div><form onsubmit="handleSaveProjectSewingAssignment(event)" class="space-y-3 text-xs"><label class="block">Komponen<select id="psa-component" required class="w-full border rounded-lg p-2 mt-1"></select></label><div class="rounded-lg bg-blue-50 border border-blue-100 p-3 text-blue-800">Semua penjahit aktif pada roster Owner akan menerima target kuantitas penuh komponen. Tarif masing-masing disimpan sebagai snapshot.</div><label class="block">Catatan<input id="psa-note" class="w-full border rounded-lg p-2 mt-1"></label><div class="flex justify-end"><button class="bg-blue-600 text-white rounded-lg px-4 py-2 font-bold">Bagikan ke Roster</button></div></form></div></div>
 <div id="modalProjectSewingCompletion" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4"><div class="bg-white w-full max-w-lg rounded-2xl p-5 shadow-2xl"><div class="flex justify-between mb-4"><b>Laporan Selesai Jahit Bertahap</b><button type="button" onclick="closeModal('modalProjectSewingCompletion')">✕</button></div><form onsubmit="handleSaveProjectSewingCompletion(event)" class="space-y-3 text-xs"><label class="block">Penugasan<select id="psd-assignment" required class="w-full border rounded-lg p-2 mt-1"></select></label><div class="grid grid-cols-2 gap-3"><label>Qty Selesai<input id="psd-qty" type="number" min="1" required class="w-full border rounded-lg p-2 mt-1"></label><label>Tanggal<input id="psd-date" type="date" required class="w-full border rounded-lg p-2 mt-1"></label></div><label class="block">Catatan<input id="psd-note" class="w-full border rounded-lg p-2 mt-1"></label><div class="flex justify-end"><button class="bg-emerald-600 text-white rounded-lg px-4 py-2 font-bold">Simpan Hasil Jahit</button></div></form></div></div>
 <div id="modalPieceworkRates" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4">
         <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
@@ -1907,11 +1907,27 @@
                     <tbody id="piecework-rates-body"></tbody>
                 </table></div>
                 <p class="text-[10px] text-slate-500">Perubahan tarif hanya dilakukan satu kali melalui menu HPP. Tarif ini otomatis dipakai oleh Reguler, Project Order, dan Order Komunitas.</p>
+                <div class="flex justify-start border-t pt-3"><button type="button" onclick="openPieceworkRosterModal()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg font-bold text-xs">Atur Roster Pekerja</button></div>
                 <div class="flex justify-end gap-2 border-t pt-3">
                     <button type="button" onclick="closeModal('modalPieceworkRates')" class="px-4 py-2 bg-slate-100 rounded-lg font-bold text-xs">Tutup</button>
                 </div>
             </div>
         </div>
+    </div>
+    <div id="modalPieceworkRoster" class="fixed inset-0 bg-slate-900/60 z-[80] hidden items-center justify-center p-4">
+      <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl max-h-[92vh] flex flex-col">
+        <div class="bg-slate-900 text-white p-4 flex justify-between items-center"><div><h3 class="font-bold text-sm">Pengaturan Roster & Upah Borongan</h3><p class="text-[10px] text-slate-300">Khusus Owner · total pembagian wajib sama dengan HPP</p></div><button type="button" onclick="closeModal('modalPieceworkRoster')" class="text-white">✕</button></div>
+        <div class="p-4 space-y-3 overflow-y-auto text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <label class="font-semibold">Divisi<select id="pwr-division" onchange="loadPieceworkRosterEditor()" class="w-full border rounded-lg p-2 mt-1"><option value="Jahit">Jahit</option><option value="Sablon">Sablon</option></select></label>
+            <label class="font-semibold" id="pwr-material-wrap">Bahan<select id="pwr-material" onchange="loadPieceworkRosterEditor()" class="w-full border rounded-lg p-2 mt-1"><option value="cotton">Cotton</option><option value="poliester">Poliester</option><option value="jersey">Jersey</option></select></label>
+            <label class="font-semibold">Jenis Aplikasi<select id="pwr-application" onchange="loadPieceworkRosterEditor()" class="w-full border rounded-lg p-2 mt-1"><option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option></select></label>
+          </div>
+          <div class="rounded-lg bg-blue-50 border border-blue-100 p-3 text-blue-800">Centang pekerja yang masuk roster, lalu masukkan tarif per pcs masing-masing. Jumlah seluruh tarif harus sama dengan tarif HPP.</div>
+          <div id="pwr-workers" class="space-y-2"><p class="text-slate-400">Memuat daftar pekerja...</p></div>
+          <div class="sticky bottom-0 bg-white border-t pt-3 flex items-center justify-between gap-3"><div><span class="text-slate-500">Total pembagian</span><b id="pwr-total" class="block text-base">Rp0</b><span id="pwr-status" class="text-[10px] text-slate-500">Belum disimpan</span></div><button type="button" onclick="savePieceworkRoster()" class="bg-emerald-600 text-white rounded-lg px-4 py-2.5 font-bold">Simpan Roster</button></div>
+        </div>
+      </div>
     </div>
     <div id="modalPieceworkCompletion" class="fixed inset-0 bg-slate-900/60 z-[70] flex items-center justify-center hidden p-4">
         <div class="bg-white w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
@@ -1924,7 +1940,7 @@
                 <label class="block font-semibold">Produk / Referensi (opsional)<input id="pw-product" maxlength="120" class="w-full border p-2.5 rounded-lg mt-1" placeholder="Contoh: Kaos hitam, lengan pendek"></label>
                 <div class="grid grid-cols-2 gap-3">
                     <label class="block font-semibold">Jenis Aplikasi<select id="pw-app" class="w-full border p-2.5 rounded-lg mt-1 bg-white"><option>Sablon DTF</option><option>Jersey</option><option>Sablon Plastisol</option><option>Bordir</option></select></label>
-                    <label class="block font-semibold">Karyawan Jahit<select id="pw-employee" required class="w-full border p-2.5 rounded-lg mt-1 bg-white"></select></label>
+                    <div class="col-span-2 rounded-lg bg-blue-50 border border-blue-100 p-3 text-blue-800">Pekerja dan tarif diambil otomatis dari roster yang sudah diatur Owner.</div>
                 </div>
                 <label class="block font-semibold">Kelompok Bahan<select id="pw-material-group" onchange="refreshPieceworkForm(false)" required class="w-full border p-2.5 rounded-lg mt-1 bg-white"><option value="">Pilih bahan</option><option value="cotton">Cotton</option><option value="poliester">Poliester</option><option value="jersey">Jersey</option></select></label>
                 <div class="grid grid-cols-3 gap-3">
@@ -6077,7 +6093,7 @@
                     var employee = entry.employee;
                     if (entry.qty <= 0 || entry.gross < 0) continue;
                     var existing = getPayrollEmployeeItem(period.period_id, employee.id || employee.employee_id);
-                    var paid = existing ? getPayrollPaidFor(period.period_id, employee.id || employee.employee_id) : 0;
+                    var paid = existing ? Math.max(Number(existing.paid_amount || 0), getPayrollPaidFor(period.period_id, employee.id || employee.employee_id)) : 0;
                     var row = {
                         payroll_item_id: (existing && existing.payroll_item_id) || ('PITEM-' + Date.now() + '-' + String(employee.id || employee.employee_id)),
                         period_id: period.period_id,
@@ -6121,85 +6137,40 @@
         }
 
         async function refreshSablonPayrollRate(){
-            const application=document.getElementById('sablon-application')?.value;
-            const rateInput=document.getElementById('sablon-rate');
             const note=document.getElementById('sablon-rate-note');
-            if(!application||!rateInput)return;
-            const {data,error}=await supabaseClient.from('v_onpoint_shared_production_rates')
-                .select('cost_rule_id,rate_amount,updated_at')
-                .eq('cost_component','aplikasi').eq('application_type',application)
-                .eq('active',true).order('updated_at',{ascending:false}).limit(1).maybeSingle();
-            if(error){
-                rateInput.value='';
-                if(note)note.textContent='Gagal membaca tarif HPP: '+error.message;
-                return;
-            }
-            rateInput.value=data?Number(data.rate_amount):'';
-            if(note)note.textContent=data?'Tarif diambil otomatis dari master HPP dan berlaku untuk semua order.':'Tarif '+application+' belum diatur di menu HPP.';
+            if(note)note.textContent='Tarif per pekerja dan pembagiannya diambil dari roster Sablon Plastisol milik Owner.';
         }
 
         async function openSablonPayrollModal() {
-            const p = getActivePayrollPeriod();
-            if (!p || String(p.status).toUpperCase() !== 'OPEN') return showToast('Pilih periode yang masih terbuka.', 'error');
-            const emps = appData.employees.filter(e => e.active !== false && String(e.type).toLowerCase() === 'sablon');
-            if (!emps.length) return showToast('Tambahkan karyawan divisi Sablon terlebih dahulu.', 'error');
-            document.getElementById('sablon-employee').innerHTML = emps.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
-            document.getElementById('sablon-description').value = '';
-            document.getElementById('sablon-qty').value = '';
-            document.getElementById('sablon-application').value = 'Sablon Plastisol';
-            document.getElementById('sablon-rate').value = '';
-            document.getElementById('sablon-note').value = '';
-            openModal('modalSablonPayroll');
+            const p=getActivePayrollPeriod();
+            if(!p||String(p.status).toUpperCase()!=='OPEN')return showToast('Pilih periode gaji yang masih terbuka.','error');
+            document.getElementById('sablon-description').value='';
+            document.getElementById('sablon-qty').value='';
+            document.getElementById('sablon-application').value='Sablon Plastisol';
+            document.getElementById('sablon-note').value='';
             await refreshSablonPayrollRate();
+            openModal('modalSablonPayroll');
         }
 
         async function handleSaveSablonPayroll(e) {
             e.preventDefault();
-            const p = getActivePayrollPeriod();
-            if (!p || String(p.status).toUpperCase() !== 'OPEN') return showToast('Periode sudah ditutup.', 'error');
-            const employeeId = document.getElementById('sablon-employee').value;
-            const qty = Number(document.getElementById('sablon-qty').value);
-            const application=document.getElementById('sablon-application').value;
-            const desc = document.getElementById('sablon-description').value.trim();
-            if (qty <= 0 || !desc) return showToast('Lengkapi data borongan Sablon.', 'error');
-
-            const {data:sharedRate,error:rateError}=await supabaseClient.from('v_onpoint_shared_production_rates')
-                .select('rate_amount').eq('cost_component','aplikasi').eq('application_type',application)
-                .eq('active',true).order('updated_at',{ascending:false}).limit(1).maybeSingle();
-            if(rateError)return showToast('Gagal membaca tarif sablon dari HPP: '+rateError.message,'error');
-            if(!sharedRate)return showToast('Tarif '+application+' belum diatur di menu HPP.','error');
-            const rate=Number(sharedRate.rate_amount);
-            if(!Number.isFinite(rate)||rate<0)return showToast('Tarif sablon HPP tidak valid.','error');
-
-            const emp = appData.employees.find(x => String(x.id) === String(employeeId));
-            if(!emp||emp.active===false||String(emp.type).toLowerCase()!=='sablon')return showToast('Pilih karyawan Sablon yang aktif.','error');
-            const existing = getPayrollEmployeeItem(p.period_id, employeeId);
-            const currentQty = Number(existing?.qty || 0);
-            const currentGross = Number(existing?.gross_amount || 0);
-            const newQty = currentQty + qty;
-            const gross = currentGross + (qty * rate);
-            const paid = existing ? getPayrollPaidFor(p.period_id, employeeId) : 0;
-            const row = {
-                payroll_item_id: existing?.payroll_item_id || ('PITEM-' + Date.now()),
-                period_id: p.period_id,
-                employee_id: employeeId,
-                employee_name: emp?.name || '',
-                division: 'Sablon',
-                qty: newQty,
-                rate: newQty>0?Number((gross/newQty).toFixed(2)):0,
-                gross_amount: gross,
-                paid_amount: paid,
-                remaining_amount: Math.max(0, gross - paid),
-                status: payrollStatus(gross, paid),
-                notes: [existing?.notes, `[${application}] ${desc}${document.getElementById('sablon-note').value.trim() ? ' • ' + document.getElementById('sablon-note').value.trim() : ''}`].filter(Boolean).join('\n'),
-                created_at: existing?.created_at || new Date().toISOString(),
-                updated_at: new Date().toISOString()
-            };
-            const { error } = await supabaseClient.from('payroll_items').upsert(row, { onConflict: 'period_id,employee_id' });
-            if (error) return showToast('Gagal menyimpan borongan Sablon: ' + error.message, 'error');
+            const p=getActivePayrollPeriod();
+            if(!p||String(p.status).toUpperCase()!=='OPEN')return showToast('Periode gaji tidak tersedia atau sudah ditutup.','error');
+            const orderId=document.getElementById('sablon-description').value.trim();
+            const qty=Number(document.getElementById('sablon-qty').value);
+            if(!orderId||!Number.isInteger(qty)||qty<1)return showToast('Masukkan nomor Order Reguler dan jumlah pcs yang valid.','error');
+            const check=await supabaseClient.from('orders').select('order_id,order_type').eq('order_id',orderId).maybeSingle();
+            if(check.error)return showToast('Gagal memeriksa order: '+check.error.message,'error');
+            if(!check.data||String(check.data.order_type||'REGULAR').toUpperCase()!=='REGULAR')return showToast('Upah Sablon Reguler hanya dapat dicatat untuk Order Reguler yang valid.','error');
+            const {data,error}=await supabaseClient.rpc('record_regular_sablon_completion_roster',{
+                p_order_id:orderId,p_description:orderId,p_qty:qty,p_period_id:p.period_id,
+                p_completed_at:new Date().toISOString(),p_request_key:crypto.randomUUID(),
+                p_note:document.getElementById('sablon-note').value.trim()||null
+            });
+            if(error)return showToast('Gagal mencatat hasil Sablon roster: '+error.message,'error');
             closeModal('modalSablonPayroll');
             await loadPayrollData();
-            showToast('Borongan Sablon berhasil ditambahkan memakai tarif HPP bersama.', 'success');
+            showToast(Number(data||0)>0?'Hasil Sablon berhasil dicatat untuk '+Number(data)+' pekerja roster dan otomatis masuk payroll.':'Permintaan ini sudah pernah diproses; tidak ada upah ganda.','success');
         }
 
         function onpointMaterialGroup(raw){
@@ -6350,21 +6321,24 @@
           closeModal('modalProjectSewingComponent');await loadProjectSewingData();showToast('Komponen jahit tersimpan memakai tarif HPP bersama.','success');
         }
         function openProjectSewingAssignmentModal(){
-          if(!['owner','cs'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Owner/CS yang dapat membagi pekerjaan.','error');
-          const available=projectSewingComponents.filter(c=>{const used=projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0);return used<Number(c.sewing_target_qty||0);});
-          const workers=projectSewingEmployees.filter(e=>e.active!==false&&String(e.type).toLowerCase()==='jahit');
-          if(!available.length)return showToast('Belum ada komponen dengan qty yang dapat dibagikan.','error');
-          if(!workers.length)return showToast('Belum ada karyawan divisi Jahit.','error');
-          document.getElementById('psa-component').innerHTML=available.map(c=>'<option value="'+pwEsc(c.component_id)+'">'+pwEsc(c.component_name)+' · sisa '+(Number(c.sewing_target_qty)-projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0))+' pcs</option>').join('');
-          document.getElementById('psa-employee').innerHTML=workers.map(e=>'<option value="'+pwEsc(e.id)+'">'+pwEsc(e.name)+'</option>').join('');
-          document.getElementById('psa-qty').value='';document.getElementById('psa-note').value='';openModal('modalProjectSewingAssignment');
+          if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat membagikan pekerjaan berdasarkan roster.','error');
+          const available=projectSewingComponents.filter(c=>!projectSewingAssignments.some(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false));
+          if(!available.length)return showToast('Semua komponen sudah memiliki penugasan roster atau belum tersedia.','info');
+          document.getElementById('psa-component').innerHTML=available.map(c=>'<option value="'+pwEsc(c.component_id)+'">'+pwEsc(c.component_name)+' · target '+Number(c.sewing_target_qty||0)+' pcs · seluruh penjahit</option>').join('');
+          const worker=document.getElementById('psa-employee');if(worker){worker.innerHTML='<option value="">Otomatis mengikuti roster Owner</option>';worker.disabled=true;}
+          const qty=document.getElementById('psa-qty');if(qty){qty.value='';qty.disabled=true;}
+          document.getElementById('psa-note').value='';openModal('modalProjectSewingAssignment');
         }
         async function handleSaveProjectSewingAssignment(ev){
-          ev.preventDefault();const componentId=document.getElementById('psa-component').value,employeeId=document.getElementById('psa-employee').value,qty=Number(document.getElementById('psa-qty').value);
-          if(!componentId||!employeeId||!Number.isInteger(qty)||qty<1)return showToast('Isi penjahit dan qty pembagian dengan benar.','error');
-          const {error}=await supabaseClient.from('project_order_sewing_assignments').insert({assignment_id:projectSewingId('PSA'),component_id:componentId,employee_id:employeeId,assigned_qty:qty,note:document.getElementById('psa-note').value.trim()||null,is_active:true});
-          if(error)return showToast('Gagal membagi pekerjaan: '+error.message,'error');
-          closeModal('modalProjectSewingAssignment');await loadProjectSewingData();showToast('Pembagian penjahit berhasil disimpan.','success');
+          ev.preventDefault();
+          if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat membagikan pekerjaan.','error');
+          const componentId=document.getElementById('psa-component').value;
+          if(!componentId)return showToast('Pilih komponen Project Order.','error');
+          const {data,error}=await supabaseClient.rpc('project_order_assign_worker_roster',{
+            p_component_id:componentId,p_note:document.getElementById('psa-note').value.trim()||null
+          });
+          if(error)return showToast('Gagal membagikan roster: '+error.message,'error');
+          closeModal('modalProjectSewingAssignment');await loadProjectSewingData();showToast('Penugasan roster berhasil dibuat untuk '+Number(data||0)+' penjahit. Setiap penjahit mendapat target penuh.','success');
         }
         function openProjectSewingCompletionModal(){
           if(!['owner','produksi'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Produksi/Owner yang dapat mencatat hasil jahit.','error');
@@ -6523,6 +6497,61 @@ async function loadPieceworkData() {
             }).join('');
             openModal('modalPieceworkRates');
         }
+        function openPieceworkRosterModal(){
+          if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat mengatur roster.','error');
+          document.getElementById('pwr-division').value='Jahit';
+          document.getElementById('pwr-material').value='cotton';
+          document.getElementById('pwr-application').value='Sablon DTF';
+          openModal('modalPieceworkRoster');loadPieceworkRosterEditor();
+        }
+        async function loadPieceworkRosterEditor(){
+          const division=document.getElementById('pwr-division').value;
+          const material=division==='Jahit'?document.getElementById('pwr-material').value:null;
+          const app=division==='Jahit'?document.getElementById('pwr-application').value:'Sablon Plastisol';
+          const wrap=document.getElementById('pwr-material-wrap');if(wrap)wrap.style.display=division==='Jahit'?'':'none';
+          const appSelect=document.getElementById('pwr-application');
+          if(division==='Sablon'){appSelect.innerHTML='<option>Sablon Plastisol</option>';appSelect.value='Sablon Plastisol';}
+          else if(![...appSelect.options].some(o=>o.value==='Sablon DTF')){appSelect.innerHTML='<option>Sablon DTF</option><option>Sablon Plastisol</option><option>Jersey</option><option>Bordir</option>';}
+          const workersEl=document.getElementById('pwr-workers');workersEl.innerHTML='<p class="text-slate-400">Memuat roster dan karyawan...</p>';
+          const [templatesResult,employeesResult]=await Promise.all([
+            supabaseClient.rpc('owner_get_piecework_worker_templates'),
+            supabaseClient.from('employees').select('employee_id,name,division,active').eq('active',true).eq('division',division).order('name')
+          ]);
+          if(templatesResult.error){workersEl.innerHTML='<p class="text-rose-600">'+pwEsc(templatesResult.error.message)+'</p>';return;}
+          if(employeesResult.error){workersEl.innerHTML='<p class="text-rose-600">'+pwEsc(employeesResult.error.message)+'</p>';return;}
+          const active=(templatesResult.data||[]).filter(t=>t.is_active&&t.division===division&&t.material_group===material&&t.application_type===app);
+          const byId=new Map(active.map(t=>[String(t.employee_id),t]));
+          const employees=employeesResult.data||[];
+          workersEl.innerHTML=employees.length?employees.map(e=>{
+            const t=byId.get(String(e.employee_id)),checked=!!t;
+            return '<div class="grid grid-cols-[24px_1fr_130px] gap-2 items-center border rounded-lg p-2"><input type="checkbox" class="pwr-worker-check" data-id="'+pwEsc(e.employee_id)+'" '+(checked?'checked':'')+'><div><b>'+pwEsc(e.name)+'</b><div class="text-[10px] text-slate-500">'+pwEsc(e.employee_id)+'</div></div><input type="number" min="1" step="1" class="pwr-worker-rate w-full border rounded p-2 text-right" data-id="'+pwEsc(e.employee_id)+'" value="'+(t?Number(t.rate_per_piece):'')+'" placeholder="Rp / pcs" oninput="updatePieceworkRosterTotal()"></div>';
+          }).join(''):'<p class="text-amber-600">Belum ada karyawan aktif untuk divisi '+pwEsc(division)+'.</p>';
+          workersEl.querySelectorAll('.pwr-worker-check').forEach(el=>el.addEventListener('change',updatePieceworkRosterTotal));
+          updatePieceworkRosterTotal();
+        }
+        function updatePieceworkRosterTotal(){
+          const checks=[...document.querySelectorAll('.pwr-worker-check:checked')];
+          const total=checks.reduce((sum,el)=>{const input=[...document.querySelectorAll('.pwr-worker-rate')].find(x=>x.dataset.id===el.dataset.id);return sum+Number(input?.value||0);},0);
+          document.getElementById('pwr-total').innerText=formatRp(total);
+          document.getElementById('pwr-status').innerText=checks.length+' pekerja dipilih · total harus sama dengan HPP';
+        }
+        async function savePieceworkRoster(){
+          if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Akses ditolak.','error');
+          const division=document.getElementById('pwr-division').value;
+          const material=division==='Jahit'?document.getElementById('pwr-material').value:null;
+          const application=division==='Sablon'?'Sablon Plastisol':document.getElementById('pwr-application').value;
+          const workers=[...document.querySelectorAll('.pwr-worker-check:checked')].map(el=>{
+            const input=[...document.querySelectorAll('.pwr-worker-rate')].find(x=>x.dataset.id===el.dataset.id);
+            return {employee_id:el.dataset.id,rate_per_piece:Number(input?.value||0)};
+          });
+          if(!workers.length||workers.some(w=>!Number.isFinite(w.rate_per_piece)||w.rate_per_piece<=0))return showToast('Pilih minimal satu pekerja dan isi tarif setiap pekerja.','error');
+          const {data,error}=await supabaseClient.rpc('owner_replace_piecework_worker_templates',{
+            p_division:division,p_material_group:material,p_application_type:application,p_workers:workers
+          });
+          if(error)return showToast('Roster tidak tersimpan: '+error.message,'error');
+          showToast('Roster berhasil disimpan untuk '+Number(data||workers.length)+' pekerja. Tarif aktif mulai sekarang.','success');
+          await loadPieceworkRosterEditor();
+        }
         async function handleSavePieceworkRates(event) {
             event?.preventDefault?.();
             return showToast('Tarif Jahit tidak diubah dari menu Payroll. Silakan kelola satu kali melalui menu HPP.','info');
@@ -6552,8 +6581,7 @@ async function loadPieceworkData() {
             if (preview) {
                 if (!material) preview.innerText = 'Pilih kelompok bahan order agar tarif jahit tepat.';
                 else if (!rate) preview.innerText = 'Tarif Jahit bahan ' + onpointMaterialLabel(material) + ' belum diatur di HPP.';
-                else if (String(appData.role || '').toLowerCase() === 'produksi') preview.innerText = 'Tarif tersedia · dikelola Owner';
-                else preview.innerText = formatRp(Number(rate.rate_per_piece || 0)) + ' / pcs · ' + onpointMaterialLabel(material);
+                else preview.innerText = 'Tarif setiap pekerja mengikuti roster Owner · ' + onpointMaterialLabel(material);
             }
         }
         function refreshPieceworkPeriod() {
@@ -6603,76 +6631,32 @@ async function openPieceworkCompletionModal() {
         }
         async function handleSavePieceworkCompletion(event) {
             event.preventDefault();
-            var role = String(appData.role || '').toLowerCase();
-            if (role !== 'owner' && role !== 'produksi') return showToast('Akses pencatatan borongan ditolak.', 'error');
-
-            var orderId = document.getElementById('pw-order').value;
-            var productRef = document.getElementById('pw-product').value.trim() || null;
-            var application = document.getElementById('pw-app').value;
-            var employeeId = document.getElementById('pw-employee').value;
-            var qty = Number(document.getElementById('pw-qty').value);
-            var completedDate = document.getElementById('pw-date').value;
-            var employee = pieceworkEmployees.find(function (item) { return String(item.id) === String(employeeId); });
-            var order = (appData.orders || []).find(function (item) {
-                return String(item.id || item.orderId || item.order_id) === String(orderId);
+            const role=String(appData.role||'').toLowerCase();
+            if(!['owner','produksi'].includes(role))return showToast('Akses pencatatan borongan ditolak.','error');
+            const orderId=document.getElementById('pw-order').value;
+            const productRef=document.getElementById('pw-product').value.trim()||null;
+            const application=document.getElementById('pw-app').value;
+            const qty=Number(document.getElementById('pw-qty').value);
+            const completedDate=document.getElementById('pw-date').value;
+            const period=completedDate?getPieceworkPeriodForDate(completedDate):null;
+            const order=(appData.orders||[]).find(x=>String(x.id||x.orderId||x.order_id)===String(orderId));
+            if(!orderId||!order||String(order.orderType||order.order_type||'REGULAR').toUpperCase()!=='REGULAR')return showToast('Pilih Order Reguler yang valid.','error');
+            if(!Number.isInteger(qty)||qty<1)return showToast('Qty selesai harus bilangan bulat minimal 1.','error');
+            if(!completedDate||!period)return showToast('Tanggal selesai harus berada dalam periode payroll terbuka.','error');
+            const orderCheck=await supabaseClient.from('orders').select('order_id,order_type').eq('order_id',orderId).maybeSingle();
+            if(orderCheck.error)return showToast('Gagal memverifikasi order: '+orderCheck.error.message,'error');
+            if(!orderCheck.data||String(orderCheck.data.order_type||'REGULAR').toUpperCase()!=='REGULAR')return showToast('Pencatatan ini hanya untuk Order Reguler.','error');
+            const requestKey=crypto.randomUUID();
+            const {data,error}=await supabaseClient.rpc('record_regular_piecework_completion_roster',{
+                p_order_id:orderId,p_product_ref:productRef,p_application_type:application,p_qty:qty,
+                p_period_id:period.period_id,p_completed_at:new Date(completedDate+'T12:00:00+07:00').toISOString(),
+                p_request_key:requestKey,p_note:document.getElementById('pw-note').value.trim()||null
             });
-            var period = completedDate ? getPieceworkPeriodForDate(completedDate) : null;
-            var detectedMaterialGroup = onpointMaterialGroup(order?.kain || order?.fabric || order?.material || order?.bahan);
-            var materialGroup = document.getElementById('pw-material-group')?.value || detectedMaterialGroup;
-            var rate = pieceworkRates.find(function (item) {
-                return item.material_group === materialGroup && item.active !== false;
-            });
-
-            if (!orderId || !order || String(order.orderType || order.order_type || 'REGULAR').toUpperCase() !== 'REGULAR') {
-                return showToast('Pilih order reguler yang valid. Project Order tidak dicatat melalui form borongan umum.', 'error');
-            }
-            // Re-check the authoritative database order type; do not rely only on the browser order cache.
-            var orderCheck = await supabaseClient.from('orders')
-                .select('order_id,order_type,kain')
-                .eq('order_id', orderId)
-                .maybeSingle();
-            if (orderCheck.error) return showToast('Gagal memverifikasi jenis order: ' + orderCheck.error.message, 'error');
-            if (!orderCheck.data || String(orderCheck.data.order_type || 'REGULAR').toUpperCase() !== 'REGULAR') {
-                return showToast('Hasil borongan umum hanya boleh dicatat untuk Order Reguler.', 'error');
-            }
-            var dbMaterialGroup = onpointMaterialGroup(orderCheck.data.kain || order?.kain);
-            materialGroup = document.getElementById('pw-material-group')?.value || dbMaterialGroup;
-            rate = pieceworkRates.find(function (item) {
-                return item.material_group === materialGroup && item.active !== false;
-            });
-            if (!employee || employee.active === false || String(employee.type || '').toLowerCase() !== 'jahit') {
-                return showToast('Pilih karyawan Jahit aktif.', 'error');
-            }
-            if (!materialGroup || !rate) return showToast('Pilih bahan Cotton, Poliester, atau Jersey dan pastikan tarifnya sudah diatur di HPP.', 'error');
-            if (!Number.isInteger(qty) || qty < 1) return showToast('Qty selesai harus berupa bilangan bulat minimal 1.', 'error');
-            if (!period) return showToast('Tanggal selesai harus berada dalam periode payroll yang masih terbuka.', 'error');
-
-            var row = {
-                completion_id: 'PC-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
-                order_id: orderId,
-                product_ref: productRef,
-                application_type: application,
-                material_group: materialGroup,
-                division: 'Jahit',
-                employee_id: employeeId,
-                period_id: period.period_id,
-                qty_completed: qty,
-                // Database trigger replaces the value with the active Owner tariff.
-                rate_per_piece: Number(rate.rate_per_piece || 0),
-                completed_at: new Date(completedDate + 'T12:00:00').toISOString(),
-                note: document.getElementById('pw-note').value.trim() || null
-            };
-
-            var insertResult = await supabaseClient.from('production_piecework_completions').insert(row);
-            if (insertResult.error) return showToast('Gagal menyimpan hasil borongan: ' + insertResult.error.message, 'error');
-
+            if(error)return showToast('Gagal mencatat hasil roster: '+error.message,'error');
             closeModal('modalPieceworkCompletion');
             await loadPieceworkData();
-            if (role === 'owner') {
-                showToast('Hasil Jahit tercatat. Tekan Sync Jahit Selesai untuk memperbarui rekap gaji.', 'success');
-            } else {
-                showToast('Hasil Jahit berhasil dicatat.', 'success');
-            }
+            await loadPayrollData();
+            showToast(Number(data||0)>0?'Hasil kerja berhasil dicatat untuk '+Number(data)+' pekerja roster dan otomatis masuk payroll.':'Permintaan ini sudah pernah diproses; tidak ada catatan atau upah ganda.','success');
         }
         function openPayrollPaymentModal(employeeId) {
             const p = getActivePayrollPeriod();
@@ -9215,32 +9199,24 @@ async function openPieceworkCompletionModal() {
         }
         async function communityAssignWorker(){
             const p=communityProjects.find(x=>x.id===communitySelectedId);if(!p)return;
-            if(!['owner','cs'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Owner/CS yang dapat membagi pekerjaan.','error');
+            if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat membagikan pekerjaan berdasarkan roster.','error');
             const choices=(p.batches||[]).flatMap(b=>(b.allocations||[]).map(a=>({batch:b,allocation:a,deposit:p.deposits.find(d=>d.id===a.depositItemId)}))).filter(x=>x.deposit);
             if(!choices.length)return showToast('Buat batch produksi terlebih dahulu.','info');
-            const choice=prompt('Pilih alokasi batch:\n'+choices.map((x,i)=>(i+1)+'. '+x.batch.code+' · '+x.deposit.product+' / '+x.deposit.size+' · '+x.allocation.quantity+' pcs · '+(x.deposit.applicationType||'Belum diklasifikasi')).join('\n'),'1');
+            const choice=prompt('Pilih alokasi batch:\\n'+choices.map((x,i)=>(i+1)+'. '+x.batch.code+' · '+x.deposit.product+' / '+x.deposit.size+' · '+x.allocation.quantity+' pcs · '+(x.deposit.applicationType||'Belum diklasifikasi')).join('\\n'),'1');
             if(choice===null)return;const selected=choices[Number(choice)-1];if(!selected)return showToast('Pilihan alokasi tidak valid.','error');
-            const appType=selected.deposit.applicationType;if(!appType)return showToast('Setoran lama belum memiliki jenis aplikasi. Klasifikasikan jenis aplikasi sebelum membagi pekerjaan.','error');
-            const divisionChoice=appType==='Sablon Plastisol'?prompt('Pilih divisi:\\n1. Jahit\\n2. Sablon','1'):'1';
-            if(divisionChoice===null)return;
-            if(!['1','2'].includes(divisionChoice))return showToast('Pilihan divisi tidak valid.','error');
-            const division=divisionChoice==='2'?'Sablon':'Jahit';
-            const {data:workers,error:workerError}=await supabaseClient.from('v_project_sewing_active_employees').select('employee_id,name,division,active').eq('division',division).order('name');
-            if(workerError)return showToast('Daftar karyawan gagal dimuat: '+workerError.message,'error');
-            if(!workers?.length)return showToast('Belum ada karyawan aktif divisi '+division+'.','error');
-            const assigned=(p.work||[]).filter(w=>String(w.allocation_id)===String(selected.allocation.id)&&w.division===division).reduce((n,w)=>n+Number(w.assigned_qty||0),0);
-            const remaining=Math.max(0,Number(selected.allocation.quantity||0)-assigned);
-            if(!remaining)return showToast('Alokasi batch untuk divisi '+division+' sudah terbagi seluruhnya.','info');
-            const workerChoice=prompt('Pilih pekerja '+division+':\n'+workers.map((w,i)=>(i+1)+'. '+w.name).join('\n'),'1');
-            if(workerChoice===null)return;const worker=workers[Number(workerChoice)-1];if(!worker)return showToast('Pilihan pekerja tidak valid.','error');
-            const qty=Number(prompt('Jumlah pcs untuk '+worker.name+' (maksimal '+remaining+'):',String(remaining)));
-            if(!Number.isInteger(qty)||qty<1||qty>remaining)return showToast('Jumlah penugasan tidak valid.','error');
-            const note=prompt('Catatan penugasan (opsional):','')||null;
+            const appType=selected.deposit.applicationType;if(!appType)return showToast('Setoran belum memiliki jenis aplikasi. Klasifikasikan terlebih dahulu.','error');
+            let division='Jahit';
+            if(appType==='Sablon Plastisol'){
+                const divChoice=prompt('Pilih roster yang akan ditugaskan:\\n1. Jahit\\n2. Sablon','1');
+                if(divChoice===null)return;if(!['1','2'].includes(divChoice))return showToast('Pilihan divisi tidak valid.','error');
+                division=divChoice==='2'?'Sablon':'Jahit';
+            }
             try{
-                const {error}=await supabaseClient.rpc('community_assign_worker',{p_allocation_id:selected.allocation.id,p_employee_id:worker.employee_id,p_division:division,p_quantity:qty,p_note:note});
-                if(error)throw sbError(error,'Gagal membagi pekerjaan.');
-                await communityLoadProjects();communityOpenProject(p.id);showToast('Pekerjaan berhasil dibagikan kepada '+worker.name+'.','success');
-            }catch(err){showToast('Penugasan gagal: '+err.message,'error');}
+                const {data,error}=await supabaseClient.rpc('community_assign_worker_roster',{p_allocation_id:selected.allocation.id,p_division:division});
+                if(error)throw sbError(error,'Gagal membagikan pekerjaan berdasarkan roster.');
+                await communityLoadProjects();communityOpenProject(p.id);
+                showToast('Alokasi '+selected.allocation.quantity+' pcs berhasil diberikan kepada '+Number(data||0)+' pekerja roster '+division+'.','success');
+            }catch(err){showToast('Penugasan roster gagal: '+err.message,'error');}
         }
         async function communityReportCompletion(){
             const p=communityProjects.find(x=>x.id===communitySelectedId);if(!p)return;
@@ -9259,7 +9235,7 @@ async function openPieceworkCompletionModal() {
             try{
                 const {error}=await supabaseClient.rpc('community_report_completion',{p_assignment_id:selected.assignment_id,p_quantity:qty,p_completed_date:date,p_request_key:crypto.randomUUID(),p_note:note});
                 if(error)throw sbError(error,'Gagal mencatat hasil produksi.');
-                await communityLoadProjects();communityOpenProject(p.id);showToast('Hasil produksi berhasil dicatat dan masuk sumber Gaji Karyawan.','success');
+                await communityLoadProjects();await loadPayrollData();communityOpenProject(p.id);showToast('Hasil produksi berhasil dicatat dan otomatis masuk payroll sesuai snapshot roster.','success');
             }catch(err){showToast('Hasil produksi gagal dicatat: '+err.message,'error');}
         }
         async function communityCreateBatch(){
