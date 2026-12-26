@@ -76,6 +76,7 @@ create policy community_stage_progress_tenant_select
     tenant_id = public.app_current_tenant_id()
     and public.community_current_role() in ('owner','cs','produksi')
   );
+grant select on public.community_production_stage_progress to authenticated;
 
 -- Writes are deliberately RPC-only. This avoids clients changing tenant, target,
 -- status, or historical quantities directly.
@@ -110,7 +111,7 @@ begin
   if v_role not in ('owner','produksi') then
     raise exception 'Hanya Owner/Produksi yang dapat mencatat progres produksi.';
   end if;
-  if p_stage not in ('POTONG','JAHIT','APLIKASI','QC','PACKING')
+  if p_stage is null or p_stage not in ('POTONG','JAHIT','APLIKASI','QC','PACKING')
      or p_good_qty is null or p_defect_qty is null
      or p_good_qty < 0 or p_defect_qty < 0
      or p_good_qty + p_defect_qty <= 0 then
