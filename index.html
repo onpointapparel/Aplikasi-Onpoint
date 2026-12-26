@@ -399,7 +399,7 @@
                         </div>
                         <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center space-x-4">
                             <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-xl flex items-center justify-center text-xl"><i class="fa-solid fa-shirt"></i></div>
-                            <div><p class="text-xs font-medium text-slate-500 uppercase">Total Pesanan</p><h3 id="dash-total-orders" class="text-xl font-bold text-slate-800">0</h3></div>
+                            <div><p class="text-xs font-medium text-slate-500 uppercase" >Total Qty Produksi</p><h3 id="dash-total-orders" class="text-xl font-bold text-slate-800">0</h3></div>
                         </div>
                         <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center space-x-4">
                             <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-xl flex items-center justify-center text-xl"><i class="fa-solid fa-industry"></i></div>
@@ -533,7 +533,7 @@
                 </div>
                 <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 flex gap-3 items-start"><i class="fa-solid fa-flask text-amber-600 mt-0.5"></i><div><p class="text-xs font-extrabold text-amber-900">Penyimpanan aktif untuk proyek, setoran, revisi, dan batch</p><p class="text-[11px] text-amber-800 mt-1">Data proyek dan produksi disimpan ke database. Integrasi invoice, pembayaran, dan penggajian akan dikerjakan pada tahap berikutnya.</p></div></div>
                 <div class="community-kpi-grid grid grid-cols-2 xl:grid-cols-6 gap-3">
-                    <div class="bg-white rounded-2xl border p-4"><div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 grid place-items-center mb-3"><i class="fa-solid fa-folder-open"></i></div><p class="text-[10px] font-bold text-slate-500 uppercase">Proyek Aktif</p><h3 id="community-kpi-projects" class="text-2xl font-extrabold text-slate-900 mt-1">0</h3></div>
+                    <div class="bg-white rounded-2xl border p-4"><div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-600 grid place-items-center mb-3"><i class="fa-solid fa-folder-open"></i></div><p class="text-[10px] font-bold text-slate-500 uppercase">Order Berjalan</p><h3 id="community-kpi-projects" class="text-2xl font-extrabold text-slate-900 mt-1">0</h3></div>
                     <div class="bg-white rounded-2xl border p-4"><div class="w-9 h-9 rounded-xl bg-violet-100 text-violet-600 grid place-items-center mb-3"><i class="fa-solid fa-boxes-stacked"></i></div><p class="text-[10px] font-bold text-slate-500 uppercase">Total Setoran</p><h3 id="community-kpi-deposits" class="text-2xl font-extrabold text-slate-900 mt-1">0</h3></div>
                     <div class="bg-white rounded-2xl border p-4"><div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-600 grid place-items-center mb-3"><i class="fa-solid fa-shirt"></i></div><p class="text-[10px] font-bold text-slate-500 uppercase">Total Item</p><h3 id="community-kpi-qty" class="text-2xl font-extrabold text-slate-900 mt-1">0 pcs</h3></div>
                     <div class="bg-white rounded-2xl border p-4"><div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-600 grid place-items-center mb-3"><i class="fa-solid fa-truck-fast"></i></div><p class="text-[10px] font-bold text-slate-500 uppercase">Menunggu Batch</p><h3 id="community-kpi-pending" class="text-2xl font-extrabold text-slate-900 mt-1">5 setoran</h3></div>
@@ -873,14 +873,14 @@
                     <div>
                         <span class="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-700"><i class="fa-solid fa-industry"></i> Ruang Kerja Produksi</span>
                         <h2 class="mt-3 text-2xl font-extrabold text-slate-900">Dashboard Produksi</h2>
-                        <p class="mt-1 text-sm text-slate-500">Pantau dan catat progres setiap item batch Order Komunitas dari satu halaman.</p>
+                        <p class="mt-1 text-sm text-slate-500">Satu antrean untuk Order Reguler, Project Order, dan Order Komunitas. Perbarui status dengan cara yang sama.</p>
                     </div>
                     <button type="button" onclick="communityRenderProductionDashboard().catch(err => showToast('Gagal memperbarui dashboard: '+err.message,'error'))" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"><i class="fa-solid fa-rotate"></i> Muat Ulang</button>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="production-dashboard-kpis">
-                    <div class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Proyek Aktif</p><h3 id="production-dashboard-project-count" class="mt-1 text-2xl font-black text-slate-900">-</h3></div>
-                    <div class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Item Dalam Batch</p><h3 id="production-dashboard-allocation-count" class="mt-1 text-2xl font-black text-slate-900">-</h3></div>
-                    <div class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Item Belum Selesai</p><h3 id="production-dashboard-pending-count" class="mt-1 text-2xl font-black text-amber-600">-</h3></div>
+                    <div class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-500" >Order Berjalan</p><h3 id="production-dashboard-project-count" class="mt-1 text-2xl font-black text-slate-900">-</h3></div>
+                    <div class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Total Pesanan</p><h3 id="production-dashboard-allocation-count" class="mt-1 text-2xl font-black text-slate-900">-</h3></div>
+                    <div class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-500" >Masih Antrian</p><h3 id="production-dashboard-pending-count" class="mt-1 text-2xl font-black text-amber-600">-</h3></div>
                 </div>
                 <div id="production-stage-dashboard-list" class="space-y-4">
                     <div class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Memuat antrean produksi...</div>
@@ -2054,9 +2054,15 @@
          * Auth: Supabase Auth (email/password)
          * UI login tetap memilih ROLE, email tidak ditampilkan.
          * =======================================================*/
-        // ONPOINT APPAREL Production database: onpoint-apparel-v2.
-        const SUPABASE_URL = 'https://feuycibgkdiyzvrvltbc.supabase.co';
-        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_TqQ1aiV1c66AdZQpVPzI4w_MKgPDoam';
+        // Pisahkan database berdasarkan domain: domain resmi memakai Production,
+        // sedangkan Preview Vercel dan localhost memakai Development agar pengujian aman.
+        const ONPOINT_USE_PRODUCTION_DATABASE = window.location.hostname.toLowerCase() === 'aplikasi-onpoint.vercel.app';
+        const SUPABASE_URL = ONPOINT_USE_PRODUCTION_DATABASE
+            ? 'https://feuycibgkdiyzvrvltbc.supabase.co'
+            : 'https://dugpkhguktgbmpnlzpfi.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = ONPOINT_USE_PRODUCTION_DATABASE
+            ? 'sb_publishable_TqQ1aiV1c66AdZQpVPzI4w_MKgPDoam'
+            : 'sb_publishable_AHRjCl-pEDe7hVj_yZiALQ__PmQJ784';
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
             auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
         });
@@ -3239,6 +3245,7 @@
                     { id: 'daftar-pesanan', label: 'Pesanan', icon: 'fa-list-check' },
                     { id: 'order-komunitas', label: 'Order Komunitas', icon: 'fa-people-group' },
                     { id: 'design-center', label: 'Design Center', icon: 'fa-palette' },
+                    { id: 'production-dashboard', label: 'Dashboard Produksi', icon: 'fa-gauge-high' },
                     { id: 'produksi-kanban', label: 'Produksi & QC', icon: 'fa-diagram-project' },
                     { id: 'project-sewing', label: 'Project Order Jahit', icon: 'fa-scissors' },
                     { id: 'crm', label: 'Pelanggan', icon: 'fa-users' },
@@ -8873,7 +8880,7 @@ async function openPieceworkCompletionModal() {
                         price:Number(item.unit_price||0),category:item.category||'',sizeValue:item.size||'',sleeve:item.sleeve||'',bonus:item.is_bonus===true,dtfDesigns:Array.isArray(item.dtf_designs)?item.dtf_designs:[],hppSnapshot:item.hpp_snapshot||{},batchedQty:allocationTotals[item.deposit_item_id]||0,invoiced:invoicedItemIds.has(String(item.deposit_item_id))
                     })));
                     return {id:p.project_id,code:p.project_code,name:p.project_name,customer:p.customer_name,phone:p.customer_phone||'',
-                        deadline:p.deadline||'',status:communityStatusLabel(p.status),statusCode:p.status,
+                        deadline:p.deadline||'',productionStatus:p.production_status||'Antrian',status:communityStatusLabel(p.status),statusCode:p.status,
                         billing:p.billing_mode==='DEPOSIT'?'deposit':'project',deposits,
                         invoices:(p.community_invoices||[]).map(inv=>({id:inv.invoice_id,number:inv.invoice_number,scope:inv.billing_scope,depositId:inv.deposit_id,status:inv.status,total:Number(inv.total_amount||0),issuedAt:inv.issued_at||inv.created_at,items:inv.community_invoice_items||[],payments:(inv.community_invoice_payments||[]).map(pay=>({date:pay.payment_date,payer:pay.payer_name,amount:Number(pay.amount||0),method:pay.method}))})),
                         batches:(p.community_production_batches||[]).map(b=>({id:b.batch_id,code:b.batch_code,status:b.status,allocations:(b.community_batch_allocations||[]).map(a=>({id:a.allocation_id,depositItemId:a.deposit_item_id,quantity:Number(a.quantity||0)}))})),work:(workRows||[]).filter(w=>String(w.project_id)===String(p.project_id))};
@@ -9665,5 +9672,6 @@ async function openPieceworkCompletionModal() {
     <script src="hpp-calculation.js"></script>
     <script src="hpp-management.js"></script>
     <script src="./community-production-stages.js"></script>
+    <script src="./unified-production-dashboard.js"></script>
 </body>
 </html>

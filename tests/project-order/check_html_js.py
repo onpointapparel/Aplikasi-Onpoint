@@ -458,3 +458,33 @@ for description, needle in community_hpp_contracts.items():
 if "security definer" in community_hpp_migration.lower():
     sys.exit("FAIL: community HPP RPC must not bypass row-level security")
 print(f"PASS: {len(community_hpp_contracts)} Order Komunitas HPP snapshot contracts")
+
+
+unified_production_script = Path("unified-production-dashboard.js")
+if not unified_production_script.exists():
+    sys.exit("FAIL: unified production dashboard script not found")
+unified_script = unified_production_script.read_text(encoding="utf-8")
+unified_contracts = {
+    "unified queue includes regular orders": "Array.isArray(appData.orders)",
+    "unified queue includes Project Order records": "Project Order",
+    "unified queue includes Community Orders": "communityProjects",
+    "regular order status reuses existing status update": "updateOrderStatus(orderId, status)",
+    "community status uses tenant-protected RPC": "community_update_production_status",
+    "payroll remains on existing completion workflow": "Catat Hasil tetap menggunakan modul upah",
+}
+for description, needle in unified_contracts.items():
+    if needle not in unified_script:
+        sys.exit(f"FAIL: missing unified production contract: {description}")
+script_check = subprocess.run(["node", "--check", str(unified_production_script)], text=True, capture_output=True)
+if script_check.returncode:
+    sys.exit("FAIL: unified production dashboard JavaScript syntax: " + script_check.stderr)
+print(f"PASS: {len(unified_contracts)} unified production dashboard contracts")
+print("PASS: unified production dashboard JavaScript syntax")
+if "window.appData" in unified_script or "window.supabaseClient" in unified_script:
+    sys.exit("FAIL: unified dashboard must use the app's shared lexical state, not window properties")
+print("PASS: unified dashboard uses shared app state safely")
+if "aplikasi-onpoint.vercel.app" not in source or "dugpkhguktgbmpnlzpfi.supabase.co" not in source:
+    sys.exit("FAIL: Vercel preview must use Development Supabase and official production host must be explicit")
+print("PASS: Preview and production Supabase environments are separated")
+
+
