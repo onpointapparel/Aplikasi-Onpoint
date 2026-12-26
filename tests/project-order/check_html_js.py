@@ -483,4 +483,8 @@ print("PASS: unified production dashboard JavaScript syntax")
 if "window.appData" in unified_script or "window.supabaseClient" in unified_script:
     sys.exit("FAIL: unified dashboard must use the app's shared lexical state, not window properties")
 print("PASS: unified dashboard uses shared app state safely")
+if "aplikasi-onpoint.vercel.app" not in source or "dugpkhguktgbmpnlzpfi.supabase.co" not in source:
+    sys.exit("FAIL: Vercel preview must use Development Supabase and official production host must be explicit")
+print("PASS: Preview and production Supabase environments are separated")
+
 
