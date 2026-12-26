@@ -492,3 +492,58 @@ if "activeCommunityProjects" not in source or "unifiedUpdateCommunityStatus" not
 if source.count("id: 'daftar-pengerjaan'") < 2:
     sys.exit("FAIL: Owner and Produksi must both access Task Divisi Produksi")
 print("PASS: unified production queue is integrated into Task Divisi Produksi")
+
+production_payroll_view_contracts = {
+    "production payment monitoring view exists": 'id="view-pembayaran-produksi"',
+    "production menu links to payment monitoring": "{ id: 'pembayaran-produksi', label: 'Pembayaran Karyawan'",
+    "production payment view loads its dedicated RPC module": "production-payments.js",
+    "production payment menu refreshes on open": "loadProductionPayrollOverview()",
+    "production payment view is read-only": "Pencatatan pembayaran, perubahan nominal, dan riwayat transaksi tetap dilakukan oleh Owner",
+}
+for description, needle in production_payroll_view_contracts.items():
+    if needle not in source:
+        sys.exit(f"FAIL: missing production payroll monitoring UI contract: {description}")
+if "pembayaran-produksi" not in source[source.index("} else { // produksi"):source.index("navContainer.innerHTML = ''")]:
+    sys.exit("FAIL: payment monitoring menu must be visible in Produksi navigation")
+print(f"PASS: {len(production_payroll_view_contracts)} production payroll monitoring UI contracts")
+
+production_payroll_script_path = Path("production-payments.js")
+if not production_payroll_script_path.exists():
+    sys.exit("FAIL: production payroll monitoring script not found")
+production_payroll_script = production_payroll_script_path.read_text(encoding="utf-8")
+production_payroll_script_contracts = {
+    "monitoring uses the shared Owner Management RPC": "rpc('production_get_payroll_overview')",
+    "monitoring supports Owner and Produksi roles": "['owner', 'produksi']",
+    "monitoring calculates totals from shared payroll rows": "row.gross_amount",
+    "monitoring displays paid and remaining amounts": "row.paid_amount",
+}
+for description, needle in production_payroll_script_contracts.items():
+    if needle not in production_payroll_script:
+        sys.exit(f"FAIL: missing production payroll monitoring behavior: {description}")
+if ".from('payroll_payments').insert(" in production_payroll_script:
+    sys.exit("FAIL: production monitoring must not create payroll payments")
+production_payroll_syntax = subprocess.run(["node", "--check", str(production_payroll_script_path)], text=True, capture_output=True)
+if production_payroll_syntax.returncode:
+    sys.exit("FAIL: production payroll monitoring JavaScript syntax: " + production_payroll_syntax.stderr)
+print(f"PASS: {len(production_payroll_script_contracts)} production payroll monitoring behavior contracts")
+print("PASS: production payroll monitoring JavaScript syntax")
+
+production_payroll_migration_path = Path("supabase/migrations/20261226170000_production_payroll_monitor.sql")
+if not production_payroll_migration_path.exists():
+    sys.exit("FAIL: production payroll monitoring migration not found")
+production_payroll_migration = production_payroll_migration_path.read_text(encoding="utf-8")
+production_payroll_migration_contracts = {
+    "monitor RPC is security definer": "security definer",
+    "monitor RPC requires Owner or Produksi": "v_role not in ('owner', 'produksi')",
+    "monitor RPC resolves tenant from active session": "public.app_current_tenant_id()",
+    "payroll item rows are tenant filtered": "where pi.tenant_id = v_tenant_id",
+    "payment rows are tenant filtered": "where pp.tenant_id = v_tenant_id",
+    "anonymous access is revoked": "from public, anon",
+    "authenticated users can execute the monitor RPC": "to authenticated",
+    "remaining amount is never negative": "greatest(0, t.gross_amount - t.paid_amount)",
+}
+for description, needle in production_payroll_migration_contracts.items():
+    if needle not in production_payroll_migration.lower():
+        sys.exit(f"FAIL: missing production payroll database contract: {description}")
+print(f"PASS: {len(production_payroll_migration_contracts)} production payroll database contracts")
+

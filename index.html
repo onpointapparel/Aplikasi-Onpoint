@@ -867,6 +867,38 @@
 
             </section>
 
+            <!-- PEMANTAUAN PEMBAYARAN KARYAWAN PRODUKSI (READ ONLY) -->
+            <section id="view-pembayaran-produksi" class="space-y-6 hidden">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-2xl font-bold text-slate-800">Pembayaran Karyawan Produksi</h2>
+                        <p class="text-slate-500 text-sm">Pantau total upah Jahit dan Sablon yang tercatat di Owner Management.</p>
+                    </div>
+                    <button type="button" onclick="loadProductionPayrollOverview()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2.5 rounded-xl text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i> Perbarui Data</button>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <select id="production-payroll-period" onchange="productionPayrollSelectPeriod(this.value)" class="border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-semibold bg-white min-w-0"></select>
+                    <select id="production-payroll-division" onchange="renderProductionPayrollOverview()" class="border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-semibold bg-white">
+                        <option value="ALL">Semua Divisi</option><option value="Jahit">Jahit</option><option value="Sablon">Sablon</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><p class="text-[10px] uppercase font-bold text-slate-400">Total Upah</p><p id="production-payroll-total" class="text-xl font-black text-slate-800 mt-1">Rp0</p></div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><p class="text-[10px] uppercase font-bold text-slate-400">Sudah Dibayar</p><p id="production-payroll-paid" class="text-xl font-black text-emerald-600 mt-1">Rp0</p></div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><p class="text-[10px] uppercase font-bold text-slate-400">Belum Dibayar</p><p id="production-payroll-remaining" class="text-xl font-black text-rose-600 mt-1">Rp0</p></div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="p-4 border-b border-slate-100"><h3 class="font-bold text-slate-800 text-sm">Rekap Upah per Karyawan</h3><p class="text-[10px] text-slate-500 mt-1">Nilai ditarik langsung dari Payroll Owner Management. Menu ini hanya untuk pemantauan.</p></div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full min-w-[760px] text-left text-xs">
+                            <thead class="bg-slate-50 text-slate-500 uppercase text-[9px]"><tr><th class="p-3">Karyawan</th><th class="p-3">Divisi</th><th class="p-3 text-right">Qty</th><th class="p-3 text-right">Total Upah</th><th class="p-3 text-right">Sudah Dibayar</th><th class="p-3 text-right">Sisa</th><th class="p-3">Status</th></tr></thead>
+                            <tbody id="production-payroll-body" class="divide-y divide-slate-100"><tr><td colspan="7" class="p-6 text-center text-slate-400">Memuat data pembayaran...</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+                <p class="text-[10px] text-slate-400">Pencatatan pembayaran, perubahan nominal, dan riwayat transaksi tetap dilakukan oleh Owner melalui menu Gaji Karyawan. Perubahan di Owner Management akan tampil di sini setelah data diperbarui.</p>
+            </section>
+
             <!-- 5. VIEW WORKFLOW PRODUKSI & QC DEFECTS -->
             <section id="view-produksi-kanban" class="space-y-6 hidden">
                 <div class="flex justify-between items-center">
@@ -3259,6 +3291,7 @@
                 document.getElementById('sidebar-owner-profile')?.classList.add('hidden');
                 tabs = [
                     { id: 'daftar-pengerjaan', label: 'Task Divisi Produksi', icon: 'fa-list-ol' },
+                    { id: 'pembayaran-produksi', label: 'Pembayaran Karyawan', icon: 'fa-money-bill-transfer' },
                     { id: 'project-sewing', label: 'Project Order Jahit', icon: 'fa-scissors' },
                     { id: 'produksi-kanban', label: 'Board Workflow & QC', icon: 'fa-diagram-project' },
                     { id: 'total-produksi', label: 'Total Produksi Kaos', icon: 'fa-chart-column' },
@@ -3377,6 +3410,7 @@
             if (tabId === 'design-center') renderDesignCenter();
             if (tabId === 'total-produksi') renderProductionSummary();
             if (tabId === 'gaji-karyawan') { loadPayrollData().catch(err => showToast('Gagal memuat payroll: ' + err.message, 'error')); }
+            if (tabId === 'pembayaran-produksi') { loadProductionPayrollOverview().catch(err => showToast('Gagal memuat pembayaran karyawan: ' + err.message, 'error')); }
             if (tabId === 'hpp-management') loadHppSettings();
             if (tabId === 'akuntansi') accountingLoadReports().catch(err=>showToast('Gagal memuat laporan akuntansi: '+err.message,'error'));
         }
@@ -9671,5 +9705,6 @@ async function openPieceworkCompletionModal() {
     <script src="hpp-management.js"></script>
     <script src="./community-production-stages.js"></script>
     <script src="./unified-production-dashboard.js"></script>
+    <script src="./production-payments.js"></script>
 </body>
 </html>
