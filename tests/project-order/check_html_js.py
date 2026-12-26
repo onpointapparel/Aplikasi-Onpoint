@@ -556,3 +556,20 @@ for description, needle in production_payroll_migration_contracts.items():
         sys.exit(f"FAIL: missing production payroll database contract: {description}")
 print(f"PASS: {len(production_payroll_migration_contracts)} production payroll database contracts")
 
+# Toast behavior: red errors and dark informational notices remain readable until dismissed;
+# green success notices keep the existing 3-second auto-dismiss behavior.
+toast_start = source.index("function showToast(msg, type = 'info')")
+toast_end = source.index("function formatRp(", toast_start)
+toast_source = source[toast_start:toast_end]
+toast_contracts = {
+    "error and info notifications are persistent": "const isPersistent = type === 'error' || type === 'info'",
+    "persistent notifications include an accessible close control": "setAttribute('aria-label', 'Tutup notifikasi')",
+    "close control dismisses the selected toast": "closeButton.addEventListener('click'",
+    "notification messages are inserted as text": "message.textContent = String(msg",
+    "success notifications retain quick auto-dismiss": "}, 3000);",
+    "success notifications are not persistent": "if (!isPersistent)",
+}
+for description, needle in toast_contracts.items():
+    if needle not in toast_source:
+        sys.exit(f"FAIL: missing toast behavior: {description}")
+print(f"PASS: {len(toast_contracts)} toast dismissal and auto-hide contracts")

@@ -3712,12 +3712,44 @@
             const container = document.getElementById('toastContainer');
             if (!container) return;
             const toast = document.createElement('div');
-            const bg = type === 'success' ? 'bg-emerald-600' : (type === 'error' ? 'bg-rose-600' : 'bg-slate-800');
-            toast.className = `${bg} text-white px-4 py-3 rounded-xl shadow-xl text-xs flex items-center space-x-2 transform transition-all duration-300 opacity-0 translate-y-2`;
-            toast.innerHTML = `<i class="fa-solid fa-circle-info"></i><span>${msg}</span>`;
+            const isSuccess = type === 'success';
+            const isPersistent = type === 'error' || type === 'info';
+            const bg = isSuccess ? 'bg-emerald-600' : (type === 'error' ? 'bg-rose-600' : 'bg-slate-800');
+            toast.className = `${bg} text-white px-4 py-3 rounded-xl shadow-xl text-xs flex items-start space-x-2 transform transition-all duration-300 opacity-0 translate-y-2 pointer-events-auto max-w-[min(440px,calc(100vw-32px))]`;
+
+            const icon = document.createElement('i');
+            icon.className = 'fa-solid ' + (isSuccess ? 'fa-circle-check' : (type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info')) + ' mt-0.5 shrink-0';
+            const message = document.createElement('span');
+            message.className = 'flex-1 min-w-0 whitespace-pre-wrap break-words';
+            message.textContent = String(msg == null ? '' : msg);
+            toast.appendChild(icon);
+            toast.appendChild(message);
+
+            // Error (red) and informational/dark notifications stay visible until
+            // the user dismisses them, so long diagnostic messages can be read.
+            // Green success notifications retain their existing quick auto-dismiss.
+            if (isPersistent) {
+                const closeButton = document.createElement('button');
+                closeButton.type = 'button';
+                closeButton.className = 'ml-2 -mr-1 -mt-1 shrink-0 rounded-lg p-1.5 text-white/80 hover:text-white hover:bg-white/15 focus:outline-none focus:ring-2 focus:ring-white/80';
+                closeButton.setAttribute('aria-label', 'Tutup notifikasi');
+                closeButton.title = 'Tutup notifikasi';
+                closeButton.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+                closeButton.addEventListener('click', function () {
+                    toast.classList.add('opacity-0', 'translate-y-2');
+                    setTimeout(function () { toast.remove(); }, 300);
+                });
+                toast.appendChild(closeButton);
+            }
+
             container.appendChild(toast);
             setTimeout(() => toast.classList.remove('opacity-0', 'translate-y-2'), 10);
-            setTimeout(() => { toast.classList.add('opacity-0'); setTimeout(() => toast.remove(), 300); }, 3000);
+            if (!isPersistent) {
+                setTimeout(() => {
+                    toast.classList.add('opacity-0', 'translate-y-2');
+                    setTimeout(() => toast.remove(), 300);
+                }, 3000);
+            }
         }
 
         function formatRp(num) { return 'Rp' + Number(num || 0).toLocaleString('id-ID'); }
