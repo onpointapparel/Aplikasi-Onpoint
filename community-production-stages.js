@@ -16,8 +16,8 @@
   const progressKey = (allocationId, stage) => String(allocationId) + '|' + stage;
 
   async function loadStageRows() {
-    if (!window.supabaseClient) return [];
-    const { data, error } = await window.supabaseClient
+    if (!supabaseClient) return [];
+    const { data, error } = await supabaseClient
       .from('community_production_stage_progress')
       .select('progress_id,project_id,batch_id,allocation_id,stage,target_qty,completed_qty,defect_qty,status,note,updated_at');
     if (error) throw error;
@@ -50,7 +50,7 @@
       root.innerHTML = '<h4 class="font-extrabold text-sm">Progres Tahap Produksi</h4><p class="mt-2 text-xs text-slate-500">Buat batch produksi terlebih dahulu untuk memantau progres per item.</p>';
       return;
     }
-    const canReport = ['owner','produksi'].includes(String(window.appData?.role || '').toLowerCase());
+    const canReport = ['owner','produksi'].includes(String(appData?.role || '').toLowerCase());
     root.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="font-extrabold text-sm">Progres Tahap Produksi</h4><p class="text-[10px] text-slate-500 mt-1">Progres dicatat per item batch. Barang baik diteruskan ke tahap berikutnya; cacat dicatat terpisah.</p></div><span class="rounded-full bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-700">Potong → Jahit → Aplikasi → QC → Packing</span></div>' +
       allocations.map(({batch,allocation,deposit}) => {
         let previousGood = Number(allocation.quantity || 0);
@@ -69,56 +69,56 @@
   }
 
   window.communityReportStageProgress = async function (allocationId, stage, remaining) {
-    if (!window.supabaseClient) return;
+    if (!supabaseClient) return;
     const good = Number(prompt('Jumlah pcs baik yang selesai pada tahap ini (maks. '+remaining+'):', String(remaining)));
     if (!Number.isInteger(good) || good < 0 || good > remaining) {
-      if (good !== 0) return window.showToast?.('Jumlah barang baik tidak valid.','error');
+      if (good !== 0) return showToast?.('Jumlah barang baik tidak valid.','error');
     }
     const defects = Number(prompt('Jumlah pcs cacat pada tahap ini (maks. '+(remaining-good)+'):', '0'));
     if (!Number.isInteger(defects) || defects < 0 || good + defects < 1 || good + defects > remaining) {
-      return window.showToast?.('Jumlah cacat tidak valid atau total melebihi sisa target.','error');
+      return showToast?.('Jumlah cacat tidak valid atau total melebihi sisa target.','error');
     }
     const note = prompt('Catatan tahap produksi (opsional):','') || null;
     try {
-      const { error } = await window.supabaseClient.rpc('community_report_stage_progress', {
+      const { error } = await supabaseClient.rpc('community_report_stage_progress', {
         p_allocation_id: allocationId, p_stage: stage,
         p_good_qty: good, p_defect_qty: defects, p_note: note
       });
       if (error) throw error;
-      const { data, error: readError } = await window.supabaseClient
+      const { data, error: readError } = await supabaseClient
         .from('community_production_stage_progress')
         .select('progress_id,project_id,batch_id,allocation_id,stage,target_qty,completed_qty,defect_qty,status,note,updated_at');
       if (readError) throw readError;
-      const project = (window.communityProjects || []).find(p => String(p.id) === String(window.communitySelectedId));
+      const project = (communityProjects || []).find(p => String(p.id) === String(communitySelectedId));
       if (project) { project.stageProgress = data || []; render(project); }
-      window.showToast?.('Progres tahap produksi berhasil dicatat.','success');
+      showToast?.('Progres tahap produksi berhasil dicatat.','success');
     } catch (err) {
-      window.showToast?.('Gagal mencatat progres: '+(err.message || 'Kesalahan sistem'),'error');
+      showToast?.('Gagal mencatat progres: '+(err.message || 'Kesalahan sistem'),'error');
     }
   };
 
   function install() {
-    if (typeof window.communityLoadProjects !== 'function' || typeof window.communityOpenProject !== 'function') return false;
-    if (window.communityLoadProjects.__stageWrapped) return true;
-    const originalLoad = window.communityLoadProjects;
-    window.communityLoadProjects = async function () {
+    if (typeof communityLoadProjects !== 'function' || typeof communityOpenProject !== 'function') return false;
+    if (communityLoadProjects.__stageWrapped) return true;
+    const originalLoad = communityLoadProjects;
+    communityLoadProjects = async function () {
       await originalLoad.apply(this, arguments);
       try {
         const rows = await loadStageRows();
-        (window.communityProjects || []).forEach(p => {
+        (communityProjects || []).forEach(p => {
           p.stageProgress = rows.filter(r => String(r.project_id) === String(p.id));
         });
-        const selected = (window.communityProjects || []).find(p => String(p.id) === String(window.communitySelectedId));
+        const selected = (communityProjects || []).find(p => String(p.id) === String(communitySelectedId));
         if (selected) render(selected);
       } catch (err) {
         console.warn('Progres tahap komunitas belum tersedia:', err);
       }
     };
-    window.communityLoadProjects.__stageWrapped = true;
-    const originalOpen = window.communityOpenProject;
-    window.communityOpenProject = function () {
+    communityLoadProjects.__stageWrapped = true;
+    const originalOpen = communityOpenProject;
+    communityOpenProject = function () {
       const result = originalOpen.apply(this, arguments);
-      const project = (window.communityProjects || []).find(p => String(p.id) === String(arguments[0]));
+      const project = (communityProjects || []).find(p => String(p.id) === String(arguments[0]));
       if (project) render(project);
       return result;
     };
