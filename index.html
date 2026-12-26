@@ -6700,7 +6700,8 @@ async function openPieceworkCompletionModal() {
             if(error)return showToast('Gagal mencatat hasil roster: '+error.message,'error');
             closeModal('modalPieceworkCompletion');
             await loadPieceworkData();
-            showToast('Hasil kerja berhasil dicatat untuk '+Number(data||0)+' pekerja sesuai roster. Sinkronkan payroll untuk memperbarui rekap gaji.','success');
+            await loadPayrollData();
+            showToast('Hasil kerja berhasil dicatat untuk '+Number(data||0)+' pekerja roster dan otomatis masuk payroll.','success');
         }
         function openPayrollPaymentModal(employeeId) {
             const p = getActivePayrollPeriod();
@@ -9279,7 +9280,7 @@ async function openPieceworkCompletionModal() {
             try{
                 const {error}=await supabaseClient.rpc('community_report_completion',{p_assignment_id:selected.assignment_id,p_quantity:qty,p_completed_date:date,p_request_key:crypto.randomUUID(),p_note:note});
                 if(error)throw sbError(error,'Gagal mencatat hasil produksi.');
-                await communityLoadProjects();communityOpenProject(p.id);showToast('Hasil produksi berhasil dicatat dan masuk sumber Gaji Karyawan.','success');
+                await communityLoadProjects();await loadPayrollData();communityOpenProject(p.id);showToast('Hasil produksi berhasil dicatat dan otomatis masuk payroll sesuai snapshot roster.','success');
             }catch(err){showToast('Hasil produksi gagal dicatat: '+err.message,'error');}
         }
         async function communityCreateBatch(){
