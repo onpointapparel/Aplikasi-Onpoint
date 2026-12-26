@@ -15,7 +15,7 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
   }[c]));
-  const role = () => String(window.appData?.role || '').toLowerCase();
+  const role = () => String((typeof appData !== 'undefined' ? appData.role : '') || '').toLowerCase();
   const canUpdate = () => ['owner','produksi'].includes(role());
   const qtyOf = order => Number(order.totalQty || (order.sizes || []).reduce((n, row) => n + Number(row.qty || 0), 0) || 0);
   const statusOptions = current => STATUS.map(status =>
@@ -28,8 +28,8 @@
   function renderUnifiedQueue() {
     const container = document.getElementById('production-stage-dashboard-list');
     if (!container) return;
-    const orders = Array.isArray(window.appData?.orders) ? window.appData.orders : [];
-    const community = Array.isArray(window.communityProjects) ? window.communityProjects : [];
+    const orders = Array.isArray((typeof appData !== 'undefined' && Array.isArray(appData.orders) ? appData.orders : [])) ? window.appData.orders : [];
+    const community = (typeof communityProjects !== 'undefined' && Array.isArray(communityProjects) ? communityProjects : []);
     const regularRows = orders.map(order => {
       const type = String(order.orderType || order.order_type || '').toUpperCase();
       return {
@@ -88,22 +88,22 @@
   window.unifiedUpdateRegularStatus = async function (orderId, status) {
     if (!canUpdate() || !STATUS.includes(status)) return;
     try {
-      await window.updateOrderStatus(orderId, status);
+      await updateOrderStatus(orderId, status);
       renderUnifiedQueue();
     } catch (error) {
-      if (typeof window.showToast === 'function') window.showToast('Status order gagal diperbarui: ' + error.message, 'error');
+      if (typeof showToast === 'function') window.showToast('Status order gagal diperbarui: ' + error.message, 'error');
     }
   };
 
   window.unifiedUpdateCommunityStatus = async function (projectId, status) {
-    if (!canUpdate() || !STATUS.includes(status) || !window.supabaseClient) return;
+    if (!canUpdate() || !STATUS.includes(status) || !supabaseClient) return;
     try {
       const { error } = await window.supabaseClient.rpc('community_update_production_status', {
         p_project_id: projectId,
         p_status: status
       });
       if (error) throw error;
-      await window.communityLoadProjects();
+      await communityLoadProjects();
       renderUnifiedQueue();
       if (typeof window.showToast === 'function') window.showToast('Status produksi Order Komunitas berhasil diperbarui.', 'success');
     } catch (error) {
