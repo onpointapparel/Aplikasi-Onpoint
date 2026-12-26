@@ -51,7 +51,7 @@
       return;
     }
     const canReport = ['owner','produksi'].includes(String(appData?.role || '').toLowerCase());
-    root.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="font-extrabold text-sm">Progres Tahap Produksi</h4><p class="text-[10px] text-slate-500 mt-1">Progres dicatat per item batch. Barang baik diteruskan ke tahap berikutnya; cacat dicatat terpisah.</p></div><span class="rounded-full bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-700">Potong → Jahit → Aplikasi → QC → Packing</span></div>' +
+    root.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2"><div><h4 class="font-extrabold text-sm">Progres Tahap Produksi</h4><p class="text-[10px] text-slate-500 mt-1">Progres dicatat per item batch. Barang baik diteruskan ke tahap berikutnya; cacat dicatat terpisah. Catatan ini tidak menggantikan pencatatan hasil penugasan borongan untuk perhitungan gaji.</p></div><span class="rounded-full bg-sky-50 px-2 py-1 text-[10px] font-bold text-sky-700">Potong → Jahit → Aplikasi → QC → Packing</span></div>' +
       allocations.map(({batch,allocation,deposit}) => {
         let previousGood = Number(allocation.quantity || 0);
         const stageRows = stages.map(([stage,label], index) => {
@@ -70,13 +70,15 @@
 
   window.communityReportStageProgress = async function (allocationId, stage, remaining) {
     if (!supabaseClient) return;
-    const good = Number(prompt('Jumlah pcs baik yang selesai pada tahap ini (maks. '+remaining+'):', String(remaining)));
-    if (!Number.isInteger(good) || good < 0 || good > remaining) {
-      if (good !== 0) return showToast?.('Jumlah barang baik tidak valid.','error');
-    }
-    const defects = Number(prompt('Jumlah pcs cacat pada tahap ini (maks. '+(remaining-good)+'):', '0'));
+    const goodInput = prompt('Jumlah pcs baik yang selesai pada tahap ini (maks. '+remaining+'):', String(remaining));
+    if (goodInput === null) return;
+    const good = Number(goodInput);
+    if (!Number.isInteger(good) || good < 0 || good > remaining) return showToast('Jumlah barang baik tidak valid.','error');
+    const defectInput = prompt('Jumlah pcs cacat pada tahap ini (maks. '+(remaining-good)+'):', '0');
+    if (defectInput === null) return;
+    const defects = Number(defectInput);
     if (!Number.isInteger(defects) || defects < 0 || good + defects < 1 || good + defects > remaining) {
-      return showToast?.('Jumlah cacat tidak valid atau total melebihi sisa target.','error');
+      return showToast('Jumlah cacat tidak valid atau total melebihi sisa target.','error');
     }
     const note = prompt('Catatan tahap produksi (opsional):','') || null;
     try {
@@ -91,9 +93,9 @@
       if (readError) throw readError;
       const project = (communityProjects || []).find(p => String(p.id) === String(communitySelectedId));
       if (project) { project.stageProgress = data || []; render(project); }
-      showToast?.('Progres tahap produksi berhasil dicatat.','success');
+      showToast('Progres tahap produksi berhasil dicatat.','success');
     } catch (err) {
-      showToast?.('Gagal mencatat progres: '+(err.message || 'Kesalahan sistem'),'error');
+      showToast('Gagal mencatat progres: '+(err.message || 'Kesalahan sistem'),'error');
     }
   };
 
