@@ -496,7 +496,7 @@ print("PASS: unified production queue is integrated into Task Divisi Produksi")
 production_payroll_view_contracts = {
     "production payment monitoring view exists": 'id="view-pembayaran-produksi"',
     "production menu links to payment monitoring": "{ id: 'pembayaran-produksi', label: 'Pembayaran Karyawan'",
-    "production payment view loads the protected RPC": "production_get_payroll_overview",
+    "production payment view loads its dedicated RPC module": "production-payments.js",
     "production payment menu refreshes on open": "loadProductionPayrollOverview()",
     "production payment view is read-only": "Pencatatan pembayaran, perubahan nominal, dan riwayat transaksi tetap dilakukan oleh Owner",
 }
