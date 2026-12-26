@@ -112,25 +112,3 @@ $function$;
 revoke all on function public.community_sync_sablon_payroll(text) from public,anon;
 grant execute on function public.community_sync_sablon_payroll(text) to authenticated;
 
-create or replace function public.record_regular_piecework_completion_roster(
-  p_order_id text,p_product_ref text,p_application_type text,p_qty integer,p_period_id text,
-  p_completed_at timestamptz,p_request_key uuid,p_note text default null
-)
-returns integer language plpgsql security definer
-set search_path to 'public','pg_temp'
-as $function$
-declare v_existing public.production_piecework_request_keys%rowtype;v_existing_count integer;
-begin
-  select * into v_existing from public.production_piecework_request_keys
-  where request_key=p_request_key and tenant_id=public.app_current_tenant_id();
-  if found then
-    if v_existing.order_id<>p_order_id or v_existing.qty_completed<>p_qty or v_existing.period_id<>p_period_id or v_existing.application_type<>p_application_type then
-      raise exception 'Kunci permintaan sudah digunakan untuk data berbeda.';
-    end if;
-    select count(*) into v_existing_count from public.production_piecework_completions
-    where completion_id like 'PC:'||p_request_key::text||':%' and tenant_id=public.app_current_tenant_id();
-    return v_existing_count;
-  end if;
-  raise exception 'Kunci permintaan belum tercatat; ulangi proses melalui RPC utama.';
-end;
-$function$;
