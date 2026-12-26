@@ -1924,7 +1924,7 @@
                 <label class="block font-semibold">Produk / Referensi (opsional)<input id="pw-product" maxlength="120" class="w-full border p-2.5 rounded-lg mt-1" placeholder="Contoh: Kaos hitam, lengan pendek"></label>
                 <div class="grid grid-cols-2 gap-3">
                     <label class="block font-semibold">Jenis Aplikasi<select id="pw-app" class="w-full border p-2.5 rounded-lg mt-1 bg-white"><option>Sablon DTF</option><option>Jersey</option><option>Sablon Plastisol</option><option>Bordir</option></select></label>
-                    <label class="block font-semibold">Karyawan Jahit<select id="pw-employee" required class="w-full border p-2.5 rounded-lg mt-1 bg-white"></select></label>
+                    <div class="col-span-2 rounded-lg bg-blue-50 border border-blue-100 p-3 text-blue-800">Pekerja dan tarif diambil otomatis dari roster yang sudah diatur Owner.</div>
                 </div>
                 <label class="block font-semibold">Kelompok Bahan<select id="pw-material-group" onchange="refreshPieceworkForm(false)" required class="w-full border p-2.5 rounded-lg mt-1 bg-white"><option value="">Pilih bahan</option><option value="cotton">Cotton</option><option value="poliester">Poliester</option><option value="jersey">Jersey</option></select></label>
                 <div class="grid grid-cols-3 gap-3">
@@ -6350,21 +6350,24 @@
           closeModal('modalProjectSewingComponent');await loadProjectSewingData();showToast('Komponen jahit tersimpan memakai tarif HPP bersama.','success');
         }
         function openProjectSewingAssignmentModal(){
-          if(!['owner','cs'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Owner/CS yang dapat membagi pekerjaan.','error');
-          const available=projectSewingComponents.filter(c=>{const used=projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0);return used<Number(c.sewing_target_qty||0);});
-          const workers=projectSewingEmployees.filter(e=>e.active!==false&&String(e.type).toLowerCase()==='jahit');
-          if(!available.length)return showToast('Belum ada komponen dengan qty yang dapat dibagikan.','error');
-          if(!workers.length)return showToast('Belum ada karyawan divisi Jahit.','error');
-          document.getElementById('psa-component').innerHTML=available.map(c=>'<option value="'+pwEsc(c.component_id)+'">'+pwEsc(c.component_name)+' · sisa '+(Number(c.sewing_target_qty)-projectSewingAssignments.filter(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false).reduce((s,a)=>s+Number(a.assigned_qty||0),0))+' pcs</option>').join('');
-          document.getElementById('psa-employee').innerHTML=workers.map(e=>'<option value="'+pwEsc(e.id)+'">'+pwEsc(e.name)+'</option>').join('');
-          document.getElementById('psa-qty').value='';document.getElementById('psa-note').value='';openModal('modalProjectSewingAssignment');
+          if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat membagikan pekerjaan berdasarkan roster.','error');
+          const available=projectSewingComponents.filter(c=>!projectSewingAssignments.some(a=>String(a.component_id)===String(c.component_id)&&a.is_active!==false));
+          if(!available.length)return showToast('Semua komponen sudah memiliki penugasan roster atau belum tersedia.','info');
+          document.getElementById('psa-component').innerHTML=available.map(c=>'<option value="'+pwEsc(c.component_id)+'">'+pwEsc(c.component_name)+' · target '+Number(c.sewing_target_qty||0)+' pcs · seluruh penjahit</option>').join('');
+          const worker=document.getElementById('psa-employee');if(worker){worker.innerHTML='<option value="">Otomatis mengikuti roster Owner</option>';worker.disabled=true;}
+          const qty=document.getElementById('psa-qty');if(qty){qty.value='';qty.disabled=true;}
+          document.getElementById('psa-note').value='';openModal('modalProjectSewingAssignment');
         }
         async function handleSaveProjectSewingAssignment(ev){
-          ev.preventDefault();const componentId=document.getElementById('psa-component').value,employeeId=document.getElementById('psa-employee').value,qty=Number(document.getElementById('psa-qty').value);
-          if(!componentId||!employeeId||!Number.isInteger(qty)||qty<1)return showToast('Isi penjahit dan qty pembagian dengan benar.','error');
-          const {error}=await supabaseClient.from('project_order_sewing_assignments').insert({assignment_id:projectSewingId('PSA'),component_id:componentId,employee_id:employeeId,assigned_qty:qty,note:document.getElementById('psa-note').value.trim()||null,is_active:true});
-          if(error)return showToast('Gagal membagi pekerjaan: '+error.message,'error');
-          closeModal('modalProjectSewingAssignment');await loadProjectSewingData();showToast('Pembagian penjahit berhasil disimpan.','success');
+          ev.preventDefault();
+          if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat membagikan pekerjaan.','error');
+          const componentId=document.getElementById('psa-component').value;
+          if(!componentId)return showToast('Pilih komponen Project Order.','error');
+          const {data,error}=await supabaseClient.rpc('project_order_assign_worker_roster',{
+            p_component_id:componentId,p_note:document.getElementById('psa-note').value.trim()||null
+          });
+          if(error)return showToast('Gagal membagikan roster: '+error.message,'error');
+          closeModal('modalProjectSewingAssignment');await loadProjectSewingData();showToast('Penugasan roster berhasil dibuat untuk '+Number(data||0)+' penjahit. Setiap penjahit mendapat target penuh.','success');
         }
         function openProjectSewingCompletionModal(){
           if(!['owner','produksi'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Produksi/Owner yang dapat mencatat hasil jahit.','error');
@@ -6603,76 +6606,31 @@ async function openPieceworkCompletionModal() {
         }
         async function handleSavePieceworkCompletion(event) {
             event.preventDefault();
-            var role = String(appData.role || '').toLowerCase();
-            if (role !== 'owner' && role !== 'produksi') return showToast('Akses pencatatan borongan ditolak.', 'error');
-
-            var orderId = document.getElementById('pw-order').value;
-            var productRef = document.getElementById('pw-product').value.trim() || null;
-            var application = document.getElementById('pw-app').value;
-            var employeeId = document.getElementById('pw-employee').value;
-            var qty = Number(document.getElementById('pw-qty').value);
-            var completedDate = document.getElementById('pw-date').value;
-            var employee = pieceworkEmployees.find(function (item) { return String(item.id) === String(employeeId); });
-            var order = (appData.orders || []).find(function (item) {
-                return String(item.id || item.orderId || item.order_id) === String(orderId);
+            const role=String(appData.role||'').toLowerCase();
+            if(!['owner','produksi'].includes(role))return showToast('Akses pencatatan borongan ditolak.','error');
+            const orderId=document.getElementById('pw-order').value;
+            const productRef=document.getElementById('pw-product').value.trim()||null;
+            const application=document.getElementById('pw-app').value;
+            const qty=Number(document.getElementById('pw-qty').value);
+            const completedDate=document.getElementById('pw-date').value;
+            const period=completedDate?getPieceworkPeriodForDate(completedDate):null;
+            const order=(appData.orders||[]).find(x=>String(x.id||x.orderId||x.order_id)===String(orderId));
+            if(!orderId||!order||String(order.orderType||order.order_type||'REGULAR').toUpperCase()!=='REGULAR')return showToast('Pilih Order Reguler yang valid.','error');
+            if(!Number.isInteger(qty)||qty<1)return showToast('Qty selesai harus bilangan bulat minimal 1.','error');
+            if(!completedDate||!period)return showToast('Tanggal selesai harus berada dalam periode payroll terbuka.','error');
+            const orderCheck=await supabaseClient.from('orders').select('order_id,order_type').eq('order_id',orderId).maybeSingle();
+            if(orderCheck.error)return showToast('Gagal memverifikasi order: '+orderCheck.error.message,'error');
+            if(!orderCheck.data||String(orderCheck.data.order_type||'REGULAR').toUpperCase()!=='REGULAR')return showToast('Pencatatan ini hanya untuk Order Reguler.','error');
+            const requestKey=crypto.randomUUID();
+            const {data,error}=await supabaseClient.rpc('record_regular_piecework_completion_roster',{
+                p_order_id:orderId,p_product_ref:productRef,p_application_type:application,p_qty:qty,
+                p_period_id:period.period_id,p_completed_at:new Date(completedDate+'T12:00:00+07:00').toISOString(),
+                p_request_key:requestKey,p_note:document.getElementById('pw-note').value.trim()||null
             });
-            var period = completedDate ? getPieceworkPeriodForDate(completedDate) : null;
-            var detectedMaterialGroup = onpointMaterialGroup(order?.kain || order?.fabric || order?.material || order?.bahan);
-            var materialGroup = document.getElementById('pw-material-group')?.value || detectedMaterialGroup;
-            var rate = pieceworkRates.find(function (item) {
-                return item.material_group === materialGroup && item.active !== false;
-            });
-
-            if (!orderId || !order || String(order.orderType || order.order_type || 'REGULAR').toUpperCase() !== 'REGULAR') {
-                return showToast('Pilih order reguler yang valid. Project Order tidak dicatat melalui form borongan umum.', 'error');
-            }
-            // Re-check the authoritative database order type; do not rely only on the browser order cache.
-            var orderCheck = await supabaseClient.from('orders')
-                .select('order_id,order_type,kain')
-                .eq('order_id', orderId)
-                .maybeSingle();
-            if (orderCheck.error) return showToast('Gagal memverifikasi jenis order: ' + orderCheck.error.message, 'error');
-            if (!orderCheck.data || String(orderCheck.data.order_type || 'REGULAR').toUpperCase() !== 'REGULAR') {
-                return showToast('Hasil borongan umum hanya boleh dicatat untuk Order Reguler.', 'error');
-            }
-            var dbMaterialGroup = onpointMaterialGroup(orderCheck.data.kain || order?.kain);
-            materialGroup = document.getElementById('pw-material-group')?.value || dbMaterialGroup;
-            rate = pieceworkRates.find(function (item) {
-                return item.material_group === materialGroup && item.active !== false;
-            });
-            if (!employee || employee.active === false || String(employee.type || '').toLowerCase() !== 'jahit') {
-                return showToast('Pilih karyawan Jahit aktif.', 'error');
-            }
-            if (!materialGroup || !rate) return showToast('Pilih bahan Cotton, Poliester, atau Jersey dan pastikan tarifnya sudah diatur di HPP.', 'error');
-            if (!Number.isInteger(qty) || qty < 1) return showToast('Qty selesai harus berupa bilangan bulat minimal 1.', 'error');
-            if (!period) return showToast('Tanggal selesai harus berada dalam periode payroll yang masih terbuka.', 'error');
-
-            var row = {
-                completion_id: 'PC-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
-                order_id: orderId,
-                product_ref: productRef,
-                application_type: application,
-                material_group: materialGroup,
-                division: 'Jahit',
-                employee_id: employeeId,
-                period_id: period.period_id,
-                qty_completed: qty,
-                // Database trigger replaces the value with the active Owner tariff.
-                rate_per_piece: Number(rate.rate_per_piece || 0),
-                completed_at: new Date(completedDate + 'T12:00:00').toISOString(),
-                note: document.getElementById('pw-note').value.trim() || null
-            };
-
-            var insertResult = await supabaseClient.from('production_piecework_completions').insert(row);
-            if (insertResult.error) return showToast('Gagal menyimpan hasil borongan: ' + insertResult.error.message, 'error');
-
+            if(error)return showToast('Gagal mencatat hasil roster: '+error.message,'error');
             closeModal('modalPieceworkCompletion');
             await loadPieceworkData();
-            if (role === 'owner') {
-                showToast('Hasil Jahit tercatat. Tekan Sync Jahit Selesai untuk memperbarui rekap gaji.', 'success');
-            } else {
-                showToast('Hasil Jahit berhasil dicatat.', 'success');
-            }
+            showToast('Hasil kerja berhasil dicatat untuk '+Number(data||0)+' pekerja sesuai roster. Sinkronkan payroll untuk memperbarui rekap gaji.','success');
         }
         function openPayrollPaymentModal(employeeId) {
             const p = getActivePayrollPeriod();
@@ -9215,32 +9173,24 @@ async function openPieceworkCompletionModal() {
         }
         async function communityAssignWorker(){
             const p=communityProjects.find(x=>x.id===communitySelectedId);if(!p)return;
-            if(!['owner','cs'].includes(String(appData.role||'').toLowerCase()))return showToast('Hanya Owner/CS yang dapat membagi pekerjaan.','error');
+            if(String(appData.role||'').toLowerCase()!=='owner')return showToast('Hanya Owner yang dapat membagikan pekerjaan berdasarkan roster.','error');
             const choices=(p.batches||[]).flatMap(b=>(b.allocations||[]).map(a=>({batch:b,allocation:a,deposit:p.deposits.find(d=>d.id===a.depositItemId)}))).filter(x=>x.deposit);
             if(!choices.length)return showToast('Buat batch produksi terlebih dahulu.','info');
-            const choice=prompt('Pilih alokasi batch:\n'+choices.map((x,i)=>(i+1)+'. '+x.batch.code+' · '+x.deposit.product+' / '+x.deposit.size+' · '+x.allocation.quantity+' pcs · '+(x.deposit.applicationType||'Belum diklasifikasi')).join('\n'),'1');
+            const choice=prompt('Pilih alokasi batch:\\n'+choices.map((x,i)=>(i+1)+'. '+x.batch.code+' · '+x.deposit.product+' / '+x.deposit.size+' · '+x.allocation.quantity+' pcs · '+(x.deposit.applicationType||'Belum diklasifikasi')).join('\\n'),'1');
             if(choice===null)return;const selected=choices[Number(choice)-1];if(!selected)return showToast('Pilihan alokasi tidak valid.','error');
-            const appType=selected.deposit.applicationType;if(!appType)return showToast('Setoran lama belum memiliki jenis aplikasi. Klasifikasikan jenis aplikasi sebelum membagi pekerjaan.','error');
-            const divisionChoice=appType==='Sablon Plastisol'?prompt('Pilih divisi:\\n1. Jahit\\n2. Sablon','1'):'1';
-            if(divisionChoice===null)return;
-            if(!['1','2'].includes(divisionChoice))return showToast('Pilihan divisi tidak valid.','error');
-            const division=divisionChoice==='2'?'Sablon':'Jahit';
-            const {data:workers,error:workerError}=await supabaseClient.from('v_project_sewing_active_employees').select('employee_id,name,division,active').eq('division',division).order('name');
-            if(workerError)return showToast('Daftar karyawan gagal dimuat: '+workerError.message,'error');
-            if(!workers?.length)return showToast('Belum ada karyawan aktif divisi '+division+'.','error');
-            const assigned=(p.work||[]).filter(w=>String(w.allocation_id)===String(selected.allocation.id)&&w.division===division).reduce((n,w)=>n+Number(w.assigned_qty||0),0);
-            const remaining=Math.max(0,Number(selected.allocation.quantity||0)-assigned);
-            if(!remaining)return showToast('Alokasi batch untuk divisi '+division+' sudah terbagi seluruhnya.','info');
-            const workerChoice=prompt('Pilih pekerja '+division+':\n'+workers.map((w,i)=>(i+1)+'. '+w.name).join('\n'),'1');
-            if(workerChoice===null)return;const worker=workers[Number(workerChoice)-1];if(!worker)return showToast('Pilihan pekerja tidak valid.','error');
-            const qty=Number(prompt('Jumlah pcs untuk '+worker.name+' (maksimal '+remaining+'):',String(remaining)));
-            if(!Number.isInteger(qty)||qty<1||qty>remaining)return showToast('Jumlah penugasan tidak valid.','error');
-            const note=prompt('Catatan penugasan (opsional):','')||null;
+            const appType=selected.deposit.applicationType;if(!appType)return showToast('Setoran belum memiliki jenis aplikasi. Klasifikasikan terlebih dahulu.','error');
+            let division='Jahit';
+            if(appType==='Sablon Plastisol'){
+                const divChoice=prompt('Pilih roster yang akan ditugaskan:\\n1. Jahit\\n2. Sablon','1');
+                if(divChoice===null)return;if(!['1','2'].includes(divChoice))return showToast('Pilihan divisi tidak valid.','error');
+                division=divChoice==='2'?'Sablon':'Jahit';
+            }
             try{
-                const {error}=await supabaseClient.rpc('community_assign_worker',{p_allocation_id:selected.allocation.id,p_employee_id:worker.employee_id,p_division:division,p_quantity:qty,p_note:note});
-                if(error)throw sbError(error,'Gagal membagi pekerjaan.');
-                await communityLoadProjects();communityOpenProject(p.id);showToast('Pekerjaan berhasil dibagikan kepada '+worker.name+'.','success');
-            }catch(err){showToast('Penugasan gagal: '+err.message,'error');}
+                const {data,error}=await supabaseClient.rpc('community_assign_worker_roster',{p_allocation_id:selected.allocation.id,p_division:division});
+                if(error)throw sbError(error,'Gagal membagikan pekerjaan berdasarkan roster.');
+                await communityLoadProjects();communityOpenProject(p.id);
+                showToast('Alokasi '+selected.allocation.quantity+' pcs berhasil diberikan kepada '+Number(data||0)+' pekerja roster '+division+'.','success');
+            }catch(err){showToast('Penugasan roster gagal: '+err.message,'error');}
         }
         async function communityReportCompletion(){
             const p=communityProjects.find(x=>x.id===communitySelectedId);if(!p)return;
