@@ -294,6 +294,9 @@ jahit_payroll_contracts = {
     "Jahit payroll keeps existing paid amount": "getPayrollPaidFor(period.period_id",
     "Jahit payroll uses idempotent period/employee upsert": "onConflict: 'period_id,employee_id'",
     "unrecorded completed orders are not guessed or auto-assigned": "sistem tidak akan menebak pembagian upah",
+    "no-fabric print-only orders are excluded from sewing payroll": "Tanpa Kain (Bawa Sendiri) dilewati dari payroll Jahit",
+    "no-fabric orders do not block remaining sewing sync checks": "var sewingOrders = completedOrders.filter",
+    "sablon payroll remains a separate manual component": "Upah Sablon tetap dicatat melalui menu borongan Sablon",
 }
 for description, needle in jahit_payroll_contracts.items():
     if needle not in jahit_payroll_sync:
