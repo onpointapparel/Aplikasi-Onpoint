@@ -104,6 +104,7 @@ declare
   v_prior_stage text;
   v_prior_qty integer;
   v_progress_id uuid;
+  v_progress_target integer;
   v_done integer;
   v_defects integer;
 begin
@@ -156,18 +157,19 @@ begin
     (tenant_id, project_id, batch_id, allocation_id, stage, target_qty)
   values
     (v_tenant_id, v_project_id, v_batch_id, p_allocation_id, p_stage, v_target_qty)
-  on conflict (tenant_id, allocation_id, stage) do nothing;
+  on conflict (tenant_id, allocation_id, stage) do update
+  set target_qty = greatest(public.community_production_stage_progress.target_qty, excluded.target_qty);
 
-  select progress_id, completed_qty, defect_qty
-    into v_progress_id, v_done, v_defects
+  select progress_id, target_qty, completed_qty, defect_qty
+    into v_progress_id, v_progress_target, v_done, v_defects
   from public.community_production_stage_progress
   where tenant_id = v_tenant_id
     and allocation_id = p_allocation_id
     and stage = p_stage
   for update;
 
-  if v_done + v_defects + p_good_qty + p_defect_qty > v_target_qty then
-    raise exception 'Jumlah hasil melebihi target tahap (% pcs).', v_target_qty;
+  if v_done + v_defects + p_good_qty + p_defect_qty > v_progress_target then
+    raise exception 'Jumlah hasil melebihi target tahap (% pcs).', v_progress_target;
   end if;
 
   update public.community_production_stage_progress
