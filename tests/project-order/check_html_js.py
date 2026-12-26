@@ -221,6 +221,42 @@ for description, needle in material_group_snapshot_contracts.items():
         sys.exit(f"FAIL: missing material group snapshot contract: {description}")
 print(f"PASS: {len(material_group_snapshot_contracts)} order material snapshot migration contracts")
 
+stage_script_path = Path("community-production-stages.js")
+if not stage_script_path.exists():
+    sys.exit("FAIL: community production stage tracker script not found")
+stage_script = stage_script_path.read_text(encoding="utf-8")
+stage_script_contracts = {
+    "stage tracker includes cutting, sewing, application, QC, and packing": "['PACKING', 'Packing']",
+    "stage tracker records good output and defects": "p_good_qty: good, p_defect_qty: defects",
+    "stage tracker keeps piecework payroll separate": "tidak menggantikan pencatatan hasil penugasan borongan",
+    "stage tracker reads tenant-scoped progress": "from('community_production_stage_progress')",
+    "stage tracker uses the protected reporting RPC": "rpc('community_report_stage_progress'",
+}
+for description, needle in stage_script_contracts.items():
+    if needle not in stage_script:
+        sys.exit(f"FAIL: missing Community production stage behavior: {description}")
+stage_migration_path = Path("supabase/migrations/20261226120000_community_stage_progress.sql")
+if not stage_migration_path.exists():
+    sys.exit("FAIL: Community production stage migration not found")
+stage_migration = stage_migration_path.read_text(encoding="utf-8")
+stage_migration_contracts = {
+    "stage progress is tenant keyed": "tenant_id uuid not null default public.app_current_tenant_id()",
+    "stage progress is protected by row-level security": "alter table public.community_production_stage_progress enable row level security",
+    "stage writes are restricted to RPC": "revoke insert, update, delete on public.community_production_stage_progress from anon, authenticated",
+    "only Owner and Production can report progress": "v_role not in ('owner','produksi')",
+    "downstream stage depends on prior good quantity": "v_target_qty := coalesce(v_prior_qty, 0)",
+    "progress does not replace payroll completion": "Separate from payroll completion records",
+}
+for description, needle in stage_migration_contracts.items():
+    if needle not in stage_migration:
+        sys.exit(f"FAIL: missing Community stage database contract: {description}")
+stage_check = subprocess.run(["node", "--check", str(stage_script_path)], text=True, capture_output=True)
+if stage_check.returncode:
+    sys.exit("FAIL: community-production-stages.js syntax check failed: " + stage_check.stderr)
+print(f"PASS: {len(stage_script_contracts)} Community production stage UI contracts")
+print(f"PASS: {len(stage_migration_contracts)} Community production stage database contracts")
+print("PASS: Community production stage JavaScript syntax")
+
 with tempfile.TemporaryDirectory() as tmp:
     for i, code in enumerate(parser.items, 1):
         path = Path(tmp) / f"inline-{i}.js"
