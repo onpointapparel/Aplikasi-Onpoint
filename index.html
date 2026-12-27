@@ -1213,7 +1213,7 @@
                     </div>
                     <div class="p-4 flex flex-wrap gap-2 border-b border-slate-100">
                         <button onclick="syncJahitPayroll()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i> Rekonsiliasi Jahit</button>
-                        <button onclick="openSablonPayrollModal()" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-paint-roller mr-1"></i> Catat Hasil Sablon</button><button onclick="syncSablonCommunityPayroll()" class="bg-violet-600 hover:bg-violet-700 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i> Rekonsiliasi Sablon Komunitas</button>
+                        <button onclick="syncSablonCommunityPayroll()" class="bg-violet-600 hover:bg-violet-700 text-white px-3 py-2 rounded-lg text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i> Rekonsiliasi Sablon Komunitas</button>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-xs">
@@ -1227,10 +1227,10 @@
 
                 <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
                     <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div><h3 class="font-bold text-slate-800 text-sm">Borongan Jahit per Karyawan</h3><p class="text-[10px] text-slate-500 mt-1">Catatan hasil kerja aktual per order dan pekerja. Tarif dikunci sebagai snapshot oleh database.</p></div>
+                        <div><h3 class="font-bold text-slate-800 text-sm">Borongan Jahit per Karyawan</h3><p class="text-[10px] text-slate-500 mt-1">Riwayat hasil kerja aktual per order dan pekerja. Untuk order baru, pencatatan berjalan otomatis saat status menjadi Selesai / Lunas.</p></div>
                         <div class="flex gap-2 owner-only hidden">
                             <button onclick="openPieceworkRateModal()" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-2 rounded-lg text-xs font-bold">Atur Tarif Jahit</button>
-                            <button onclick="openPieceworkCompletionModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg text-xs font-bold">+ Catat Hasil</button>
+                            
                         </div>
                     </div>
                     <div class="overflow-x-auto">
@@ -1239,7 +1239,7 @@
                             <tbody id="piecework-completion-body"><tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada catatan borongan pada periode ini.</td></tr></tbody>
                         </table>
                     </div>
-                    <div class="p-3 border-t bg-slate-50 text-[10px] text-slate-500">Pencatatan ini hanya untuk komponen Jahit. Pcs bonus tetap dihitung jika ikut dilaporkan sebagai hasil kerja. Upah Sablon tetap dicatat melalui form manual.</div>
+                    <div class="p-3 border-t bg-slate-50 text-[10px] text-slate-500">Untuk Order Reguler, hasil produksi dan upah roster dicatat otomatis saat status diubah menjadi Selesai / Lunas. Data lama tetap dipertahankan.</div>
                 </div>
 <div class="bg-white rounded-2xl border border-violet-200 overflow-hidden shadow-sm">
   <div class="p-4 border-b border-violet-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -6850,13 +6850,50 @@ async function openPieceworkCompletionModal() {
 
         async function updateOrderStatus(id, newStatus) {
             const o = appData.orders.find(item => item.id === id);
-            if (o) {
-                const oldStatus = o.status;
-                o.status = newStatus;
-                saveLocalState();
-                saveOrderToCloud(o);
-                showToast(`Status #${id} diperbarui ke ${newStatus}. Sinkronisasi berjalan di background.`, 'success');
+            if (!o) return showToast(`Order #${id} tidak ditemukan.`, 'error');
+            const oldStatus = o.status;
+            if (oldStatus === newStatus) return;
+
+            if (newStatus === 'Selesai / Lunas') {
+                if (!['owner', 'produksi'].includes(String(appData.role || '').toLowerCase())) {
+                    renderAll();
+                    return showToast('Hanya Owner/Produksi yang dapat menyelesaikan order.', 'error');
+                }
+                if (!isCloudConfigured() || !cloudSessionToken || !supabaseClient) {
+                    renderAll();
+                    return showToast('Koneksi database tidak tersedia. Status belum diubah.', 'error');
+                }
+                try {
+                    const { data, error } = await supabaseClient.rpc('owner_update_order_status_with_payroll', {
+                        p_order_id: String(id),
+                        p_new_status: newStatus
+                    });
+                    if (error) throw sbError(error, 'Gagal menyelesaikan order dan membuat payroll otomatis.');
+                    o.status = newStatus;
+                    o.updatedAt = new Date().toISOString();
+                    saveLocalState();
+                    renderAll();
+                    if (typeof loadPieceworkData === 'function') await loadPieceworkData();
+                    if (typeof loadPayrollData === 'function') await loadPayrollData();
+                    const result = data || {};
+                    if (result.payroll_created) {
+                        showToast(`Order #${id} selesai. Upah otomatis masuk Payroll (Jahit: ${Number(result.jahit_workers || 0)} pekerja, Sablon: ${Number(result.sablon_workers || 0)} pekerja).`, 'success');
+                    } else {
+                        showToast(`Order #${id} selesai. Catatan Payroll untuk periode ini sudah pernah diproses, tidak dibuat ulang.`, 'success');
+                    }
+                } catch (err) {
+                    renderAll();
+                    showToast('Order belum dapat diselesaikan: ' + (err?.message || err), 'error');
+                    console.error('ONPOINT automatic completion payroll:', err);
+                }
+                return;
             }
+
+            o.status = newStatus;
+            o.updatedAt = new Date().toISOString();
+            saveLocalState();
+            saveOrderToCloud(o);
+            showToast(`Status #${id} diperbarui ke ${newStatus}. Sinkronisasi berjalan di background.`, 'success');
         }
 
         function deleteOrder(id) {
