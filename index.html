@@ -6083,9 +6083,16 @@
                             ? noSewingOrders.length + ' order Tanpa Kain (Bawa Sendiri) dilewati dari payroll Jahit karena tidak ada pekerjaan jahit. Upah Sablon tetap dicatat melalui menu borongan Sablon.'
                             : 'Belum ada Catat Hasil Jahit pada periode ' + period.period_name + '.', 'info');
                     }
-                    return showToast('Ada ' + sewingOrders.length + ' order yang berpotensi memiliki pekerjaan Jahit tetapi belum memiliki Catat Hasil. ' +
-                        (noSewingOrders.length ? noSewingOrders.length + ' order Tanpa Kain dilewati karena hanya memerlukan Sablon. ' : '') +
-                        'Buka Catat Hasil untuk mencatat penjahit sebenarnya; sistem tidak akan menebak pembagian upah.', 'info');
+                    var missingOrderDetails = sewingOrders.map(function (order) {
+                        var orderNo = String(order.id || order.order_id || '-');
+                        var customerName = String(order.customer || order.customerName || order.customer_name || order.nama || 'Nama pelanggan tidak tersedia');
+                        return orderNo + ' — ' + customerName;
+                    });
+                    var missingOrderMessage = 'Belum ada Catat Hasil Jahit untuk ' + sewingOrders.length + ' order berikut:\\n' +
+                        missingOrderDetails.map(function (item, index) { return (index + 1) + '. ' + item; }).join('\\n') +
+                        (noSewingOrders.length ? '\\n\\n' + noSewingOrders.length + ' order Tanpa Kain dilewati karena hanya memerlukan Sablon.' : '') +
+                        '\\n\\nOrder ini merupakan data lama yang belum memiliki pembagian penjahit. Periksa daftar order tersebut dan lengkapi penugasan/hasil sesuai pekerja sebenarnya; sistem tidak akan menebak pembagian upah.';
+                    return showToast(missingOrderMessage, 'warning');
                 }
 
                 var saved = 0;
