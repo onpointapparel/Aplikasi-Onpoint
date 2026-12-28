@@ -2607,7 +2607,7 @@
                 const existingItems = existingItemsResult.data || [];
                 const sameValue = (a,b) => String(a ?? '') === String(b ?? '');
                 const orderHppFields = [
-                    ['material_id','materialId'],['fabric_source','fabricSource'],['kain','kain'],['sablon','sablon'],
+                    ['material_id','materialId'],['fabric_source','fabricSource'],['vendor_process','vendorProcess'],['vendor_cost_total','vendorCostTotal'],['internal_sewing','internalSewing'],['internal_printing','internalPrinting'],['kain','kain'],['sablon','sablon'],
                     ['material_group_snapshot','materialGroupSnapshot'],
                     ['fabric_price_per_kg_snapshot','fabricPricePerKgSnapshot'],
                     ['fabric_waste_percent_snapshot','fabricWastePercentSnapshot']
@@ -4640,6 +4640,9 @@
                     orderType: 'REGULAR',
                     sablon: application,
                     ...material,
+                    printProcess: document.getElementById('ord-print-process')?.value || 'INTERNAL',
+                    sewingProcess: document.getElementById('ord-sewing-process')?.value || 'INTERNAL',
+                    vendorCostTotal: Number(document.getElementById('ord-vendor-cost')?.value || 0),
                     totalQty: summary.totalQty
                 };
                 button.disabled = true;
@@ -4842,6 +4845,9 @@
                     materialId: selected.material_id,
                     kain: selected.material_name,
                     fabricSource: source,
+                    printProcess: document.getElementById('ord-print-process')?.value || oldOrder?.printProcess || 'INTERNAL',
+                    sewingProcess: document.getElementById('ord-sewing-process')?.value || oldOrder?.sewingProcess || 'INTERNAL',
+                    vendorCostTotal: Number(document.getElementById('ord-vendor-cost')?.value ?? oldOrder?.vendorCostTotal ?? 0),
                     materialGroupSnapshot: sameMaterial && oldOrder?.materialGroupSnapshot
                         ? oldOrder.materialGroupSnapshot : (selected.material_group || null),
                     fabricPricePerKgSnapshot: source === 'ONPOINT'
@@ -4854,6 +4860,10 @@
                 return {
                     materialId: oldOrder.materialId || oldOrder.material_id || null,
                     kain: oldOrder.kain || '',
+                    fabricSource: source,
+                    printProcess: document.getElementById('ord-print-process')?.value || oldOrder?.printProcess || 'INTERNAL',
+                    sewingProcess: document.getElementById('ord-sewing-process')?.value || oldOrder?.sewingProcess || 'INTERNAL',
+                    vendorCostTotal: Number(document.getElementById('ord-vendor-cost')?.value ?? oldOrder?.vendorCostTotal ?? 0),
                     materialGroupSnapshot: oldOrder.materialGroupSnapshot ?? oldOrder.material_group_snapshot ?? null,
                     fabricPricePerKgSnapshot: oldOrder.fabricPricePerKgSnapshot ?? null,
                     fabricWastePercentSnapshot: oldOrder.fabricWastePercentSnapshot ?? null
