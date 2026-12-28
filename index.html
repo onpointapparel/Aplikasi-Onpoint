@@ -830,7 +830,10 @@
             
             <section id="view-project-sewing" class="space-y-6 hidden">
               <div><h2 class="text-2xl font-bold text-slate-800">Project Order · Manajemen Jahit</h2><p class="text-slate-500 text-sm">Kelola master tarif, komponen produk, pembagian penjahit, dan laporan selesai jahit per batch.</p></div>
-                <div class="bg-white rounded-2xl border border-violet-200 shadow-sm overflow-hidden">
+                <div class="bg-white rounded-2xl border border-indigo-200 overflow-hidden shadow-sm mb-4">
+<div class="p-4 border-b border-indigo-100 flex items-center justify-between gap-3"><div><h3 class="font-bold text-indigo-900 text-sm">Penugasan Roster Order Reguler</h3><p class="text-[10px] text-slate-500 mt-1">Penugasan otomatis dari roster aktif mengikuti status order.</p></div><button onclick="loadRegularRosterAssignments()" class="bg-indigo-600 text-white rounded-lg px-3 py-2 text-xs font-bold">Muat Ulang</button></div>
+<div class="overflow-x-auto"><table class="w-full text-left text-xs min-w-[680px]"><thead class="bg-slate-50 text-slate-600"><tr><th class="p-3">Nomor Order</th><th class="p-3">Pekerja</th><th class="p-3">Divisi</th><th class="p-3">Target</th><th class="p-3">Tarif/Pcs</th><th class="p-3">Penugasan</th><th class="p-3">Status Order</th></tr></thead><tbody id="regular-roster-assignment-body"><tr><td colspan="7" class="p-4 text-center text-slate-400">Tekan Muat Ulang untuk melihat penugasan.</td></tr></tbody></table></div></div>
+<div class="bg-white rounded-2xl border border-violet-200 shadow-sm overflow-hidden">
                   <div class="p-4 border-b border-violet-100 flex flex-wrap items-center justify-between gap-3">
                     <div><h3 class="font-bold text-violet-900">Project Order · Penugasan Jahit</h3><p class="text-[10px] text-slate-500 mt-1">CS/Owner mengatur komponen dan pembagian. Produksi melaporkan hasil jahit bertahap.</p></div>
                     <div class="flex flex-wrap gap-2" id="project-sewing-role-actions">
@@ -9713,6 +9716,7 @@ async function openPieceworkCompletionModal() {
     <script src="hpp-management.js"></script>
     <script src="./community-production-stages.js"></script>
     <script src="./unified-production-dashboard.js"></script>
-    <script src="./production-payments.js"></script>
+    <script src="./production-payments.js">async function loadRegularRosterAssignments(){const body=document.getElementById('regular-roster-assignment-body');if(!body)return;body.innerHTML='<tr><td colspan="7" class="p-4 text-center text-slate-400">Memuat...</td></tr>';const {data,error}=await supabaseClient.from('regular_order_roster_assignments').select('order_id,employee_id,division,target_qty,rate_per_piece,assignment_status,order_status_snapshot').order('updated_at',{ascending:false}).limit(200);if(error){body.innerHTML='<tr><td colspan="7" class="p-4 text-center text-rose-600">'+pwEsc(error.message)+'</td></tr>';return;}const ids=[...new Set((data||[]).map(x=>String(x.employee_id)))];let names={};if(ids.length){const w=await supabaseClient.from('employees').select('employee_id,name').in('employee_id',ids);if(!w.error)(w.data||[]).forEach(x=>names[String(x.employee_id)]=x.name);}body.innerHTML=(data||[]).length?data.map(x=>'<tr class="border-b"><td class="p-3 font-semibold">'+pwEsc(x.order_id)+'</td><td class="p-3">'+pwEsc(names[String(x.employee_id)]||x.employee_id)+'</td><td class="p-3">'+pwEsc(x.division)+'</td><td class="p-3">'+Number(x.target_qty||0)+' pcs</td><td class="p-3">'+formatRp(Number(x.rate_per_piece||0))+'</td><td class="p-3">'+pwEsc(x.assignment_status)+'</td><td class="p-3">'+pwEsc(x.order_status_snapshot||'-')+'</td></tr>').join(''):'<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada penugasan roster Order Reguler.</td></tr>';}
+</script>
 </body>
 </html>
