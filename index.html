@@ -660,9 +660,32 @@
                                 <select id="ord-fabric-source" required class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm" onchange="updateOrderMaterialMasterHint();calculateOrderTotal()">
                                     <option value="ONPOINT">Kain dari Onpoint</option>
                                     <option value="BAWA_SENDIRI">Kain Bawa Sendiri (Pelanggan)</option>
+                                    <option value="BELI_VENDOR">Beli Bahan dari Vendor</option>
                                     <option value="MAKLON">Maklon</option>
                                 </select>
                                 <p class="mt-1 text-[10px] text-slate-500">Sumber kain terpisah dari jenis bahan. Jenis bahan tetap dipilih agar tarif jahit sesuai.</p>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Proses Sablon</label>
+                                    <select id="ord-print-process" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm">
+                                        <option value="INTERNAL">Sablon dikerjakan Onpoint</option>
+                                        <option value="VENDOR_SUBLIMATION">Sublimasi oleh Vendor</option>
+                                        <option value="NONE">Tanpa proses sablon</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Proses Jahit</label>
+                                    <select id="ord-sewing-process" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm">
+                                        <option value="INTERNAL">Jahit oleh Penjahit Onpoint</option>
+                                        <option value="VENDOR">Jahit oleh Vendor</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Total Biaya Vendor (Bahan + Sublimasi)</label>
+                                <input id="ord-vendor-cost" type="number" min="0" step="1" value="0" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm" placeholder="Masukkan total tagihan vendor">
+                                <p class="mt-1 text-[10px] text-slate-500">Dicatat sebagai biaya vendor order. Masukkan total tagihan vendor satu kali agar tidak terhitung ganda.</p>
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Jenis Kain / Bahan <span class="text-red-500">*</span></label>
@@ -2199,6 +2222,9 @@
                 id: o.order_id,
                 materialId: o.material_id || null,
                 fabricSource: o.fabric_source || 'ONPOINT',
+                printProcess: o.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (o.internal_printing === false ? 'NONE' : 'INTERNAL'),
+                sewingProcess: o.internal_sewing === false ? 'VENDOR' : 'INTERNAL',
+                vendorCostTotal: Number(o.vendor_cost_total || 0),
                 materialGroupSnapshot: o.material_group_snapshot || null,
                 fabricPricePerKgSnapshot: o.fabric_price_per_kg_snapshot == null ? null : Number(o.fabric_price_per_kg_snapshot),
                 fabricWastePercentSnapshot: o.fabric_waste_percent_snapshot == null ? null : Number(o.fabric_waste_percent_snapshot),
@@ -2367,6 +2393,10 @@
                 order_id: o.id || o.order_id,
                 material_id: o.materialId || o.material_id || null,
                 fabric_source: o.fabricSource || o.fabric_source || 'ONPOINT',
+                vendor_process: (o.printProcess || o.print_process) === 'VENDOR_SUBLIMATION' ? 'SUBLIMATION' : null,
+                vendor_cost_total: Number(o.vendorCostTotal ?? o.vendor_cost_total ?? 0),
+                internal_sewing: (o.sewingProcess || o.sewing_process || 'INTERNAL') === 'INTERNAL',
+                internal_printing: (o.printProcess || o.print_process || 'INTERNAL') === 'INTERNAL',
                 material_group_snapshot: o.materialGroupSnapshot ?? o.material_group_snapshot ?? null,
                 fabric_price_per_kg_snapshot: o.fabricPricePerKgSnapshot ?? o.fabric_price_per_kg_snapshot ?? null,
                 fabric_waste_percent_snapshot: o.fabricWastePercentSnapshot ?? o.fabric_waste_percent_snapshot ?? null,
@@ -5053,8 +5083,14 @@
                 sablon: document.getElementById('ord-sablon').value,
                 kain: orderMaterialSelection.kain,
                 fabricSource: orderMaterialSelection.fabricSource,
+                printProcess: document.getElementById('ord-print-process')?.value || 'INTERNAL',
+                sewingProcess: document.getElementById('ord-sewing-process')?.value || 'INTERNAL',
+                vendorCostTotal: Number(document.getElementById('ord-vendor-cost')?.value || 0),
                 materialId: orderMaterialSelection.materialId,
                 fabricSource: orderMaterialSelection.fabricSource,
+                printProcess: document.getElementById('ord-print-process')?.value || 'INTERNAL',
+                sewingProcess: document.getElementById('ord-sewing-process')?.value || 'INTERNAL',
+                vendorCostTotal: Number(document.getElementById('ord-vendor-cost')?.value || 0),
                 materialGroupSnapshot: orderMaterialSelection.materialGroupSnapshot,
                 fabricPricePerKgSnapshot: orderMaterialSelection.fabricPricePerKgSnapshot,
                 fabricWastePercentSnapshot: orderMaterialSelection.fabricWastePercentSnapshot,
@@ -5329,6 +5365,9 @@
             setValue('ord-wa', order.phone || order.wa || '');
             setValue('ord-sablon', order.sablon || '');
             setValue('ord-fabric-source', order.fabricSource || order.fabric_source || (String(order.kain||'').toLowerCase().includes('bawa sendiri') ? 'BAWA_SENDIRI' : 'ONPOINT'));
+            setValue('ord-print-process', order.printProcess || (order.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (order.internal_printing === false ? 'NONE' : 'INTERNAL')));
+            setValue('ord-sewing-process', order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
+            setValue('ord-vendor-cost', order.vendorCostTotal ?? order.vendor_cost_total ?? 0);
             loadOrderMaterialOptions(order.materialId || order.material_id || null, order.kain || '')
                 .catch(err => showToast('Gagal memuat Master Bahan: ' + err.message, 'error'));
             setValue('ord-deadline', order.deadline ? String(order.deadline).slice(0,10) : '');
