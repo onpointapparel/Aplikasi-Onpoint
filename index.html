@@ -2172,7 +2172,7 @@
             if (!session?.user?.id) throw new Error('Sesi Supabase tidak ditemukan. Silakan login kembali.');
             const { data, error } = await supabaseClient
                 .from('users')
-                .select('user_id,role,name,active,auth_user_id')
+                .select('user_id,role,name,active,auth_user_id,tenant_id')
                 .eq('auth_user_id', session.user.id)
                 .maybeSingle();
             if (error) throw sbError(error, 'Gagal membaca profil pengguna dari public.users.');
@@ -2450,9 +2450,11 @@
 
             if (action === 'bootstrap') {
                 const profile = await getCurrentProfile(appData.role);
+                if (!profile.tenant_id) throw new Error('Profil pengguna tidak memiliki tenant aktif. Daftar order tidak dimuat agar data tidak tertimpa.');
+                // Explicit tenant scoping + bounded pagination: do not rely solely on implicit RLS context.
                 const results = await Promise.all([
-                    supabaseClient.from('orders').select('*').order('created_at', { ascending: false }),
-                    supabaseClient.from('order_items').select('*'),
+                    supabaseClient.from('orders').select('*').eq('tenant_id', profile.tenant_id).order('created_at', { ascending: false }).range(0, 4999),
+                    supabaseClient.from('order_items').select('*').eq('tenant_id', profile.tenant_id).range(0, 9999),
                     supabaseClient.from('payments').select('*'),
                     supabaseClient.from('customers').select('*').order('created_at', { ascending: false }),
                     supabaseClient.from('expenses').select('*').order('date', { ascending: false }),
@@ -2471,6 +2473,12 @@
                     console.warn(`Tabel ${labels[i]} belum tersedia; data Project Order detail dilewati sampai migrasi disetujui.`, r.error.message);
                 });
                 const [orders, items, payments, customers, expenses, stock, defects, projectProducts, projectSizes, projectHppSnapshots, communityFinanceTransactions] = results.map(r => r.error ? [] : (r.data || []));
+                if (orders.length && !orders.every(o => String(o.tenant_id) === String(profile.tenant_id))) {
+                    throw new Error('Verifikasi tenant order gagal. Data lama dipertahankan dan pemuatan dibatalkan.');
+                }
+                const itemOrderIds = new Set(orders.map(o => String(o.order_id)));
+                const orphanedVisibleItems = items.filter(i => String(i.tenant_id) === String(profile.tenant_id) && !itemOrderIds.has(String(i.order_id)));
+                if (orphanedVisibleItems.length) console.warn('Terdapat item tanpa order induk pada tenant aktif:', orphanedVisibleItems.length);
 
                 // Periode keuangan harus disimpan bersama di Supabase, bukan hanya LocalStorage.
                 const { data: financeSetting, error: financeSettingError } = await supabaseClient
