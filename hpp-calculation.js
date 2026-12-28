@@ -8,7 +8,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = 'hpp-v3-dtf-area';
+  const VERSION = 'hpp-v4-vendor-sublimation';
   const num = value => Number.isFinite(Number(value)) ? Number(value) : 0;
   const norm = value => String(value == null ? '' : value).trim().toLowerCase();
 
@@ -95,6 +95,11 @@
     const calculatedAt = input.calculatedAt || new Date().toISOString();
     const calculatedBy = input.calculatedBy || null;
     const materialId = order.materialId || order.material_id || null;
+    const fabricSource = String(order.fabricSource || order.fabric_source || 'ONPOINT').toUpperCase();
+    const vendorProcess = String(order.vendorProcess || order.vendor_process || '').toUpperCase();
+    const vendorCostTotal = Math.max(0, num(order.vendorCostTotal ?? order.vendor_cost_total));
+    const externalFabric = fabricSource === 'BAWA_SENDIRI' || fabricSource === 'MAKLON';
+    const vendorSublimation = vendorProcess === 'SUBLIMATION';
     const material = materialId ? materials.find(m => String(m.material_id) === String(materialId)) : null;
     const app = normalizeApplication(order.sablon || order.application_type || order.applicationType);
     const group = normalizeMaterialGroup(
@@ -148,7 +153,7 @@
       let fabricWaste = 0;
       let fabricCost = 0;
 
-      if (qty > 0 && materialId) {
+      if (qty > 0 && materialId && !externalFabric) {
         const consumption = findConsumption(consumptions, materialId, category, size, sleeve);
         if (!consumption) {
           missing.push(itemLabel + ': konsumsi kain per ukuran belum diatur.');
@@ -166,7 +171,7 @@
               : Math.max(0, num(material?.waste_percent));
           fabricCost = fabricKg * fabricPrice * (1 + fabricWaste / 100);
         }
-      } else if (qty > 0 && !noFabric) {
+      } else if (qty > 0 && !materialId && !noFabric) {
         missing.push(itemLabel + ': bahan kain tidak terhubung ke Master Harga Bahan.');
       }
 
@@ -179,7 +184,7 @@
       }
       const sewCost = sewRule ? Math.max(0, num(sewRule.rate_amount)) : 0;
 
-      const appRule = findRule(rules, 'aplikasi', app, category, size, sleeve, group);
+      const appRule = vendorSublimation ? null : findRule(rules, 'aplikasi', app, category, size, sleeve, group);
       if (qty > 0 && app === 'Sablon Plastisol' && !appRule) {
         missing.push(itemLabel + ': tarif aplikasi Plastisol belum diatur.');
       }
@@ -209,7 +214,8 @@
       const accessoriesCost = accessoriesRule ? Math.max(0, num(accessoriesRule.rate_amount)) : 0;
       const perKgPacking = fabricKg * perKgPackingRate;
       const packingCost = perPiecePacking + perKgPacking + perOrderPackingPerPiece;
-      const unitHpp = fabricCost + sewCost + appCost + dtfCost + packingCost + overheadCost + finishingCost + accessoriesCost;
+      const vendorCostPerPiece = totalQty > 0 ? vendorCostTotal / totalQty : 0;
+      const unitHpp = fabricCost + vendorCostPerPiece + sewCost + appCost + dtfCost + packingCost + overheadCost + finishingCost + accessoriesCost;
 
       snapshots.push({
         order_id: String(order.id || order.order_id || ''),
@@ -221,6 +227,9 @@
         fabric_price_per_kg: fabricPrice,
         fabric_waste_percent: fabricWaste,
         fabric_cost_per_piece: fabricCost,
+        vendor_process_snapshot: vendorProcess || null,
+        vendor_cost_per_piece: vendorCostPerPiece,
+        vendor_cost_total_snapshot: vendorCostTotal,
         cut_cost_per_piece: 0,
         sew_cost_per_piece: sewCost,
         application_type: app,
@@ -247,7 +256,7 @@
         calculated_by: calculatedBy
       });
 
-      totals.fabric += fabricCost * qty;
+      totals.fabric += (fabricCost + vendorCostPerPiece) * qty;
       totals.print += (appCost + dtfCost) * qty;
       totals.sew += sewCost * qty;
       totals.pack += packingCost * qty;
