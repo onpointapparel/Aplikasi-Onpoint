@@ -2119,7 +2119,13 @@
          * =======================================================*/
         // Pisahkan database berdasarkan domain: domain resmi memakai Production,
         // sedangkan Preview Vercel dan localhost memakai Development agar pengujian aman.
-        const ONPOINT_USE_PRODUCTION_DATABASE = window.location.hostname.toLowerCase() === 'aplikasi-onpoint.vercel.app';
+        // Semua alias Production harus memakai database Production. Preview/localhost tetap Development.
+        const ONPOINT_PRODUCTION_HOSTS = new Set([
+            'aplikasi-onpoint.vercel.app',
+            'aplikasi-onpoint-onpoint-apparel.vercel.app',
+            'aplikasi-onpoint-git-main-onpoint-apparel.vercel.app'
+        ]);
+        const ONPOINT_USE_PRODUCTION_DATABASE = ONPOINT_PRODUCTION_HOSTS.has(window.location.hostname.toLowerCase());
         const SUPABASE_URL = ONPOINT_USE_PRODUCTION_DATABASE
             ? 'https://feuycibgkdiyzvrvltbc.supabase.co'
             : 'https://dugpkhguktgbmpnlzpfi.supabase.co';
@@ -2660,6 +2666,15 @@
                 });
                 if (error) throw sbError(error, 'Order dan snapshot HPP gagal disimpan secara atomik.');
                 if (!data?.ok || data.order_id !== orderId) throw new Error('Verifikasi hasil penyimpanan order gagal.');
+                // Read-after-write: never report success unless the saved order and all submitted items exist in this same database.
+                const [{ data: savedOrder, error: verifyOrderError }, { data: savedItems, error: verifyItemsError }] = await Promise.all([
+                    supabaseClient.from('orders').select('order_id,tenant_id,customer,created_at,updated_at').eq('order_id', orderId).maybeSingle(),
+                    supabaseClient.from('order_items').select('item_id').eq('order_id', orderId)
+                ]);
+                if (verifyOrderError) throw sbError(verifyOrderError, 'Order tersimpan tetapi verifikasi database gagal.');
+                if (verifyItemsError) throw sbError(verifyItemsError, 'Order tersimpan tetapi verifikasi item gagal.');
+                if (!savedOrder || String(savedOrder.order_id) !== String(orderId)) throw new Error('Database belum mengonfirmasi order. Jangan tutup form; periksa koneksi dan tenant aktif.');
+                if ((savedItems || []).length !== itemRows.length) throw new Error(`Verifikasi item gagal: database menyimpan ${(savedItems || []).length} dari ${itemRows.length} item.`);
                 return {
                     ok:true,
                     hpp: shouldRecalculateHpp ? {
