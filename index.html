@@ -2594,7 +2594,7 @@
 
                 const [existingOrderResult, existingItemsResult] = await Promise.all([
                     supabaseClient.from('orders')
-                         .select('order_id,order_type,material_id,fabric_source,kain,sablon,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot,total_hpp,hpp_fabric,hpp_print,hpp_sew,hpp_pack')
+                         .select('order_id,order_type,material_id,fabric_source,vendor_process,vendor_cost_total,internal_sewing,internal_printing,kain,sablon,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot,total_hpp,hpp_fabric,hpp_print,hpp_sew,hpp_pack')
                         .eq('order_id', orderId).maybeSingle(),
                     supabaseClient.from('order_items')
                         .select('item_id,category,size,sleeve,qty,price,bonus,dtf_designs')
