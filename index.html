@@ -2197,7 +2197,8 @@
             return {
                 ...o,
                 id: o.order_id,
-                materialId: o.material_id || null,\n                fabricSource: o.fabric_source || 'ONPOINT',
+                materialId: o.material_id || null,
+                fabricSource: o.fabric_source || 'ONPOINT',
                 materialGroupSnapshot: o.material_group_snapshot || null,
                 fabricPricePerKgSnapshot: o.fabric_price_per_kg_snapshot == null ? null : Number(o.fabric_price_per_kg_snapshot),
                 fabricWastePercentSnapshot: o.fabric_waste_percent_snapshot == null ? null : Number(o.fabric_waste_percent_snapshot),
@@ -2364,7 +2365,8 @@
         function orderToRow(o) {
             return {
                 order_id: o.id || o.order_id,
-                material_id: o.materialId || o.material_id || null,\n                fabric_source: o.fabricSource || o.fabric_source || 'ONPOINT',
+                material_id: o.materialId || o.material_id || null,
+                fabric_source: o.fabricSource || o.fabric_source || 'ONPOINT',
                 material_group_snapshot: o.materialGroupSnapshot ?? o.material_group_snapshot ?? null,
                 fabric_price_per_kg_snapshot: o.fabricPricePerKgSnapshot ?? o.fabric_price_per_kg_snapshot ?? null,
                 fabric_waste_percent_snapshot: o.fabricWastePercentSnapshot ?? o.fabric_waste_percent_snapshot ?? null,
@@ -5049,8 +5051,10 @@
                 customer: document.getElementById('ord-customer').value.toUpperCase(),
                 phone: document.getElementById('ord-wa').value,
                 sablon: document.getElementById('ord-sablon').value,
-                kain: orderMaterialSelection.kain,\n                fabricSource: orderMaterialSelection.fabricSource,
-                materialId: orderMaterialSelection.materialId,\n                fabricSource: orderMaterialSelection.fabricSource,
+                kain: orderMaterialSelection.kain,
+                fabricSource: orderMaterialSelection.fabricSource,
+                materialId: orderMaterialSelection.materialId,
+                fabricSource: orderMaterialSelection.fabricSource,
                 materialGroupSnapshot: orderMaterialSelection.materialGroupSnapshot,
                 fabricPricePerKgSnapshot: orderMaterialSelection.fabricPricePerKgSnapshot,
                 fabricWastePercentSnapshot: orderMaterialSelection.fabricWastePercentSnapshot,
@@ -5323,7 +5327,8 @@
             setValue('ord-id', order.id);
             setValue('ord-customer', order.customer || '');
             setValue('ord-wa', order.phone || order.wa || '');
-            setValue('ord-sablon', order.sablon || '');\n            setValue('ord-fabric-source', order.fabricSource || order.fabric_source || (String(order.kain||'').toLowerCase().includes('bawa sendiri') ? 'BAWA_SENDIRI' : 'ONPOINT'));
+            setValue('ord-sablon', order.sablon || '');
+            setValue('ord-fabric-source', order.fabricSource || order.fabric_source || (String(order.kain||'').toLowerCase().includes('bawa sendiri') ? 'BAWA_SENDIRI' : 'ONPOINT'));
             loadOrderMaterialOptions(order.materialId || order.material_id || null, order.kain || '')
                 .catch(err => showToast('Gagal memuat Master Bahan: ' + err.message, 'error'));
             setValue('ord-deadline', order.deadline ? String(order.deadline).slice(0,10) : '');
