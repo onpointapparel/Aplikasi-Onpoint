@@ -656,6 +656,15 @@
                             </div>
 
                             <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Sumber Bahan Kain <span class="text-red-500">*</span></label>
+                                <select id="ord-fabric-source" required class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm" onchange="updateOrderMaterialMasterHint();calculateOrderTotal()">
+                                    <option value="ONPOINT">Kain dari Onpoint</option>
+                                    <option value="BAWA_SENDIRI">Kain Bawa Sendiri (Pelanggan)</option>
+                                    <option value="MAKLON">Maklon</option>
+                                </select>
+                                <p class="mt-1 text-[10px] text-slate-500">Sumber kain terpisah dari jenis bahan. Jenis bahan tetap dipilih agar tarif jahit sesuai.</p>
+                            </div>
+                            <div>
                                 <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Jenis Kain / Bahan <span class="text-red-500">*</span></label>
                                 <select id="ord-kain" required class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" onchange="calculateOrderTotal();updateOrderMaterialMasterHint()">
                                     <option value="">Memuat Master Bahan...</option>
@@ -2188,7 +2197,7 @@
             return {
                 ...o,
                 id: o.order_id,
-                materialId: o.material_id || null,
+                materialId: o.material_id || null,\n                fabricSource: o.fabric_source || 'ONPOINT',
                 materialGroupSnapshot: o.material_group_snapshot || null,
                 fabricPricePerKgSnapshot: o.fabric_price_per_kg_snapshot == null ? null : Number(o.fabric_price_per_kg_snapshot),
                 fabricWastePercentSnapshot: o.fabric_waste_percent_snapshot == null ? null : Number(o.fabric_waste_percent_snapshot),
@@ -2355,7 +2364,7 @@
         function orderToRow(o) {
             return {
                 order_id: o.id || o.order_id,
-                material_id: o.materialId || o.material_id || null,
+                material_id: o.materialId || o.material_id || null,\n                fabric_source: o.fabricSource || o.fabric_source || 'ONPOINT',
                 material_group_snapshot: o.materialGroupSnapshot ?? o.material_group_snapshot ?? null,
                 fabric_price_per_kg_snapshot: o.fabricPricePerKgSnapshot ?? o.fabric_price_per_kg_snapshot ?? null,
                 fabric_waste_percent_snapshot: o.fabricWastePercentSnapshot ?? o.fabric_waste_percent_snapshot ?? null,
@@ -2553,7 +2562,7 @@
 
                 const [existingOrderResult, existingItemsResult] = await Promise.all([
                     supabaseClient.from('orders')
-                        .select('order_id,order_type,material_id,kain,sablon,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot,total_hpp,hpp_fabric,hpp_print,hpp_sew,hpp_pack')
+                         .select('order_id,order_type,material_id,fabric_source,kain,sablon,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot,total_hpp,hpp_fabric,hpp_print,hpp_sew,hpp_pack')
                         .eq('order_id', orderId).maybeSingle(),
                     supabaseClient.from('order_items')
                         .select('item_id,category,size,sleeve,qty,price,bonus,dtf_designs')
@@ -2566,7 +2575,7 @@
                 const existingItems = existingItemsResult.data || [];
                 const sameValue = (a,b) => String(a ?? '') === String(b ?? '');
                 const orderHppFields = [
-                    ['material_id','materialId'],['kain','kain'],['sablon','sablon'],
+                    ['material_id','materialId'],['fabric_source','fabricSource'],['kain','kain'],['sablon','sablon'],
                     ['material_group_snapshot','materialGroupSnapshot'],
                     ['fabric_price_per_kg_snapshot','fabricPricePerKgSnapshot'],
                     ['fabric_waste_percent_snapshot','fabricWastePercentSnapshot']
@@ -4789,14 +4798,9 @@
         function getOrderMaterialSelection(oldOrder = null) {
             const select = document.getElementById('ord-kain');
             const value = select?.value || '';
+            const source = document.getElementById('ord-fabric-source')?.value || oldOrder?.fabricSource || 'ONPOINT';
             if (value === ORDER_NO_FABRIC_VALUE) {
-                return {
-                    materialId: null,
-                    kain: 'Tanpa Kain (Bawa Sendiri)',
-                    materialGroupSnapshot: null,
-                    fabricPricePerKgSnapshot: 0,
-                    fabricWastePercentSnapshot: 0
-                };
+                throw new Error('Pilih jenis bahan kain (Cotton, Polyester, Jersey, Milano, Emboss, atau lainnya). Sumber bahan tidak menggantikan jenis bahan.');
             }
             const selected = orderMaterialMaster.find(m => String(m.material_id) === String(value));
             if (selected) {
@@ -4805,12 +4809,13 @@
                 return {
                     materialId: selected.material_id,
                     kain: selected.material_name,
+                    fabricSource: source,
                     materialGroupSnapshot: sameMaterial && oldOrder?.materialGroupSnapshot
                         ? oldOrder.materialGroupSnapshot : (selected.material_group || null),
-                    fabricPricePerKgSnapshot: sameMaterial && oldOrder?.fabricPricePerKgSnapshot != null
-                        ? Number(oldOrder.fabricPricePerKgSnapshot) : Number(selected.price_per_kg || 0),
-                    fabricWastePercentSnapshot: sameMaterial && oldOrder?.fabricWastePercentSnapshot != null
-                        ? Number(oldOrder.fabricWastePercentSnapshot) : Number(selected.waste_percent || 0)
+                    fabricPricePerKgSnapshot: source === 'ONPOINT'
+                        ? (sameMaterial && oldOrder?.fabricPricePerKgSnapshot != null ? Number(oldOrder.fabricPricePerKgSnapshot) : Number(selected.price_per_kg || 0)) : 0,
+                    fabricWastePercentSnapshot: source === 'ONPOINT'
+                        ? (sameMaterial && oldOrder?.fabricWastePercentSnapshot != null ? Number(oldOrder.fabricWastePercentSnapshot) : Number(selected.waste_percent || 0)) : 0
                 };
             }
             if (value === ORDER_LEGACY_MATERIAL_VALUE && oldOrder) {
@@ -4822,7 +4827,7 @@
                     fabricWastePercentSnapshot: oldOrder.fabricWastePercentSnapshot ?? null
                 };
             }
-            throw new Error('Pilih bahan dari Master Bahan atau pilih Tanpa Kain (Bawa Sendiri).');
+            throw new Error('Pilih jenis bahan dari Master Bahan. Sumber kain diatur terpisah.');
         }
 
         function updateOrderMaterialMasterHint() {
@@ -5044,8 +5049,8 @@
                 customer: document.getElementById('ord-customer').value.toUpperCase(),
                 phone: document.getElementById('ord-wa').value,
                 sablon: document.getElementById('ord-sablon').value,
-                kain: orderMaterialSelection.kain,
-                materialId: orderMaterialSelection.materialId,
+                kain: orderMaterialSelection.kain,\n                fabricSource: orderMaterialSelection.fabricSource,
+                materialId: orderMaterialSelection.materialId,\n                fabricSource: orderMaterialSelection.fabricSource,
                 materialGroupSnapshot: orderMaterialSelection.materialGroupSnapshot,
                 fabricPricePerKgSnapshot: orderMaterialSelection.fabricPricePerKgSnapshot,
                 fabricWastePercentSnapshot: orderMaterialSelection.fabricWastePercentSnapshot,
