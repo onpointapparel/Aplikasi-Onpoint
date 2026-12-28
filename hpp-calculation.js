@@ -8,7 +8,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = 'hpp-v4-vendor-sublimation';
+  const VERSION = 'hpp-v5-no-double-vendor-fabric-cost';
   const num = value => Number.isFinite(Number(value)) ? Number(value) : 0;
   const norm = value => String(value == null ? '' : value).trim().toLowerCase();
 
@@ -126,7 +126,8 @@
     if (!app) missing.push('Jenis aplikasi/sablon belum ditentukan.');
     if (!group) missing.push('Kelompok bahan belum dapat ditentukan (Cotton/Poliester/Jersey).');
     if (materialId && !material) missing.push('Bahan order tidak ditemukan di Master Harga Bahan.');
-    if (!materialId && !noFabric) missing.push('Order belum terhubung ke Master Harga Bahan.');
+    if (!materialId && !noFabric && !externalFabric) missing.push('Order belum terhubung ke Master Harga Bahan.');
+    if ((fabricSource === 'BELI_VENDOR' || fabricSource === 'MAKLON') && vendorCostTotal <= 0) missing.push('Total biaya vendor wajib diisi untuk sumber bahan vendor/maklon.');
 
     if (app === 'Sablon DTF') {
       if (!dtfMaster || dtfMaster.active === false) {
@@ -171,7 +172,7 @@
               : Math.max(0, num(material?.waste_percent));
           fabricCost = fabricKg * fabricPrice * (1 + fabricWaste / 100);
         }
-      } else if (qty > 0 && !materialId && !noFabric) {
+      } else if (qty > 0 && !materialId && !noFabric && !externalFabric) {
         missing.push(itemLabel + ': bahan kain tidak terhubung ke Master Harga Bahan.');
       }
 
@@ -230,6 +231,8 @@
         vendor_process_snapshot: vendorProcess || null,
         vendor_cost_per_piece: vendorCostPerPiece,
         vendor_cost_total_snapshot: vendorCostTotal,
+        fabric_source_snapshot: fabricSource,
+        external_fabric_cost_mode: externalFabric ? 'VENDOR_TOTAL' : 'MASTER_PRICE_PER_KG',
         cut_cost_per_piece: 0,
         sew_cost_per_piece: sewCost,
         application_type: app,
