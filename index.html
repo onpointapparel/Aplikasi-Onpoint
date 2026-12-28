@@ -5359,14 +5359,39 @@
         // ============================================================
         // ONPOINT V3 - EDIT PESANAN & EDIT/GANTI MOCKUP
         // ============================================================
-        function editOrder(id) {
+        async function editOrder(id) {
             const role = String(appData.role || '').toLowerCase();
             if (!['cs', 'owner'].includes(role)) {
                 showToast('Edit Pesanan hanya dapat dilakukan oleh CS / Owner.', 'error');
                 return;
             }
-            const order = appData.orders.find(o => String(o.id) === String(id));
+            let order = appData.orders.find(o => String(o.id) === String(id));
             if (!order) return showToast('Pesanan tidak ditemukan.', 'error');
+
+            // Always refresh vendor/HPP fields from the authoritative database row before opening Edit.
+            const { data: freshOrder, error: freshOrderError } = await supabaseClient
+                .from('orders')
+                .select('order_id,fabric_source,vendor_process,vendor_cost_total,internal_sewing,internal_printing,material_id,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot')
+                .eq('order_id', String(id))
+                .maybeSingle();
+            if (freshOrderError) {
+                showToast('Gagal memuat ulang biaya vendor dari database: ' + freshOrderError.message, 'error');
+                return;
+            }
+            if (freshOrder) {
+                order = {
+                    ...order,
+                    fabricSource: freshOrder.fabric_source || order.fabricSource || 'ONPOINT',
+                    vendorProcess: freshOrder.vendor_process || null,
+                    vendorCostTotal: Number(freshOrder.vendor_cost_total ?? 0),
+                    sewingProcess: freshOrder.internal_sewing === false ? 'VENDOR' : 'INTERNAL',
+                    printProcess: freshOrder.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (freshOrder.internal_printing === false ? 'NONE' : 'INTERNAL'),
+                    materialId: freshOrder.material_id || order.materialId,
+                    materialGroupSnapshot: freshOrder.material_group_snapshot || order.materialGroupSnapshot,
+                    fabricPricePerKgSnapshot: freshOrder.fabric_price_per_kg_snapshot ?? order.fabricPricePerKgSnapshot,
+                    fabricWastePercentSnapshot: freshOrder.fabric_waste_percent_snapshot ?? order.fabricWastePercentSnapshot
+                };
+            }
 
             switchTab('order-baru', { skipMaterialLoad: true });
             const setValue = (id, value) => { const el = document.getElementById(id); if (el) el.value = value == null ? '' : value; };
@@ -5378,8 +5403,16 @@
             setValue('ord-print-process', order.printProcess || (order.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (order.internal_printing === false ? 'NONE' : 'INTERNAL')));
             setValue('ord-sewing-process', order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
             setValue('ord-vendor-cost', order.vendorCostTotal ?? order.vendor_cost_total ?? 0);
-            loadOrderMaterialOptions(order.materialId || order.material_id || null, order.kain || '')
-                .catch(err => showToast('Gagal memuat Master Bahan: ' + err.message, 'error'));
+            try {
+                await loadOrderMaterialOptions(order.materialId || order.material_id || null, order.kain || '');
+                // Set again after async Master Bahan loading to prevent the form initialization from resetting it.
+                setValue('ord-vendor-cost', Number(order.vendorCostTotal ?? order.vendor_cost_total ?? 0));
+                setValue('ord-fabric-source', order.fabricSource || order.fabric_source || 'ONPOINT');
+                setValue('ord-print-process', order.printProcess || (order.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (order.internal_printing === false ? 'NONE' : 'INTERNAL')));
+                setValue('ord-sewing-process', order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
+            } catch (err) {
+                showToast('Gagal memuat Master Bahan: ' + err.message, 'error');
+            }
             setValue('ord-deadline', order.deadline ? String(order.deadline).slice(0,10) : '');
             setValue('ord-dp', order.dp || 0);
             const dpInput = document.getElementById('ord-dp');
