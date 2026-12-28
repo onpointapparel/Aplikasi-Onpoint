@@ -5323,7 +5323,7 @@
             setValue('ord-id', order.id);
             setValue('ord-customer', order.customer || '');
             setValue('ord-wa', order.phone || order.wa || '');
-            setValue('ord-sablon', order.sablon || '');
+            setValue('ord-sablon', order.sablon || '');\n            setValue('ord-fabric-source', order.fabricSource || order.fabric_source || (String(order.kain||'').toLowerCase().includes('bawa sendiri') ? 'BAWA_SENDIRI' : 'ONPOINT'));
             loadOrderMaterialOptions(order.materialId || order.material_id || null, order.kain || '')
                 .catch(err => showToast('Gagal memuat Master Bahan: ' + err.message, 'error'));
             setValue('ord-deadline', order.deadline ? String(order.deadline).slice(0,10) : '');
