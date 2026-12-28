@@ -96,7 +96,7 @@
     const calculatedBy = input.calculatedBy || null;
     const materialId = order.materialId || order.material_id || null;
     const fabricSource = String(order.fabricSource || order.fabric_source || 'ONPOINT').toUpperCase();
-    const vendorProcess = String(order.vendorProcess || order.vendor_process || '').toUpperCase();
+    const vendorProcess = String(order.vendorProcess || order.vendor_process || (order.printProcess === 'VENDOR_SUBLIMATION' ? 'SUBLIMATION' : '')).toUpperCase();
     const vendorCostTotal = Math.max(0, num(order.vendorCostTotal ?? order.vendor_cost_total));
     const externalFabric = fabricSource === 'BAWA_SENDIRI' || fabricSource === 'BELI_VENDOR' || fabricSource === 'MAKLON';
     const vendorSublimation = vendorProcess === 'SUBLIMATION';
