@@ -2228,7 +2228,7 @@
                 id: o.order_id,
                 materialId: o.material_id || null,
                 fabricSource: o.fabric_source || 'ONPOINT',
-                printProcess: o.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (o.internal_printing === false ? 'NONE' : 'INTERNAL'),
+                printProcess: o.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (o.vendor_process === 'NONE' || o.internal_printing === false ? 'NONE' : 'INTERNAL'),
                 sewingProcess: o.internal_sewing === false ? 'VENDOR' : 'INTERNAL',
                 vendorCostTotal: Number(o.vendor_cost_total || 0),
                 materialGroupSnapshot: o.material_group_snapshot || null,
@@ -2399,7 +2399,7 @@
                 order_id: o.id || o.order_id,
                 material_id: o.materialId || o.material_id || null,
                 fabric_source: o.fabricSource || o.fabric_source || 'ONPOINT',
-                vendor_process: (o.printProcess || o.print_process) === 'VENDOR_SUBLIMATION' ? 'SUBLIMATION' : null,
+                vendor_process: (o.printProcess || o.print_process) === 'VENDOR_SUBLIMATION' ? 'SUBLIMATION' : ((o.printProcess || o.print_process) === 'NONE' ? 'NONE' : null),
                 vendor_cost_total: Number(o.vendorCostTotal ?? o.vendor_cost_total ?? 0),
                 internal_sewing: (o.sewingProcess || o.sewing_process || 'INTERNAL') === 'INTERNAL',
                 internal_printing: (o.printProcess || o.print_process || 'INTERNAL') === 'INTERNAL',
@@ -5417,7 +5417,7 @@
                     vendorProcess: freshOrder.vendor_process || null,
                     vendorCostTotal: Number(freshOrder.vendor_cost_total ?? 0),
                     sewingProcess: freshOrder.internal_sewing === false ? 'VENDOR' : 'INTERNAL',
-                    printProcess: freshOrder.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (freshOrder.internal_printing === false ? 'NONE' : 'INTERNAL'),
+                    printProcess: freshOrder.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (freshOrder.vendor_process === 'NONE' || freshOrder.internal_printing === false ? 'NONE' : 'INTERNAL'),
                     materialId: freshOrder.material_id || order.materialId,
                     materialGroupSnapshot: freshOrder.material_group_snapshot || order.materialGroupSnapshot,
                     fabricPricePerKgSnapshot: freshOrder.fabric_price_per_kg_snapshot ?? order.fabricPricePerKgSnapshot,
@@ -5432,7 +5432,7 @@
             setValue('ord-wa', order.phone || order.wa || '');
             setValue('ord-sablon', order.sablon || '');
             setValue('ord-fabric-source', order.fabricSource || order.fabric_source || (String(order.kain||'').toLowerCase().includes('bawa sendiri') ? 'BAWA_SENDIRI' : 'ONPOINT'));
-            setValue('ord-print-process', order.printProcess || (order.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (order.internal_printing === false ? 'NONE' : 'INTERNAL')));
+            setValue('ord-print-process', order.printProcess || (order.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (order.vendor_process === 'NONE' || order.internal_printing === false ? 'NONE' : 'INTERNAL')));
             setValue('ord-sewing-process', order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
             setValue('ord-vendor-cost', order.vendorCostTotal ?? order.vendor_cost_total ?? 0);
             try {
@@ -5440,7 +5440,7 @@
                 // Set again after async Master Bahan loading to prevent the form initialization from resetting it.
                 setValue('ord-vendor-cost', Number(order.vendorCostTotal ?? order.vendor_cost_total ?? 0));
                 setValue('ord-fabric-source', order.fabricSource || order.fabric_source || 'ONPOINT');
-                setValue('ord-print-process', order.printProcess || (order.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (order.internal_printing === false ? 'NONE' : 'INTERNAL')));
+                setValue('ord-print-process', order.printProcess || (order.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (order.vendor_process === 'NONE' || order.internal_printing === false ? 'NONE' : 'INTERNAL')));
                 setValue('ord-sewing-process', order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
             } catch (err) {
                 showToast('Gagal memuat Master Bahan: ' + err.message, 'error');
