@@ -2676,15 +2676,21 @@
                 if (!data?.ok || data.order_id !== orderId) throw new Error('Verifikasi hasil penyimpanan order gagal.');
                 // Read-after-write: never report success unless the saved order and all submitted items exist in this same database.
                 const [{ data: savedOrder, error: verifyOrderError }, { data: savedItems, error: verifyItemsError }] = await Promise.all([
-                    supabaseClient.from('orders').select('order_id,tenant_id,customer,fabric_source,vendor_cost_total,created_at,updated_at').eq('order_id', orderId).maybeSingle(),
+                    supabaseClient.from('orders').select('order_id,tenant_id,customer,fabric_source,vendor_process,vendor_cost_total,internal_sewing,internal_printing,created_at,updated_at').eq('order_id', orderId).maybeSingle(),
                     supabaseClient.from('order_items').select('item_id').eq('order_id', orderId)
                 ]);
                 if (verifyOrderError) throw sbError(verifyOrderError, 'Order tersimpan tetapi verifikasi database gagal.');
                 if (verifyItemsError) throw sbError(verifyItemsError, 'Order tersimpan tetapi verifikasi item gagal.');
                 if (!savedOrder || String(savedOrder.order_id) !== String(orderId)) throw new Error('Database belum mengonfirmasi order. Jangan tutup form; periksa koneksi dan tenant aktif.');
-                if (String(savedOrder.fabric_source || 'ONPOINT').toUpperCase() !== fabricSourceValue ||
-                    Number(savedOrder.vendor_cost_total ?? 0) !== vendorCostValue) {
-                    throw new Error('Verifikasi biaya vendor gagal. Nilai sumber bahan/biaya vendor di database berbeda dari form. Order belum boleh dinyatakan berhasil; periksa kembali isian dan simpan ulang.');
+                const expectedVendorProcess = incomingRow.vendor_process || null;
+                const expectedInternalPrinting = incomingRow.internal_printing !== false;
+                const expectedInternalSewing = incomingRow.internal_sewing !== false;
+                if (String(savedOrder.fabric_source || 'ONPOINT').toUpperCase() !== String(incomingRow.fabric_source || 'ONPOINT').toUpperCase() ||
+                    Number(savedOrder.vendor_cost_total ?? 0) !== Number(incomingRow.vendor_cost_total ?? 0) ||
+                    (savedOrder.vendor_process || null) !== expectedVendorProcess ||
+                    Boolean(savedOrder.internal_printing) !== expectedInternalPrinting ||
+                    Boolean(savedOrder.internal_sewing) !== expectedInternalSewing) {
+                    throw new Error('Verifikasi penyimpanan produksi gagal. Sumber bahan, biaya vendor, proses sablon, atau proses jahit di database berbeda dari form. Order belum boleh dinyatakan berhasil. Silakan periksa kembali pilihan produksi.');
                 }
                 if ((savedItems || []).length !== itemRows.length) throw new Error(`Verifikasi item gagal: database menyimpan ${(savedItems || []).length} dari ${itemRows.length} item.`);
                 return {
