@@ -3196,7 +3196,12 @@
         }
 
         async function saveOrderToCloud(orderObj) {
-            return queueCloudSync('saveOrder', { order: orderObj });
+            // Order/HPP must be committed and verified before the form can report success.
+            // Do not enqueue full order snapshots: a delayed retry can overwrite newer production fields.
+            if (!isCloudConfigured()) throw new Error('Database Supabase belum terhubung.');
+            const result = await cloudRequest('saveOrder', { order: orderObj });
+            if (!result?.ok) throw new Error('Database belum mengonfirmasi penyimpanan order.');
+            return result;
         }
 
         async function savePaymentToCloud(payment) {
