@@ -2676,12 +2676,16 @@
                 if (!data?.ok || data.order_id !== orderId) throw new Error('Verifikasi hasil penyimpanan order gagal.');
                 // Read-after-write: never report success unless the saved order and all submitted items exist in this same database.
                 const [{ data: savedOrder, error: verifyOrderError }, { data: savedItems, error: verifyItemsError }] = await Promise.all([
-                    supabaseClient.from('orders').select('order_id,tenant_id,customer,created_at,updated_at').eq('order_id', orderId).maybeSingle(),
+                    supabaseClient.from('orders').select('order_id,tenant_id,customer,fabric_source,vendor_cost_total,created_at,updated_at').eq('order_id', orderId).maybeSingle(),
                     supabaseClient.from('order_items').select('item_id').eq('order_id', orderId)
                 ]);
                 if (verifyOrderError) throw sbError(verifyOrderError, 'Order tersimpan tetapi verifikasi database gagal.');
                 if (verifyItemsError) throw sbError(verifyItemsError, 'Order tersimpan tetapi verifikasi item gagal.');
                 if (!savedOrder || String(savedOrder.order_id) !== String(orderId)) throw new Error('Database belum mengonfirmasi order. Jangan tutup form; periksa koneksi dan tenant aktif.');
+                if (String(savedOrder.fabric_source || 'ONPOINT').toUpperCase() !== fabricSourceValue ||
+                    Number(savedOrder.vendor_cost_total ?? 0) !== vendorCostValue) {
+                    throw new Error('Verifikasi biaya vendor gagal. Nilai sumber bahan/biaya vendor di database berbeda dari form. Order belum boleh dinyatakan berhasil; periksa kembali isian dan simpan ulang.');
+                }
                 if ((savedItems || []).length !== itemRows.length) throw new Error(`Verifikasi item gagal: database menyimpan ${(savedItems || []).length} dari ${itemRows.length} item.`);
                 return {
                     ok:true,
@@ -5108,6 +5112,15 @@
             }
 
             const orderMaterialSelection = getOrderMaterialSelection(oldOrder);
+            const fabricSourceValue = String(orderMaterialSelection.fabricSource || 'ONPOINT').trim().toUpperCase();
+            const vendorCostInput = document.getElementById('ord-vendor-cost');
+            const vendorCostValue = Number(vendorCostInput?.value ?? 0);
+            if (!Number.isFinite(vendorCostValue) || vendorCostValue < 0) {
+                throw new Error('Total biaya vendor harus berupa angka yang valid dan tidak boleh negatif.');
+            }
+            if (['BELI_VENDOR','MAKLON'].includes(fabricSourceValue) && vendorCostValue <= 0) {
+                throw new Error('Sumber bahan ' + fabricSourceValue + ' wajib memiliki Total Biaya Vendor lebih dari Rp0. Isi total tagihan vendor sebelum menyimpan.');
+            }
             const orderObj = {
                 id: newId,
                 orderType: isNew ? 'REGULAR' : (appData.orders.find(o => o.id === existingId)?.orderType || 'REGULAR'),
@@ -5115,15 +5128,11 @@
                 phone: document.getElementById('ord-wa').value,
                 sablon: document.getElementById('ord-sablon').value,
                 kain: orderMaterialSelection.kain,
-                fabricSource: orderMaterialSelection.fabricSource,
-                printProcess: document.getElementById('ord-print-process')?.value || 'INTERNAL',
-                sewingProcess: document.getElementById('ord-sewing-process')?.value || 'INTERNAL',
-                vendorCostTotal: Number(document.getElementById('ord-vendor-cost')?.value || 0),
                 materialId: orderMaterialSelection.materialId,
-                fabricSource: orderMaterialSelection.fabricSource,
+                fabricSource: fabricSourceValue,
                 printProcess: document.getElementById('ord-print-process')?.value || 'INTERNAL',
                 sewingProcess: document.getElementById('ord-sewing-process')?.value || 'INTERNAL',
-                vendorCostTotal: Number(document.getElementById('ord-vendor-cost')?.value || 0),
+                vendorCostTotal: vendorCostValue,
                 materialGroupSnapshot: orderMaterialSelection.materialGroupSnapshot,
                 fabricPricePerKgSnapshot: orderMaterialSelection.fabricPricePerKgSnapshot,
                 fabricWastePercentSnapshot: orderMaterialSelection.fabricWastePercentSnapshot,
