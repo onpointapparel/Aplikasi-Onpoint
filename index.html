@@ -3069,8 +3069,18 @@
                 const raw = localStorage.getItem(FAST_SYNC_QUEUE_KEY);
                 fastSyncQueue = raw ? JSON.parse(raw) : [];
                 if (!Array.isArray(fastSyncQueue)) fastSyncQueue = [];
+                // Legacy saveOrder jobs contain full stale snapshots. Replaying them after
+                // a newer atomic order save can overwrite vendor/process fields with defaults.
+                // Supabase is authoritative for orders; discard only these unsafe legacy jobs.
+                const before = fastSyncQueue.length;
+                fastSyncQueue = fastSyncQueue.filter(job => String(job?.action || '') !== 'saveOrder');
+                if (fastSyncQueue.length !== before) {
+                    console.warn('Discarded stale legacy order sync jobs:', before - fastSyncQueue.length);
+                    persistFastSyncQueue();
+                }
             } catch (e) {
                 fastSyncQueue = [];
+                localStorage.removeItem(FAST_SYNC_QUEUE_KEY);
             }
         }
 
