@@ -8928,6 +8928,11 @@ async function openPieceworkCompletionModal() {
                 materialGroupSnapshot: orderMaterialSelection.materialGroupSnapshot,
                 fabricPricePerKgSnapshot: orderMaterialSelection.fabricPricePerKgSnapshot,
                 fabricWastePercentSnapshot: orderMaterialSelection.fabricWastePercentSnapshot,
+                // Active final handler: persist vendor and production choices from the live form.
+                fabricSource: document.getElementById('ord-fabric-source')?.value || 'ONPOINT',
+                printProcess: document.getElementById('ord-print-process')?.value || 'INTERNAL',
+                sewingProcess: document.getElementById('ord-sewing-process')?.value || 'INTERNAL',
+                vendorCostTotal: Math.max(0, Number(document.getElementById('ord-vendor-cost')?.value || 0)),
                 deadline: document.getElementById('ord-deadline').value,
                 // DP order lama dipertahankan; input DP hanya berlaku untuk order baru.
                 dp: isNew ? Math.max(0, Number(document.getElementById('ord-dp').value || 0)) : Number(oldOrder.dp || 0),
