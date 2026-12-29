@@ -5177,6 +5177,12 @@
                 materialGroupSnapshot: orderMaterialSelection.materialGroupSnapshot,
                 fabricPricePerKgSnapshot: orderMaterialSelection.fabricPricePerKgSnapshot,
                 fabricWastePercentSnapshot: orderMaterialSelection.fabricWastePercentSnapshot,
+                // Capture all production-cost selectors from the live form. These fields were
+                // previously omitted from orderObj, so orderToRow silently defaulted them.
+                fabricSource: document.getElementById('ord-fabric-source')?.value || 'ONPOINT',
+                printProcess: document.getElementById('ord-print-process')?.value || 'INTERNAL',
+                sewingProcess: document.getElementById('ord-sewing-process')?.value || 'INTERNAL',
+                vendorCostTotal: Math.max(0, Number(String(document.getElementById('ord-vendor-cost')?.value || '0').replace(/[^0-9.-]/g, '')) || 0),
                 deadline: document.getElementById('ord-deadline').value,
                 dp: Number(document.getElementById('ord-dp').value || 0),
                 notes: document.getElementById('ord-notes').value,
