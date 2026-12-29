@@ -3073,9 +3073,29 @@
                 // a newer atomic order save can overwrite vendor/process fields with defaults.
                 // Supabase is authoritative for orders; discard only these unsafe legacy jobs.
                 const before = fastSyncQueue.length;
-                fastSyncQueue = fastSyncQueue.filter(job => String(job?.action || '') !== 'saveOrder');
-                if (fastSyncQueue.length !== before) {
-                    console.warn('Discarded stale legacy order sync jobs:', before - fastSyncQueue.length);
+                const removedOrderJobs = [];
+                fastSyncQueue = fastSyncQueue.filter(job => {
+                    const action = String(job?.action || '');
+                    if (action === 'saveOrder') {
+                        removedOrderJobs.push(action);
+                        return false;
+                    }
+                    // Older full snapshots use syncSnapshot and internally replay every
+                    // order through saveOrder. Strip only the order collection so queued
+                    // customer/expense/stock/defect records can still synchronize safely.
+                    if (action === 'syncSnapshot' && job?.payload?.data && Array.isArray(job.payload.data.orders)) {
+                        const data = { ...job.payload.data, orders: [] };
+                        const hasOtherData = ['customers','expenses','stock','defects'].some(key => Array.isArray(data[key]) && data[key].length);
+                        if (!hasOtherData) {
+                            removedOrderJobs.push(action);
+                            return false;
+                        }
+                        job.payload = { ...job.payload, data };
+                    }
+                    return true;
+                });
+                if (fastSyncQueue.length !== before || removedOrderJobs.length) {
+                    console.warn('Removed stale order data from legacy sync queue:', removedOrderJobs.length);
                     persistFastSyncQueue();
                 }
             } catch (e) {
