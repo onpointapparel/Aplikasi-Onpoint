@@ -3600,6 +3600,69 @@
             accountingComparisonRange=previous;
             accountingRender();
         }
+        let profitAllocationPolicy=null, profitAllocationHistory=[];
+        async function accountingLoadProfitAllocation(){
+            const [policyResult,historyResult]=await Promise.all([
+                supabaseClient.from('profit_allocation_policies').select('*').maybeSingle(),
+                supabaseClient.from('profit_allocations').select('*').order('period_end',{ascending:false}).limit(36)
+            ]);
+            if(policyResult.error)throw sbError(policyResult.error,'Kebijakan alokasi laba gagal dimuat.');
+            if(historyResult.error)throw sbError(historyResult.error,'Riwayat alokasi laba gagal dimuat.');
+            profitAllocationPolicy=policyResult.data||{growth_percent:40,emergency_percent:30,owner_percent:30,emergency_target_months:6,monthly_fixed_cost:0};
+            profitAllocationHistory=historyResult.data||[];
+            accountingRenderProfitAllocation();
+        }
+        function accountingRenderProfitAllocation(){
+            const host=document.getElementById('accounting-report-content');if(!host)return;
+            const t=accountingReport?.totals||{},p=profitAllocationPolicy||{};
+            const start=document.getElementById('accounting-start-date')?.value||'';
+            const end=document.getElementById('accounting-end-date')?.value||'';
+            const profit=Number(t.net_profit||0),growth=Number(p.growth_percent??40),emergency=Number(p.emergency_percent??30),owner=Number(p.owner_percent??30);
+            const growthAmount=Math.round(profit*growth)/100, emergencyAmount=Math.round(profit*emergency)/100, ownerAmount=Math.round((profit-growthAmount-emergencyAmount)*100)/100;
+            const emergencyBalance=profitAllocationHistory.filter(x=>x.status==='approved').reduce((s,x)=>s+Number(x.emergency_amount||0),0);
+            const target=Number(p.monthly_fixed_cost||0)*Number(p.emergency_target_months||6);
+            const pctTotal=growth+emergency+owner;
+            const already=profitAllocationHistory.some(x=>x.status==='approved'&&x.period_start===start&&x.period_end===end);
+            const hist=profitAllocationHistory.length?profitAllocationHistory.map(x=>'<tr class="border-t"><td class="p-3">'+accountingEsc(x.period_start)+' – '+accountingEsc(x.period_end)+'</td><td class="p-3 text-right">'+accountingMoney(x.net_profit)+'</td><td class="p-3 text-right">'+accountingMoney(x.growth_amount)+'</td><td class="p-3 text-right">'+accountingMoney(x.emergency_amount)+'</td><td class="p-3 text-right">'+accountingMoney(x.owner_amount)+'</td><td class="p-3">'+(x.status==='approved'?'Disetujui':'Dibatalkan')+'</td></tr>').join(''):'<tr><td colspan="6" class="p-5 text-center text-slate-400">Belum ada alokasi laba yang disetujui.</td></tr>';
+            host.innerHTML='<div class="space-y-5">'+
+                '<div class="rounded-xl border border-indigo-100 bg-indigo-50 p-4"><h3 class="font-extrabold text-indigo-950">Kebijakan Alokasi Laba ONPOINT</h3><p class="text-xs text-indigo-800 mt-1">40% pengembangan · 30% dana darurat · 30% hak pemilik. Dana darurat dievaluasi setelah mencapai target 6 bulan biaya operasional.</p></div>'+
+                '<div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-3">'+
+                '<div class="border rounded-xl p-3"><div class="text-xs text-slate-500">Laba bersih periode</div><b class="text-xl block mt-1">'+accountingMoney(profit)+'</b><div class="text-[10px] text-slate-400">'+accountingEsc(start)+' s.d. '+accountingEsc(end)+'</div></div>'+
+                '<div class="border rounded-xl p-3"><div class="text-xs text-slate-500">Dana pengembangan · '+growth+'%</div><b class="text-xl block mt-1 text-blue-700">'+accountingMoney(growthAmount)+'</b></div>'+
+                '<div class="border rounded-xl p-3"><div class="text-xs text-slate-500">Dana darurat · '+emergency+'%</div><b class="text-xl block mt-1 text-amber-700">'+accountingMoney(emergencyAmount)+'</b></div>'+
+                '<div class="border rounded-xl p-3"><div class="text-xs text-slate-500">Hak pemilik · '+owner+'%</div><b class="text-xl block mt-1 text-emerald-700">'+accountingMoney(ownerAmount)+'</b></div></div>'+
+                '<div class="border rounded-xl p-4 space-y-3"><div class="font-extrabold">Pengaturan kebijakan (Owner)</div><div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">'+
+                '<label>Pengembangan (%)<input id="pa-growth" type="number" min="0" max="100" step="0.01" value="'+growth+'" class="mt-1 block w-full border rounded-lg p-2"></label>'+
+                '<label>Dana darurat (%)<input id="pa-emergency" type="number" min="0" max="100" step="0.01" value="'+emergency+'" class="mt-1 block w-full border rounded-lg p-2"></label>'+
+                '<label>Hak pemilik (%)<input id="pa-owner" type="number" min="0" max="100" step="0.01" value="'+owner+'" class="mt-1 block w-full border rounded-lg p-2"></label>'+
+                '<label>Target (bulan)<input id="pa-months" type="number" min="1" max="24" value="'+Number(p.emergency_target_months||6)+'" class="mt-1 block w-full border rounded-lg p-2"></label>'+
+                '<label>Biaya tetap / bulan (Rp)<input id="pa-fixed-cost" type="number" min="0" step="1000" value="'+Number(p.monthly_fixed_cost||0)+'" class="mt-1 block w-full border rounded-lg p-2"></label></div>'+
+                '<button onclick="accountingSaveProfitAllocationPolicy()" class="bg-slate-900 text-white rounded-lg px-4 py-2 text-xs font-bold">Simpan Kebijakan</button></div>'+
+                '<div class="border rounded-xl p-4 space-y-3"><div class="flex flex-wrap justify-between gap-2"><b>Target dana darurat</b><b>'+accountingMoney(emergencyBalance)+' / '+accountingMoney(target)+'</b></div><div class="h-3 rounded-full bg-slate-100 overflow-hidden"><div class="h-3 bg-amber-500" style="width:'+Math.min(100,target>0?emergencyBalance/target*100:0)+'%"></div></div><p class="text-xs text-slate-500">Saldo ini adalah akumulasi alokasi yang disetujui, bukan saldo rekening bank. Target dihitung dari biaya tetap bulanan × '+Number(p.emergency_target_months||6)+' bulan.</p></div>'+
+                '<div class="border rounded-xl p-4 space-y-3"><b>Persetujuan alokasi periode ini</b><p class="text-xs text-slate-500">Pastikan laba bersih dan ketersediaan kas setelah kewajiban jatuh tempo sudah diperiksa sebelum menyetujui.</p>'+
+                (pctTotal!==100?'<p class="text-xs text-rose-700 font-bold">Total persentase harus tepat 100%.</p>':'')+
+                (profit<=0?'<p class="text-xs text-rose-700">Laba bersih tidak positif. Alokasi tidak dapat dibuat.</p>':'')+
+                (already?'<p class="text-xs text-emerald-700 font-bold">Alokasi periode ini sudah tercatat. Tidak dapat dibuat dua kali.</p>':'<button '+(pctTotal!==100||profit<=0?'disabled':'')+' onclick="accountingApproveProfitAllocation()" class="bg-emerald-700 disabled:opacity-40 text-white rounded-lg px-4 py-2 text-xs font-bold">Setujui & Catat Alokasi</button>')+
+                '</div><div class="border rounded-xl overflow-hidden"><div class="p-4 font-extrabold">Riwayat Alokasi Laba</div><div class="overflow-x-auto"><table class="w-full min-w-[760px] text-xs"><thead class="bg-slate-50"><tr><th class="p-3 text-left">Periode</th><th class="p-3 text-right">Laba Bersih</th><th class="p-3 text-right">Pengembangan</th><th class="p-3 text-right">Darurat</th><th class="p-3 text-right">Hak Pemilik</th><th class="p-3 text-left">Status</th></tr></thead><tbody>'+hist+'</tbody></table></div></div>'+
+                '<p class="text-[11px] text-slate-500">Pencatatan ini merupakan pembagian internal laba, bukan beban laporan laba rugi atau transfer bank otomatis. Penggunaan dana dan perpindahan antar rekening dicatat terpisah.</p></div>';
+        }
+        async function accountingSaveProfitAllocationPolicy(){
+            const growth=Number(document.getElementById('pa-growth').value),emergency=Number(document.getElementById('pa-emergency').value),owner=Number(document.getElementById('pa-owner').value),months=Number(document.getElementById('pa-months').value),cost=Number(document.getElementById('pa-fixed-cost').value);
+            if([growth,emergency,owner].some(x=>!Number.isFinite(x)||x<0||x>100)||Math.abs(growth+emergency+owner-100)>0.001||!Number.isInteger(months)||months<1||months>24||!Number.isFinite(cost)||cost<0){showToast('Persentase harus berjumlah 100% dan target/biaya bulanan harus valid.','error');return;}
+            const payload={growth_percent:growth,emergency_percent:emergency,owner_percent:owner,emergency_target_months:months,monthly_fixed_cost:cost,updated_at:new Date().toISOString()};
+            const {error}=await supabaseClient.from('profit_allocation_policies').upsert(payload,{onConflict:'tenant_id'});
+            if(error){showToast(sbError(error,'Kebijakan gagal disimpan.').message,'error');return;}
+            showToast('Kebijakan alokasi berhasil disimpan.','success');await accountingLoadProfitAllocation();
+        }
+        async function accountingApproveProfitAllocation(){
+            const start=document.getElementById('accounting-start-date').value,end=document.getElementById('accounting-end-date').value,t=accountingReport?.totals||{},profit=Number(t.net_profit||0),p=profitAllocationPolicy||{};
+            const growth=Number(p.growth_percent??40),emergency=Number(p.emergency_percent??30),owner=Number(p.owner_percent??30);
+            if(profit<=0||Math.abs(growth+emergency+owner-100)>0.001){showToast('Laba harus positif dan persentase harus berjumlah 100%.','error');return;}
+            const ga=Math.round(profit*growth)/100,ea=Math.round(profit*emergency)/100,oa=Math.round((profit-ga-ea)*100)/100;
+            const {error}=await supabaseClient.from('profit_allocations').insert({period_start:start,period_end:end,net_profit:profit,growth_amount:ga,emergency_amount:ea,owner_amount:oa,growth_percent:growth,emergency_percent:emergency,owner_percent:owner,status:'approved',notes:'Persetujuan alokasi laba melalui Laporan Keuangan ONPOINT'});
+            if(error){showToast(error.code==='23505'?'Alokasi periode ini sudah pernah dicatat.':sbError(error,'Alokasi gagal dicatat.').message,'error');return;}
+            showToast('Alokasi laba berhasil disetujui dan dicatat.','success');await accountingLoadProfitAllocation();
+        }
         function accountingSetTab(tab){
             accountingTab=tab;
             document.querySelectorAll('.accounting-tab').forEach(b=>{
@@ -3608,6 +3671,7 @@
                 b.classList.toggle('text-slate-600',!active);
             });
             accountingRender();
+            if(tab==='profit_allocation')accountingLoadProfitAllocation().catch(err=>showToast('Gagal memuat alokasi laba: '+err.message,'error'));
         }
         function accountingTable(headers,rows,empty='Belum ada data pada periode ini.'){
             if(!rows||!rows.length)return '<p class="text-xs text-slate-400 py-6 text-center">'+empty+'</p>';
