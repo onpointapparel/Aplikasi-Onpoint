@@ -3649,7 +3649,8 @@
         async function accountingSaveProfitAllocationPolicy(){
             const growth=Number(document.getElementById('pa-growth').value),emergency=Number(document.getElementById('pa-emergency').value),owner=Number(document.getElementById('pa-owner').value),months=Number(document.getElementById('pa-months').value),cost=Number(document.getElementById('pa-fixed-cost').value);
             if([growth,emergency,owner].some(x=>!Number.isFinite(x)||x<0||x>100)||Math.abs(growth+emergency+owner-100)>0.001||!Number.isInteger(months)||months<1||months>24||!Number.isFinite(cost)||cost<0){showToast('Persentase harus berjumlah 100% dan target/biaya bulanan harus valid.','error');return;}
-            const payload={growth_percent:growth,emergency_percent:emergency,owner_percent:owner,emergency_target_months:months,monthly_fixed_cost:cost,updated_at:new Date().toISOString()};
+            const profile=await getCurrentProfile(appData.role);
+            const payload={tenant_id:profile.tenant_id,growth_percent:growth,emergency_percent:emergency,owner_percent:owner,emergency_target_months:months,monthly_fixed_cost:cost,updated_at:new Date().toISOString()};
             const {error}=await supabaseClient.from('profit_allocation_policies').upsert(payload,{onConflict:'tenant_id'});
             if(error){showToast(sbError(error,'Kebijakan gagal disimpan.').message,'error');return;}
             showToast('Kebijakan alokasi berhasil disimpan.','success');await accountingLoadProfitAllocation();
@@ -3659,7 +3660,8 @@
             const growth=Number(p.growth_percent??40),emergency=Number(p.emergency_percent??30),owner=Number(p.owner_percent??30);
             if(profit<=0||Math.abs(growth+emergency+owner-100)>0.001){showToast('Laba harus positif dan persentase harus berjumlah 100%.','error');return;}
             const ga=Math.round(profit*growth)/100,ea=Math.round(profit*emergency)/100,oa=Math.round((profit-ga-ea)*100)/100;
-            const {error}=await supabaseClient.from('profit_allocations').insert({period_start:start,period_end:end,net_profit:profit,growth_amount:ga,emergency_amount:ea,owner_amount:oa,growth_percent:growth,emergency_percent:emergency,owner_percent:owner,status:'approved',notes:'Persetujuan alokasi laba melalui Laporan Keuangan ONPOINT'});
+            const profile=await getCurrentProfile(appData.role);
+            const {error}=await supabaseClient.from('profit_allocations').insert({tenant_id:profile.tenant_id,period_start:start,period_end:end,net_profit:profit,growth_amount:ga,emergency_amount:ea,owner_amount:oa,growth_percent:growth,emergency_percent:emergency,owner_percent:owner,status:'approved',created_by:profile.auth_user_id,notes:'Persetujuan alokasi laba melalui Laporan Keuangan ONPOINT'});
             if(error){showToast(error.code==='23505'?'Alokasi periode ini sudah pernah dicatat.':sbError(error,'Alokasi gagal dicatat.').message,'error');return;}
             showToast('Alokasi laba berhasil disetujui dan dicatat.','success');await accountingLoadProfitAllocation();
         }
