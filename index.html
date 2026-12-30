@@ -1276,6 +1276,19 @@
                     </div>
                     <div class="p-3 border-t bg-slate-50 text-[10px] text-slate-500">Untuk Order Reguler, hasil produksi dan upah roster dicatat otomatis saat status diubah menjadi Selesai / Lunas. Data lama tetap dipertahankan.</div>
                 </div>
+                <div class="bg-white rounded-2xl border border-violet-200 overflow-hidden shadow-sm">
+                    <div class="p-4 border-b border-violet-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div><h3 class="font-bold text-violet-900 text-sm">Borongan Sablon per Karyawan</h3><p class="text-[10px] text-slate-500 mt-1">Riwayat hasil sablon Plastisol per order dan pekerja. Total upah mengikuti roster Sablon dan tarif Master HPP.</p></div>
+
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs min-w-[760px]">
+                            <thead class="bg-violet-50 text-violet-900"><tr><th class="p-3">Tanggal</th><th class="p-3">Order</th><th class="p-3">Jenis Aplikasi</th><th class="p-3">Karyawan</th><th class="p-3">Qty Selesai</th><th class="p-3">Tarif / Pcs</th><th class="p-3">Total Upah</th></tr></thead>
+                            <tbody id="sablon-piecework-completion-body"><tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada catatan borongan sablon pada periode ini.</td></tr></tbody>
+                        </table>
+                    </div>
+                    <div class="p-3 border-t bg-violet-50 text-xs font-bold text-violet-900 flex flex-wrap justify-between gap-2"><span id="sablon-piecework-total-qty">Total: 0 pcs</span><span id="sablon-piecework-total-amount">Total Upah: Rp0</span></div>
+                </div>
 <div class="bg-white rounded-2xl border border-violet-200 overflow-hidden shadow-sm">
   <div class="p-4 border-b border-violet-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
     <div><h3 class="font-bold text-violet-900 text-sm">Project Order · Manajemen Jahit</h3><p class="text-[10px] text-slate-500 mt-1">Tarif komponen, pembagian penjahit, hasil jahit bertahap, dan sumber payroll otomatis.</p></div>
@@ -6546,7 +6559,7 @@
             ['Sablon Plastisol', 'Jahit'],
             ['Bordir', 'Jahit']
         ];
-        let pieceworkRates = [], pieceworkCompletions = [], pieceworkEmployees = [], pieceworkPeriods = [], pieceworkActivePeriodId = '';
+        let pieceworkRates = [], pieceworkCompletions = [], sablonPieceworkCompletions = [], pieceworkEmployees = [], pieceworkPeriods = [], pieceworkActivePeriodId = '';
         const pwMissing=e=>e&&(e.code==='42P01'||e.code==='PGRST205');
         const pwEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         function getPieceworkPeriodForDate(dateValue) {
@@ -6635,14 +6648,25 @@ async function loadPieceworkData() {
                     : supabaseClient.from('v_production_piecework_completion_operational')
                         .select('completion_id,order_id,product_ref,application_type,division,employee_id,period_id,qty_completed,completed_at,note,created_at')
                         .eq('period_id', selectedPeriod.period_id).eq('division', 'Jahit').order('completed_at', { ascending: false });
-                var completionResult = await completionQuery;
-                if (completionResult.error) throw sbError(completionResult.error, 'Gagal membaca catatan hasil borongan.');
-                pieceworkCompletions = completionResult.data || [];
+                var sablonCompletionQuery = role === 'owner'
+                    ? supabaseClient.from('production_piecework_completions')
+                        .select('completion_id,order_id,product_ref,application_type,division,employee_id,period_id,qty_completed,rate_per_piece,amount,completed_at,note,created_at')
+                        .eq('period_id', selectedPeriod.period_id).eq('division', 'Sablon').order('completed_at', { ascending: false })
+                    : supabaseClient.from('v_production_piecework_completion_operational')
+                        .select('completion_id,order_id,product_ref,application_type,division,employee_id,period_id,qty_completed,completed_at,note,created_at')
+                        .eq('period_id', selectedPeriod.period_id).eq('division', 'Sablon').order('completed_at', { ascending: false });
+                var completionResults = await Promise.all([completionQuery, sablonCompletionQuery]);
+                if (completionResults[0].error) throw sbError(completionResults[0].error, 'Gagal membaca catatan hasil borongan Jahit.');
+                if (completionResults[1].error) throw sbError(completionResults[1].error, 'Gagal membaca catatan hasil borongan Sablon.');
+                pieceworkCompletions = completionResults[0].data || [];
+                sablonPieceworkCompletions = (completionResults[1].data || []).filter(function(row) { return String(row.application_type || '') === 'Sablon Plastisol'; });
             } else {
                 pieceworkCompletions = [];
+                sablonPieceworkCompletions = [];
             }
             await loadProjectSewingData();
             renderPieceworkCompletions();
+            renderSablonPieceworkCompletions();
         }
         function renderPieceworkCompletions() {
             var body = document.getElementById('piecework-completion-body');
@@ -6667,6 +6691,31 @@ async function loadPieceworkData() {
                     '</tr>';
             }).join('');
         }
+        function renderSablonPieceworkCompletions() {
+            var body = document.getElementById('sablon-piecework-completion-body');
+            if (!body) return;
+            var rows = sablonPieceworkCompletions || [];
+            var employeeMap = new Map((pieceworkEmployees || []).map(function(employee) { return [String(employee.id), employee]; }));
+            var totalQty = rows.reduce(function(sum, row) { return sum + Number(row.qty_completed || 0); }, 0);
+            var totalAmount = rows.reduce(function(sum, row) { return sum + Number(row.amount || (Number(row.qty_completed || 0) * Number(row.rate_per_piece || 0))); }, 0);
+            body.innerHTML = rows.length ? rows.map(function(row) {
+                var employee = employeeMap.get(String(row.employee_id));
+                return '<tr class="border-t">' +
+                    '<td class="p-3 whitespace-nowrap">' + (row.completed_at ? new Date(row.completed_at).toLocaleDateString('id-ID') : '-') + '</td>' +
+                    '<td class="p-3 font-semibold">' + pwEsc(row.order_id || '-') + '</td>' +
+                    '<td class="p-3">' + pwEsc(row.application_type || 'Sablon Plastisol') + '</td>' +
+                    '<td class="p-3">' + pwEsc(employee ? employee.name : row.employee_id) + '</td>' +
+                    '<td class="p-3 font-bold">' + Number(row.qty_completed || 0) + ' pcs</td>' +
+                    '<td class="p-3">' + formatRp(Number(row.rate_per_piece || 0)) + '</td>' +
+                    '<td class="p-3 font-bold">' + formatRp(Number(row.amount || (Number(row.qty_completed || 0) * Number(row.rate_per_piece || 0)))) + '</td>' +
+                    '</tr>';
+            }).join('') : '<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada catatan borongan sablon Plastisol pada periode ini.</td></tr>';
+            var qtyEl = document.getElementById('sablon-piecework-total-qty');
+            var amountEl = document.getElementById('sablon-piecework-total-amount');
+            if (qtyEl) qtyEl.textContent = 'Total: ' + totalQty + ' pcs';
+            if (amountEl) amountEl.textContent = 'Total Upah: ' + formatRp(totalAmount);
+        }
+
         function openPieceworkRateModal() {
             if (String(appData.role || '').toLowerCase() !== 'owner') return showToast('Hanya Owner yang dapat melihat tarif bersama.', 'error');
             var body = document.getElementById('piecework-rates-body');
