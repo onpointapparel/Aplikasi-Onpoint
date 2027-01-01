@@ -7,7 +7,7 @@
   let purchaseRowSeq = 0;
 
   function ownerOnly() {
-    if (String(window.appData?.role || '').toLowerCase() !== 'owner') {
+    if (String(typeof appData !== 'undefined' ? appData.role : '').toLowerCase() !== 'owner') {
       if (typeof showToast === 'function') showToast('Fitur persediaan dan pembelian hanya dapat dikelola Owner.', 'error');
       return false;
     }
@@ -23,7 +23,7 @@
       .order('type').order('name');
     if(error) throw error;
     stocks=data||[];
-    if(window.appData) window.appData.stock=stocks.map(x=>({
+    if(typeof appData !== 'undefined') appData.stock=stocks.map(x=>({
       id:x.stock_id,type:x.type,name:x.name,qty:Number(x.qty||0),unit:x.unit,
       minQty:Number(x.min_qty||0),supplier:x.supplier||'',note:x.note||'',
       averageUnitCost:Number(x.average_unit_cost||0)
