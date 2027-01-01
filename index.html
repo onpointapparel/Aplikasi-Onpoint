@@ -1869,6 +1869,27 @@
         </div>
     </div>
 
+    <!-- MODAL PENETAPAN NILAI STOK AWAL (OWNER) -->
+    <div id="modalOpeningStock" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+            <div class="bg-brand-900 text-white p-4 flex justify-between items-center">
+                <h3 class="font-bold text-sm">Tetapkan Nilai Stok Awal</h3>
+                <button type="button" onclick="closeModal('modalOpeningStock')" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="handleOpeningValuation(event)" class="p-5 space-y-4 text-xs">
+                <input type="hidden" id="opening-stock-id">
+                <div><label class="font-semibold text-slate-600 block mb-1">Bahan</label><div id="opening-stock-name" class="p-3 bg-slate-50 border rounded-lg font-bold text-slate-800"></div></div>
+                <div><label class="font-semibold text-slate-600 block mb-1">Harga per satuan (Rp)</label><input type="number" id="opening-stock-cost" min="1" step="0.01" required class="w-full border p-2.5 rounded-lg font-bold" placeholder="Contoh: 37000"></div>
+                <div><label class="font-semibold text-slate-600 block mb-1">Catatan</label><input type="text" id="opening-stock-note" class="w-full border p-2.5 rounded-lg" value="Penetapan nilai stok awal"></div>
+                <p class="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">Nilai ini hanya dapat ditetapkan satu kali sebelum ada mutasi stok. Masukkan harga per Kg, roll, liter, atau satuan sesuai master stok.</p>
+                <div class="pt-3 flex justify-end gap-2 border-t">
+                    <button type="button" onclick="closeModal('modalOpeningStock')" class="px-3 py-2 bg-slate-200 rounded font-semibold">Batal</button>
+                    <button type="submit" id="opening-stock-submit" class="px-4 py-2 bg-brand-600 text-white rounded font-semibold">Simpan Nilai Awal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- MODAL PRINT SPK & INVOICE DENGAN TAMPILAN LEBIH RAPI -->
     <div id="modalPrint" class="fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center hidden p-4">
         <div class="bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
@@ -2992,6 +3013,7 @@
                     id: x.id || x.stock_id,
                     type: x.type || '', name: x.name || '', qty: Number(x.qty || 0),
                     unit: x.unit || '', minQty: Number(x.minQty || x.min_qty || 0),
+                    average_unit_cost: Number(x.average_unit_cost || 0),
                     supplier: x.supplier || '', note: x.note || ''
                 })) : [];
                 appData.defects = Array.isArray(d.defects) ? d.defects.map(x => ({
@@ -7418,12 +7440,53 @@ async function openPieceworkCompletionModal() {
                         <div class="text-right">
                             <span class="font-extrabold text-sm ${s.qty < 10 ? 'text-rose-600' : 'text-slate-800'}">${s.qty} <span class="text-[10px] font-normal">${s.unit}</span></span>
                             ${s.qty < 10 ? '<span class="text-[9px] text-rose-500 block font-bold"><i class="fa-solid fa-triangle-exclamation"></i> Menipis!</span>' : ''}
+                            <span class="text-[9px] text-slate-500 block">${Number(s.average_unit_cost || 0) > 0 ? 'Rata-rata: ' + formatRp(s.average_unit_cost) + '/' + s.unit : 'Nilai awal belum ditetapkan'}</span>
+                            ${appData.role === 'owner' && Number(s.average_unit_cost || 0) <= 0 && Number(s.qty || 0) > 0 ? '<button type="button" onclick="openOpeningValuationModal(\'' + String(s.id).replace(/'/g, '&#39;') + '\')" class="mt-1 text-[9px] font-bold text-blue-700 hover:underline">Tetapkan nilai awal</button>' : ''}
                         </div>
                     </div>
                 `;
                 if (isKain) fabricContainer.innerHTML += html;
                 else inkContainer.innerHTML += html;
             });
+        }
+
+        function openOpeningValuationModal(stockId) {
+            const stock = (appData.stock || []).find(x => String(x.id) === String(stockId));
+            if (!stock || appData.role !== 'owner') return;
+            document.getElementById('opening-stock-id').value = stock.id;
+            document.getElementById('opening-stock-name').innerText = stock.name + ' · ' + stock.qty + ' ' + stock.unit;
+            document.getElementById('opening-stock-cost').value = '';
+            document.getElementById('opening-stock-note').value = 'Penetapan nilai stok awal';
+            openModal('modalOpeningStock');
+        }
+
+        async function handleOpeningValuation(e) {
+            e.preventDefault();
+            if (appData.role !== 'owner') return showToast('Hanya Owner yang dapat menetapkan nilai stok awal.', 'error');
+            const stockId = document.getElementById('opening-stock-id').value;
+            const cost = Number(document.getElementById('opening-stock-cost').value || 0);
+            const note = document.getElementById('opening-stock-note').value || 'Penetapan nilai stok awal';
+            if (!stockId || !Number.isFinite(cost) || cost <= 0) return showToast('Harga per satuan harus lebih besar dari nol.', 'error');
+            const button = document.getElementById('opening-stock-submit');
+            button.disabled = true;
+            button.textContent = 'Menyimpan...';
+            try {
+                const { data, error } = await supabaseClient.rpc('inventory_set_opening_valuation', {
+                    p_stock_id: stockId, p_unit_cost: cost, p_note: note
+                });
+                if (error) throw sbError(error, 'Nilai stok awal gagal disimpan.');
+                const stock = (appData.stock || []).find(x => String(x.id) === String(stockId));
+                if (stock) stock.average_unit_cost = Number(data?.unit_cost || cost);
+                saveLocalState();
+                closeModal('modalOpeningStock');
+                renderStock();
+                showToast('Nilai stok awal berhasil ditetapkan. Total nilai: ' + formatRp(data?.total_value || 0), 'success');
+            } catch (err) {
+                showToast('Gagal menetapkan nilai stok awal: ' + (err.message || err), 'error');
+            } finally {
+                button.disabled = false;
+                button.textContent = 'Simpan Nilai Awal';
+            }
         }
 
         async function handleSaveStock(e) {
