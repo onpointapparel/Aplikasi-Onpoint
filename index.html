@@ -7705,11 +7705,32 @@ async function openPieceworkCompletionModal() {
             wrap.classList.toggle('hidden', !active);
             const stockSelect = document.getElementById('exp-stock-id');
             if (!active || !stockSelect) return;
-            const { data, error } = await supabaseClient.from('stock').select('stock_id,name,unit').order('name');
+            const { data, error } = await supabaseClient.from('stock')
+                .select('stock_id,name,type,unit,qty')
+                .order('type').order('name');
             if (error) throw sbError(error, 'Master stok gagal dimuat.');
-            stockSelect.innerHTML = '<option value="">Pilih bahan</option>' + (data || []).map(s =>
-                '<option value="' + accountingEsc(s.stock_id) + '" data-unit="' + accountingEsc(s.unit) + '">' + accountingEsc(s.name) + ' (' + accountingEsc(s.unit) + ')</option>'
-            ).join('');
+            const rows = data || [];
+            const groups = [
+                { type:'Kain', label:'Kain & Bahan Kaos' },
+                { type:'Cat', label:'Tinta & Cat Sablon' },
+                { type:'Aksesoris', label:'Aksesoris & Bahan Pendukung' }
+            ];
+            const options = groups.map(group => {
+                const items = rows.filter(s => String(s.type || '').toLowerCase() === group.type.toLowerCase());
+                if (!items.length) return '';
+                return '<optgroup label="' + group.label + '">' + items.map(s =>
+                    '<option value="' + accountingEsc(s.stock_id) + '" data-unit="' + accountingEsc(s.unit || '') + '">' +
+                    accountingEsc(s.name) + ' (' + accountingEsc(s.unit || 'tanpa satuan') + ') · Stok: ' + Number(s.qty || 0) +
+                    '</option>'
+                ).join('') + '</optgroup>';
+            }).join('');
+            const unknown = rows.filter(s => !groups.some(g => String(g.type || '').toLowerCase() === String(s.type || '').toLowerCase()));
+            const unknownOptions = unknown.length ? '<optgroup label="Kategori lainnya">' + unknown.map(s =>
+                '<option value="' + accountingEsc(s.stock_id) + '" data-unit="' + accountingEsc(s.unit || '') + '">' +
+                accountingEsc(s.name) + ' (' + accountingEsc(s.unit || 'tanpa satuan') + ')</option>'
+            ).join('') + '</optgroup>' : '';
+            stockSelect.innerHTML = '<option value="">' + (rows.length ? 'Pilih bahan dari master stok' : 'Master stok belum memiliki bahan. Tambahkan melalui menu Stok & PO.') + '</option>' + options + unknownOptions;
+            stockSelect.disabled = rows.length === 0;
         }
 
         document.getElementById('exp-category')?.addEventListener('change', async () => {
