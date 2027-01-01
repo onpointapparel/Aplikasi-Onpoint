@@ -1084,11 +1084,22 @@
                     <!-- SECTION STOK CAT & TINTA -->
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                         <div class="p-4 bg-slate-900 text-white font-bold text-sm flex items-center justify-between">
-                            <span class="flex items-center gap-2"><i class="fa-solid fa-paint-roller text-purple-400"></i> Tinta, Cat Sablon & Aksesoris</span>
-                            <button onclick="openAddStockModal('Cat')" class="text-xs bg-purple-600 hover:bg-purple-700 px-2.5 py-1 rounded font-normal">+ Tambah Cat</button>
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-paint-roller text-purple-400"></i> Tinta & Cat Sablon</span>
+                            <button onclick="openAddStockModal('Cat')" class="text-xs bg-purple-600 hover:bg-purple-700 px-2.5 py-1 rounded font-normal">+ Tambah Cat / Tinta</button>
                         </div>
                         <div class="p-4 space-y-3" id="ink-stock-list">
                             <!-- Dynamic Ink Stock -->
+                        </div>
+                    </div>
+
+                    <!-- SECTION AKSESORIS & BAHAN PENDUKUNG -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden lg:col-span-2">
+                        <div class="p-4 bg-slate-900 text-white font-bold text-sm flex items-center justify-between">
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-boxes-stacked text-amber-400"></i> Aksesoris & Bahan Pendukung</span>
+                            <button onclick="openAddStockModal('Aksesoris')" class="text-xs bg-amber-600 hover:bg-amber-700 px-2.5 py-1 rounded font-normal">+ Tambah Aksesoris / Plastik</button>
+                        </div>
+                        <div class="p-4 space-y-3" id="accessory-stock-list">
+                            <!-- Dynamic Accessory Stock -->
                         </div>
                     </div>
                 </div>
@@ -1789,6 +1800,24 @@
                 <div>
                     <label class="font-semibold text-slate-600">Keterangan Pengeluaran</label>
                     <input type="text" id="exp-desc" required placeholder="misal: Beli tinta Plastisol White 5kg Toko Subur" class="w-full border p-2 rounded mt-1">
+                </div>
+                <div id="exp-inventory-fields" class="hidden rounded-lg border border-emerald-200 bg-emerald-50 p-3 space-y-2">
+                    <p class="font-bold text-emerald-800">Detail pembelian persediaan</p>
+                    <label class="block font-semibold text-slate-600">Bahan dari master stok
+                        <select id="exp-stock-id" class="w-full border p-2 rounded mt-1 bg-white"><option value="">Pilih bahan</option></select>
+                    </label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="font-semibold text-slate-600">Jumlah
+                            <input id="exp-stock-qty" type="number" min="0.001" step="0.001" class="w-full border p-2 rounded mt-1 bg-white">
+                        </label>
+                        <label class="font-semibold text-slate-600">Satuan
+                            <input id="exp-stock-unit" readonly class="w-full border p-2 rounded mt-1 bg-slate-100">
+                        </label>
+                    </div>
+                    <label class="block font-semibold text-slate-600">Harga per satuan (Rp)
+                        <input id="exp-stock-unit-cost" type="number" min="0" step="0.01" class="w-full border p-2 rounded mt-1 bg-white">
+                    </label>
+                    <p class="text-[10px] text-emerald-700">Nominal pengeluaran akan dihitung dari jumlah × harga satuan.</p>
                 </div>
                 <div>
                     <label class="font-semibold text-slate-600">Nominal (Rp)</label>
@@ -7375,6 +7404,7 @@ async function openPieceworkCompletionModal() {
             const labelName = document.getElementById('stk-label-name');
             const unitInput = document.getElementById('stk-unit');
             const submitBtn = document.getElementById('stk-submit-btn');
+            const nameInput = document.getElementById('stk-name');
 
             typeInput.value = category;
             if (category === 'Kain') {
@@ -7382,14 +7412,21 @@ async function openPieceworkCompletionModal() {
                 headerEl.className = "bg-brand-900 text-white p-4 flex justify-between items-center";
                 labelName.innerText = "Jenis Kain / Warna & Roll";
                 unitInput.value = "Kg";
-                document.getElementById('stk-name').placeholder = "misal: Cotton Combed 30s Hitam";
+                nameInput.placeholder = "misal: Cotton Combed 30s Hitam";
                 submitBtn.className = "px-4 py-2 bg-brand-600 text-white rounded font-semibold w-full";
+            } else if (category === 'Aksesoris') {
+                titleEl.innerHTML = `<i class="fa-solid fa-boxes-stacked mr-2"></i> Input Stok Aksesoris / Plastik`;
+                headerEl.className = "bg-amber-900 text-white p-4 flex justify-between items-center";
+                labelName.innerText = "Nama Aksesoris / Bahan Pendukung";
+                unitInput.value = "Pcs";
+                nameInput.placeholder = "misal: Plastik packing kaos";
+                submitBtn.className = "px-4 py-2 bg-amber-600 text-white rounded font-semibold w-full";
             } else {
-                titleEl.innerHTML = `<i class="fa-solid fa-paint-roller mr-2"></i> Input Stok Cat/Tinta`;
+                titleEl.innerHTML = `<i class="fa-solid fa-paint-roller mr-2"></i> Input Stok Cat / Tinta`;
                 headerEl.className = "bg-purple-900 text-white p-4 flex justify-between items-center";
                 labelName.innerText = "Nama Cat / Tinta & Warna";
                 unitInput.value = "Kg";
-                document.getElementById('stk-name').placeholder = "misal: Plastisol Super White";
+                nameInput.placeholder = "misal: Plastisol Super White";
                 submitBtn.className = "px-4 py-2 bg-purple-600 text-white rounded font-semibold w-full";
             }
             openModal('modalStock');
@@ -7398,17 +7435,19 @@ async function openPieceworkCompletionModal() {
         function renderStock() {
             const fabricContainer = document.getElementById('fabric-stock-list');
             const inkContainer = document.getElementById('ink-stock-list');
-            if (!fabricContainer || !inkContainer) return;
+            const accessoryContainer = document.getElementById('accessory-stock-list');
+            if (!fabricContainer || !inkContainer || !accessoryContainer) return;
 
-            fabricContainer.innerHTML = ''; inkContainer.innerHTML = '';
+            fabricContainer.innerHTML = ''; inkContainer.innerHTML = ''; accessoryContainer.innerHTML = '';
 
             appData.stock.forEach(s => {
-                const isKain = (s.type === 'Kain');
+                const isKain = s.type === 'Kain';
+                const isAccessory = s.type === 'Aksesoris';
                 const html = `
                     <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-200 hover:border-slate-300 transition">
                         <div class="flex items-center space-x-3">
-                            <div class="w-8 h-8 ${isKain ? 'bg-sky-100 text-sky-600' : 'bg-purple-100 text-purple-600'} rounded-lg flex items-center justify-center font-bold text-xs">
-                                <i class="fa-solid ${isKain ? 'fa-scroll' : 'fa-paint-roller'}"></i>
+                            <div class="w-8 h-8 ${isKain ? 'bg-sky-100 text-sky-600' : isAccessory ? 'bg-amber-100 text-amber-700' : 'bg-purple-100 text-purple-600'} rounded-lg flex items-center justify-center font-bold text-xs">
+                                <i class="fa-solid ${isKain ? 'fa-scroll' : isAccessory ? 'fa-boxes-stacked' : 'fa-paint-roller'}"></i>
                             </div>
                             <div>
                                 <span class="font-bold text-xs text-slate-800 block">${s.name}</span>
@@ -7416,12 +7455,13 @@ async function openPieceworkCompletionModal() {
                             </div>
                         </div>
                         <div class="text-right">
-                            <span class="font-extrabold text-sm ${s.qty < 10 ? 'text-rose-600' : 'text-slate-800'}">${s.qty} <span class="text-[10px] font-normal">${s.unit}</span></span>
-                            ${s.qty < 10 ? '<span class="text-[9px] text-rose-500 block font-bold"><i class="fa-solid fa-triangle-exclamation"></i> Menipis!</span>' : ''}
+                            <span class="font-extrabold text-sm ${Number(s.qty) < 10 ? 'text-rose-600' : 'text-slate-800'}">${s.qty} <span class="text-[10px] font-normal">${s.unit}</span></span>
+                            ${Number(s.qty) < 10 ? '<span class="text-[9px] text-rose-500 block font-bold"><i class="fa-solid fa-triangle-exclamation"></i> Menipis!</span>' : ''}
                         </div>
                     </div>
                 `;
                 if (isKain) fabricContainer.innerHTML += html;
+                else if (isAccessory) accessoryContainer.innerHTML += html;
                 else inkContainer.innerHTML += html;
             });
         }
@@ -7645,30 +7685,117 @@ async function openPieceworkCompletionModal() {
                     document.getElementById('exp-payment-method').value = exp.paymentMethod || 'Cash / Tunai';
                     document.getElementById('exp-submit-btn').innerText = 'Simpan Perubahan';
                 }
+                await refreshExpenseInventoryFields();
                 openModal('modalExpense');
             } catch (err) {
                 showToast(err.message, 'error');
             }
         }
 
+        function isInventoryExpenseCategory(categoryId) {
+            const category = expenseCategories.find(x => String(x.category_id) === String(categoryId));
+            const account = category && expenseCategoryAccounts.find(x => x.account_id === category.debit_account_id);
+            return account?.account_code === '1310';
+        }
+
+        async function refreshExpenseInventoryFields() {
+            const wrap = document.getElementById('exp-inventory-fields');
+            const active = isInventoryExpenseCategory(document.getElementById('exp-category')?.value);
+            if (!wrap) return;
+            wrap.classList.toggle('hidden', !active);
+            const stockSelect = document.getElementById('exp-stock-id');
+            if (!active || !stockSelect) return;
+            const { data, error } = await supabaseClient.from('stock')
+                .select('stock_id,name,type,unit,qty')
+                .order('type').order('name');
+            if (error) throw sbError(error, 'Master stok gagal dimuat.');
+            const rows = data || [];
+            const groups = [
+                { type:'Kain', label:'Kain & Bahan Kaos' },
+                { type:'Cat', label:'Tinta & Cat Sablon' },
+                { type:'Aksesoris', label:'Aksesoris & Bahan Pendukung' }
+            ];
+            const options = groups.map(group => {
+                const items = rows.filter(s => String(s.type || '').toLowerCase() === group.type.toLowerCase());
+                if (!items.length) return '';
+                return '<optgroup label="' + group.label + '">' + items.map(s =>
+                    '<option value="' + accountingEsc(s.stock_id) + '" data-unit="' + accountingEsc(s.unit || '') + '">' +
+                    accountingEsc(s.name) + ' (' + accountingEsc(s.unit || 'tanpa satuan') + ') · Stok: ' + Number(s.qty || 0) +
+                    '</option>'
+                ).join('') + '</optgroup>';
+            }).join('');
+            const unknown = rows.filter(s => !groups.some(g => String(g.type || '').toLowerCase() === String(s.type || '').toLowerCase()));
+            const unknownOptions = unknown.length ? '<optgroup label="Kategori lainnya">' + unknown.map(s =>
+                '<option value="' + accountingEsc(s.stock_id) + '" data-unit="' + accountingEsc(s.unit || '') + '">' +
+                accountingEsc(s.name) + ' (' + accountingEsc(s.unit || 'tanpa satuan') + ')</option>'
+            ).join('') + '</optgroup>' : '';
+            stockSelect.innerHTML = '<option value="">' + (rows.length ? 'Pilih bahan dari master stok' : 'Master stok belum memiliki bahan. Tambahkan melalui menu Stok & PO.') + '</option>' + options + unknownOptions;
+            stockSelect.disabled = rows.length === 0;
+        }
+
+        document.getElementById('exp-category')?.addEventListener('change', async () => {
+            try { await refreshExpenseInventoryFields(); } catch (err) { showToast(err.message, 'error'); }
+        });
+        document.getElementById('exp-stock-id')?.addEventListener('change', event => {
+            const unit = event.target.selectedOptions[0]?.dataset.unit || '';
+            document.getElementById('exp-stock-unit').value = unit;
+        });
+        document.getElementById('exp-stock-qty')?.addEventListener('input', () => {
+            const q = Number(document.getElementById('exp-stock-qty').value || 0);
+            const p = Number(document.getElementById('exp-stock-unit-cost').value || 0);
+            document.getElementById('exp-amount').value = q > 0 && p >= 0 ? Math.round(q * p) : '';
+        });
+        document.getElementById('exp-stock-unit-cost')?.addEventListener('input', () => {
+            const q = Number(document.getElementById('exp-stock-qty').value || 0);
+            const p = Number(document.getElementById('exp-stock-unit-cost').value || 0);
+            document.getElementById('exp-amount').value = q > 0 && p >= 0 ? Math.round(q * p) : '';
+        });
+
         async function handleSaveExpense(e) {
             e.preventDefault();
             const existingId = document.getElementById('exp-id').value;
             const existing = existingId ? appData.expenses.find(x => String(x.id) === String(existingId)) : null;
+            const categoryId = document.getElementById('exp-category').value;
+            const inventoryPurchase = isInventoryExpenseCategory(categoryId);
+            if (inventoryPurchase && existing) {
+                showToast('Edit pembelian persediaan belum didukung. Gunakan transaksi koreksi agar kartu stok tetap akurat.', 'error');
+                return;
+            }
+            const amount = Number(document.getElementById('exp-amount').value);
             const exp = {
                 ...(existing || {}),
                 id: existingId || ('EXP-' + Date.now()),
                 date: existing?.date || new Date().toISOString().split('T')[0],
-                categoryId: document.getElementById('exp-category').value,
+                categoryId,
                 category: document.getElementById('exp-category').selectedOptions[0]?.textContent || '',
                 desc: document.getElementById('exp-desc').value.trim(),
-                amount: Number(document.getElementById('exp-amount').value),
+                amount,
                 paymentMethod: document.getElementById('exp-payment-method').value,
                 createdBy: existing?.createdBy || appData.role.toUpperCase(),
                 status: existing?.status || 'Approved'
             };
             try {
-                await saveExpenseToCloud(exp);
+                if (inventoryPurchase) {
+                    const stockId = document.getElementById('exp-stock-id').value;
+                    const quantity = Number(document.getElementById('exp-stock-qty').value);
+                    const unit = document.getElementById('exp-stock-unit').value;
+                    const unitCost = Number(document.getElementById('exp-stock-unit-cost').value);
+                    if (!stockId || !Number.isFinite(quantity) || quantity <= 0 || !unit || !Number.isFinite(unitCost) || unitCost < 0 || Math.round(quantity * unitCost) !== Math.round(amount)) {
+                        throw new Error('Lengkapi bahan, jumlah, satuan, dan harga. Nominal harus sama dengan jumlah × harga satuan.');
+                    }
+                    const { data: userData, error: userError } = await supabaseClient.auth.getUser();
+                    if (userError || !userData?.user?.id) throw new Error('Sesi pengguna tidak valid. Silakan login ulang.');
+                    const { data, error } = await supabaseClient.rpc('financial_save_expense_with_inventory', {
+                        p_expense_id: exp.id, p_expense_date: exp.date, p_category_id: categoryId,
+                        p_description: exp.desc, p_amount: amount, p_payment_method: exp.paymentMethod,
+                        p_created_by: exp.createdBy, p_stock_id: stockId, p_quantity: quantity,
+                        p_unit: unit, p_unit_cost: unitCost
+                    });
+                    if (error) throw sbError(error, 'Pembelian persediaan gagal disimpan.');
+                    if (!data) throw new Error('Database tidak mengonfirmasi pembelian persediaan.');
+                } else {
+                    await saveExpenseToCloud(exp);
+                }
                 if (existing) appData.expenses = appData.expenses.map(x => String(x.id) === String(existingId) ? exp : x);
                 else appData.expenses.unshift(exp);
                 saveLocalState();
@@ -7677,7 +7804,7 @@ async function openPieceworkCompletionModal() {
                 closeModal('modalExpense');
                 showToast(existing ? 'Pengeluaran berhasil diperbarui!' : 'Pengeluaran berhasil dicatat!', 'success');
             } catch (err) {
-                showToast('Pengeluaran gagal disimpan ke cloud: ' + err.message, 'error');
+                showToast('Pengeluaran gagal disimpan: ' + err.message, 'error');
             }
         }
 
