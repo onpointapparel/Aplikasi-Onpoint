@@ -696,6 +696,16 @@
                                 <p id="ord-kain-master-hint" class="mt-1 text-[10px] text-slate-500">Pilihan bahan terhubung ke Pengaturan HPP → Master Harga Bahan.</p>
                             </div>
 
+                            <div id="ord-customer-material-group-wrap">
+                                <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Kelompok Bahan untuk Upah Jahit</label>
+                                <select id="ord-customer-material-group" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm">
+                                    <option value="">Pilih jika ada proses jahit</option>
+                                    <option value="Cotton">Cotton</option>
+                                    <option value="Poliester">Poliester</option>
+                                    <option value="Jersey">Jersey</option>
+                                </select>
+                                <p class="mt-1 text-[10px] text-slate-500">Khusus bahan/kaos pelanggan. Tidak menambah biaya kain, hanya menentukan tarif upah jahit.</p>
+                            </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Tanggal Deadline <span class="text-red-500">*</span></label>
                                 <input type="date" id="ord-deadline" required class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
@@ -4995,7 +5005,7 @@
                     printProcess: document.getElementById('ord-print-process')?.value || oldOrder?.printProcess || 'INTERNAL',
                     sewingProcess: document.getElementById('ord-sewing-process')?.value || oldOrder?.sewingProcess || 'INTERNAL',
                     vendorCostTotal: 0,
-                    materialGroupSnapshot: null,
+                    materialGroupSnapshot: document.getElementById('ord-customer-material-group')?.value || oldOrder?.materialGroupSnapshot || null,
                     fabricPricePerKgSnapshot: 0,
                     fabricWastePercentSnapshot: 0
                 };
