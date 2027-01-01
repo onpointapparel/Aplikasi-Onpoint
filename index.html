@@ -2624,7 +2624,7 @@
 
                 const [existingOrderResult, existingItemsResult] = await Promise.all([
                     supabaseClient.from('orders')
-                         .select('order_id,order_type,material_id,fabric_source,vendor_process,vendor_cost_total,internal_sewing,internal_printing,kain,sablon,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot,total_hpp,hpp_fabric,hpp_print,hpp_sew,hpp_pack')
+                         .select('order_id,order_type,material_id,fabric_source,vendor_process,vendor_cost_total,sewing_process,internal_sewing,internal_printing,kain,sablon,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot,total_hpp,hpp_fabric,hpp_print,hpp_sew,hpp_pack')
                         .eq('order_id', orderId).maybeSingle(),
                     supabaseClient.from('order_items')
                         .select('item_id,category,size,sleeve,qty,price,bonus,dtf_designs')
@@ -2692,7 +2692,7 @@
                 if (!data?.ok || data.order_id !== orderId) throw new Error('Verifikasi hasil penyimpanan order gagal.');
                 // Read-after-write: never report success unless the saved order and all submitted items exist in this same database.
                 const [{ data: savedOrder, error: verifyOrderError }, { data: savedItems, error: verifyItemsError }] = await Promise.all([
-                    supabaseClient.from('orders').select('order_id,tenant_id,customer,fabric_source,vendor_process,vendor_cost_total,internal_sewing,internal_printing,created_at,updated_at').eq('order_id', orderId).maybeSingle(),
+                    supabaseClient.from('orders').select('order_id,tenant_id,customer,fabric_source,vendor_process,vendor_cost_total,sewing_process,internal_sewing,internal_printing,created_at,updated_at').eq('order_id', orderId).maybeSingle(),
                     supabaseClient.from('order_items').select('item_id').eq('order_id', orderId)
                 ]);
                 if (verifyOrderError) throw sbError(verifyOrderError, 'Order tersimpan tetapi verifikasi database gagal.');
@@ -5545,7 +5545,7 @@
             // Always refresh vendor/HPP fields from the authoritative database row before opening Edit.
             const { data: freshOrder, error: freshOrderError } = await supabaseClient
                 .from('orders')
-                .select('order_id,fabric_source,vendor_process,vendor_cost_total,internal_sewing,internal_printing,material_id,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot')
+                .select('order_id,fabric_source,vendor_process,vendor_cost_total,sewing_process,internal_sewing,internal_printing,material_id,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot')
                 .eq('order_id', String(id))
                 .maybeSingle();
             if (freshOrderError) {
