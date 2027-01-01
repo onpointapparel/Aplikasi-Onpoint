@@ -679,6 +679,7 @@
                                     <select id="ord-sewing-process" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm">
                                         <option value="INTERNAL">Jahit oleh Penjahit Onpoint</option>
                                         <option value="VENDOR">Jahit oleh Vendor</option>
+                                        <option value="NONE">Tidak ada proses jahit (Sablon saja)</option>
                                     </select>
                                 </div>
                             </div>
@@ -4983,7 +4984,20 @@
             const value = select?.value || '';
             const source = document.getElementById('ord-fabric-source')?.value || oldOrder?.fabricSource || 'ONPOINT';
             if (value === ORDER_NO_FABRIC_VALUE) {
-                throw new Error('Pilih jenis bahan kain (Cotton, Polyester, Jersey, Milano, Emboss, atau lainnya). Sumber bahan tidak menggantikan jenis bahan.');
+                if (source !== 'BAWA_SENDIRI') {
+                    throw new Error('Pilihan Tanpa Kain hanya dapat digunakan jika sumber bahan adalah Bawa Sendiri (Pelanggan).');
+                }
+                return {
+                    materialId: null,
+                    kain: 'Tanpa Kain (Bawa Sendiri)',
+                    fabricSource: 'BAWA_SENDIRI',
+                    printProcess: document.getElementById('ord-print-process')?.value || oldOrder?.printProcess || 'INTERNAL',
+                    sewingProcess: document.getElementById('ord-sewing-process')?.value || oldOrder?.sewingProcess || 'INTERNAL',
+                    vendorCostTotal: 0,
+                    materialGroupSnapshot: null,
+                    fabricPricePerKgSnapshot: 0,
+                    fabricWastePercentSnapshot: 0
+                };
             }
             const selected = orderMaterialMaster.find(m => String(m.material_id) === String(value));
             if (selected) {
