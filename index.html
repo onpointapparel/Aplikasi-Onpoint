@@ -1084,11 +1084,22 @@
                     <!-- SECTION STOK CAT & TINTA -->
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                         <div class="p-4 bg-slate-900 text-white font-bold text-sm flex items-center justify-between">
-                            <span class="flex items-center gap-2"><i class="fa-solid fa-paint-roller text-purple-400"></i> Tinta, Cat Sablon & Aksesoris</span>
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-paint-roller text-purple-400"></i> Tinta & Cat Sablon</span>
                             <button onclick="openAddStockModal('Cat')" class="text-xs bg-purple-600 hover:bg-purple-700 px-2.5 py-1 rounded font-normal">+ Tambah Cat</button>
                         </div>
                         <div class="p-4 space-y-3" id="ink-stock-list">
                             <!-- Dynamic Ink Stock -->
+                        </div>
+                    </div>
+
+                    <!-- SECTION STOK AKSESORIS & PACKAGING -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="p-4 bg-slate-900 text-white font-bold text-sm flex items-center justify-between">
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-box text-amber-400"></i> Plastik Packaging & Aksesoris</span>
+                            <button onclick="openAddStockModal('Aksesoris')" class="text-xs bg-amber-600 hover:bg-amber-700 px-2.5 py-1 rounded font-normal">+ Tambah Aksesoris</button>
+                        </div>
+                        <div class="p-4 space-y-3" id="accessory-stock-list">
+                            <!-- Dynamic Accessory Stock -->
                         </div>
                     </div>
                 </div>
@@ -7419,6 +7430,13 @@ async function openPieceworkCompletionModal() {
                 unitInput.value = "Kg";
                 document.getElementById('stk-name').placeholder = "misal: Cotton Combed 30s Hitam";
                 submitBtn.className = "px-4 py-2 bg-brand-600 text-white rounded font-semibold w-full";
+            } else if (category === 'Aksesoris') {
+                titleEl.innerHTML = `<i class="fa-solid fa-box mr-2"></i> Input Stok Plastik Packaging / Aksesoris`;
+                headerEl.className = "bg-amber-700 text-white p-4 flex justify-between items-center";
+                labelName.innerText = "Nama Plastik Packaging / Aksesoris";
+                unitInput.value = "Pcs";
+                document.getElementById('stk-name').placeholder = "misal: Plastik Packing, Plastik Kresek";
+                submitBtn.className = "px-4 py-2 bg-amber-600 text-white rounded font-semibold w-full";
             } else {
                 titleEl.innerHTML = `<i class="fa-solid fa-paint-roller mr-2"></i> Input Stok Cat/Tinta`;
                 headerEl.className = "bg-purple-900 text-white p-4 flex justify-between items-center";
@@ -7433,17 +7451,19 @@ async function openPieceworkCompletionModal() {
         function renderStock() {
             const fabricContainer = document.getElementById('fabric-stock-list');
             const inkContainer = document.getElementById('ink-stock-list');
-            if (!fabricContainer || !inkContainer) return;
+            const accessoryContainer = document.getElementById('accessory-stock-list');
+            if (!fabricContainer || !inkContainer || !accessoryContainer) return;
 
-            fabricContainer.innerHTML = ''; inkContainer.innerHTML = '';
+            fabricContainer.innerHTML = ''; inkContainer.innerHTML = ''; accessoryContainer.innerHTML = '';
 
             appData.stock.forEach(s => {
                 const isKain = (s.type === 'Kain');
+                const isAccessory = (s.type === 'Aksesoris');
                 const html = `
                     <div class="flex justify-between items-center p-3 bg-slate-50 rounded-xl border border-slate-200 hover:border-slate-300 transition">
                         <div class="flex items-center space-x-3">
-                            <div class="w-8 h-8 ${isKain ? 'bg-sky-100 text-sky-600' : 'bg-purple-100 text-purple-600'} rounded-lg flex items-center justify-center font-bold text-xs">
-                                <i class="fa-solid ${isKain ? 'fa-scroll' : 'fa-paint-roller'}"></i>
+                            <div class="w-8 h-8 ${isKain ? 'bg-sky-100 text-sky-600' : (isAccessory ? 'bg-amber-100 text-amber-700' : 'bg-purple-100 text-purple-600')} rounded-lg flex items-center justify-center font-bold text-xs">
+                                <i class="fa-solid ${isKain ? 'fa-scroll' : (isAccessory ? 'fa-box' : 'fa-paint-roller')}"></i>
                             </div>
                             <div>
                                 <span class="font-bold text-xs text-slate-800 block">${s.name}</span>
@@ -7459,6 +7479,7 @@ async function openPieceworkCompletionModal() {
                     </div>
                 `;
                 if (isKain) fabricContainer.innerHTML += html;
+                else if (isAccessory) accessoryContainer.innerHTML += html;
                 else inkContainer.innerHTML += html;
             });
         }
