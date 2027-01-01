@@ -679,6 +679,7 @@
                                     <select id="ord-sewing-process" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm">
                                         <option value="INTERNAL">Jahit oleh Penjahit Onpoint</option>
                                         <option value="VENDOR">Jahit oleh Vendor</option>
+                                        <option value="NONE">Tidak ada proses jahit (Sablon saja)</option>
                                     </select>
                                 </div>
                             </div>
@@ -695,6 +696,16 @@
                                 <p id="ord-kain-master-hint" class="mt-1 text-[10px] text-slate-500">Pilihan bahan terhubung ke Pengaturan HPP → Master Harga Bahan.</p>
                             </div>
 
+                            <div id="ord-customer-material-group-wrap">
+                                <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Kelompok Bahan untuk Upah Jahit</label>
+                                <select id="ord-customer-material-group" class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm">
+                                    <option value="">Pilih jika ada proses jahit</option>
+                                    <option value="Cotton">Cotton</option>
+                                    <option value="Poliester">Poliester</option>
+                                    <option value="Jersey">Jersey</option>
+                                </select>
+                                <p class="mt-1 text-[10px] text-slate-500">Khusus bahan/kaos pelanggan. Tidak menambah biaya kain, hanya menentukan tarif upah jahit.</p>
+                            </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 uppercase mb-2">Tanggal Deadline <span class="text-red-500">*</span></label>
                                 <input type="date" id="ord-deadline" required class="w-full bg-slate-50 border border-slate-300 rounded-xl p-3 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
@@ -2243,7 +2254,7 @@
                 materialId: o.material_id || null,
                 fabricSource: o.fabric_source || 'ONPOINT',
                 printProcess: o.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (o.vendor_process === 'NONE' || o.internal_printing === false ? 'NONE' : 'INTERNAL'),
-                sewingProcess: o.internal_sewing === false ? 'VENDOR' : 'INTERNAL',
+                sewingProcess: o.sewing_process || (o.internal_sewing === false ? 'VENDOR' : 'INTERNAL'),
                 vendorCostTotal: Number(o.vendor_cost_total || 0),
                 materialGroupSnapshot: o.material_group_snapshot || null,
                 fabricPricePerKgSnapshot: o.fabric_price_per_kg_snapshot == null ? null : Number(o.fabric_price_per_kg_snapshot),
@@ -2415,6 +2426,7 @@
                 fabric_source: o.fabricSource || o.fabric_source || 'ONPOINT',
                 vendor_process: (o.printProcess || o.print_process) === 'VENDOR_SUBLIMATION' ? 'SUBLIMATION' : ((o.printProcess || o.print_process) === 'NONE' ? 'NONE' : null),
                 vendor_cost_total: Number(o.vendorCostTotal ?? o.vendor_cost_total ?? 0),
+                sewing_process: (o.sewingProcess || o.sewing_process || 'INTERNAL'),
                 internal_sewing: (o.sewingProcess || o.sewing_process || 'INTERNAL') === 'INTERNAL',
                 internal_printing: (o.printProcess || o.print_process || 'INTERNAL') === 'INTERNAL',
                 material_group_snapshot: o.materialGroupSnapshot ?? o.material_group_snapshot ?? null,
@@ -2622,7 +2634,7 @@
 
                 const [existingOrderResult, existingItemsResult] = await Promise.all([
                     supabaseClient.from('orders')
-                         .select('order_id,order_type,material_id,fabric_source,vendor_process,vendor_cost_total,internal_sewing,internal_printing,kain,sablon,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot,total_hpp,hpp_fabric,hpp_print,hpp_sew,hpp_pack')
+                         .select('order_id,order_type,material_id,fabric_source,vendor_process,vendor_cost_total,sewing_process,internal_sewing,internal_printing,kain,sablon,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot,total_hpp,hpp_fabric,hpp_print,hpp_sew,hpp_pack')
                         .eq('order_id', orderId).maybeSingle(),
                     supabaseClient.from('order_items')
                         .select('item_id,category,size,sleeve,qty,price,bonus,dtf_designs')
@@ -2635,7 +2647,7 @@
                 const existingItems = existingItemsResult.data || [];
                 const sameValue = (a,b) => String(a ?? '') === String(b ?? '');
                 const orderHppFields = [
-                    ['material_id','materialId'],['fabric_source','fabricSource'],['vendor_process','vendorProcess'],['vendor_cost_total','vendorCostTotal'],['internal_sewing','internalSewing'],['internal_printing','internalPrinting'],['kain','kain'],['sablon','sablon'],
+                    ['material_id','materialId'],['fabric_source','fabricSource'],['vendor_process','vendorProcess'],['vendor_cost_total','vendorCostTotal'],['sewing_process','sewingProcess'],['internal_printing','internalPrinting'],['internal_sewing','internalSewing'],['kain','kain'],['sablon','sablon'],
                     ['material_group_snapshot','materialGroupSnapshot'],
                     ['fabric_price_per_kg_snapshot','fabricPricePerKgSnapshot'],
                     ['fabric_waste_percent_snapshot','fabricWastePercentSnapshot']
@@ -2690,7 +2702,7 @@
                 if (!data?.ok || data.order_id !== orderId) throw new Error('Verifikasi hasil penyimpanan order gagal.');
                 // Read-after-write: never report success unless the saved order and all submitted items exist in this same database.
                 const [{ data: savedOrder, error: verifyOrderError }, { data: savedItems, error: verifyItemsError }] = await Promise.all([
-                    supabaseClient.from('orders').select('order_id,tenant_id,customer,fabric_source,vendor_process,vendor_cost_total,internal_sewing,internal_printing,created_at,updated_at').eq('order_id', orderId).maybeSingle(),
+                    supabaseClient.from('orders').select('order_id,tenant_id,customer,fabric_source,vendor_process,vendor_cost_total,sewing_process,internal_sewing,internal_printing,created_at,updated_at').eq('order_id', orderId).maybeSingle(),
                     supabaseClient.from('order_items').select('item_id').eq('order_id', orderId)
                 ]);
                 if (verifyOrderError) throw sbError(verifyOrderError, 'Order tersimpan tetapi verifikasi database gagal.');
@@ -2703,7 +2715,8 @@
                     Number(savedOrder.vendor_cost_total ?? 0) !== Number(incomingRow.vendor_cost_total ?? 0) ||
                     (savedOrder.vendor_process || null) !== expectedVendorProcess ||
                     Boolean(savedOrder.internal_printing) !== expectedInternalPrinting ||
-                    Boolean(savedOrder.internal_sewing) !== expectedInternalSewing) {
+                    Boolean(savedOrder.internal_sewing) !== expectedInternalSewing ||
+                    String(savedOrder.sewing_process || (savedOrder.internal_sewing === false ? 'VENDOR' : 'INTERNAL')) !== String(incomingRow.sewing_process || 'INTERNAL')) {
                     throw new Error('Verifikasi penyimpanan produksi gagal. Sumber bahan, biaya vendor, proses sablon, atau proses jahit di database berbeda dari form. Order belum boleh dinyatakan berhasil. Silakan periksa kembali pilihan produksi.');
                 }
                 if ((savedItems || []).length !== itemRows.length) throw new Error(`Verifikasi item gagal: database menyimpan ${(savedItems || []).length} dari ${itemRows.length} item.`);
@@ -4865,6 +4878,8 @@
 
         function resetOrderForm() {
             document.getElementById('form-new-order').reset();
+            const customerMaterialGroup = document.getElementById('ord-customer-material-group');
+            if (customerMaterialGroup) customerMaterialGroup.value = '';
             const dpInput = document.getElementById('ord-dp');
             const dpEditNote = document.getElementById('ord-dp-edit-note');
             if (dpInput) {
@@ -4983,7 +4998,20 @@
             const value = select?.value || '';
             const source = document.getElementById('ord-fabric-source')?.value || oldOrder?.fabricSource || 'ONPOINT';
             if (value === ORDER_NO_FABRIC_VALUE) {
-                throw new Error('Pilih jenis bahan kain (Cotton, Polyester, Jersey, Milano, Emboss, atau lainnya). Sumber bahan tidak menggantikan jenis bahan.');
+                if (source !== 'BAWA_SENDIRI') {
+                    throw new Error('Pilihan Tanpa Kain hanya dapat digunakan jika sumber bahan adalah Bawa Sendiri (Pelanggan).');
+                }
+                return {
+                    materialId: null,
+                    kain: 'Tanpa Kain (Bawa Sendiri)',
+                    fabricSource: 'BAWA_SENDIRI',
+                    printProcess: document.getElementById('ord-print-process')?.value || oldOrder?.printProcess || 'INTERNAL',
+                    sewingProcess: document.getElementById('ord-sewing-process')?.value || oldOrder?.sewingProcess || 'INTERNAL',
+                    vendorCostTotal: 0,
+                    materialGroupSnapshot: document.getElementById('ord-customer-material-group')?.value || oldOrder?.materialGroupSnapshot || null,
+                    fabricPricePerKgSnapshot: 0,
+                    fabricWastePercentSnapshot: 0
+                };
             }
             const selected = orderMaterialMaster.find(m => String(m.material_id) === String(value));
             if (selected) {
@@ -5530,7 +5558,7 @@
             // Always refresh vendor/HPP fields from the authoritative database row before opening Edit.
             const { data: freshOrder, error: freshOrderError } = await supabaseClient
                 .from('orders')
-                .select('order_id,fabric_source,vendor_process,vendor_cost_total,internal_sewing,internal_printing,material_id,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot')
+                .select('order_id,fabric_source,vendor_process,vendor_cost_total,sewing_process,internal_sewing,internal_printing,material_id,material_group_snapshot,fabric_price_per_kg_snapshot,fabric_waste_percent_snapshot')
                 .eq('order_id', String(id))
                 .maybeSingle();
             if (freshOrderError) {
@@ -5543,7 +5571,7 @@
                     fabricSource: freshOrder.fabric_source || order.fabricSource || 'ONPOINT',
                     vendorProcess: freshOrder.vendor_process || null,
                     vendorCostTotal: Number(freshOrder.vendor_cost_total ?? 0),
-                    sewingProcess: freshOrder.internal_sewing === false ? 'VENDOR' : 'INTERNAL',
+                    sewingProcess: freshOrder.sewing_process || (freshOrder.internal_sewing === false ? 'VENDOR' : 'INTERNAL'),
                     printProcess: freshOrder.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (freshOrder.vendor_process === 'NONE' || freshOrder.internal_printing === false ? 'NONE' : 'INTERNAL'),
                     materialId: freshOrder.material_id || order.materialId,
                     materialGroupSnapshot: freshOrder.material_group_snapshot || order.materialGroupSnapshot,
@@ -5560,7 +5588,7 @@
             setValue('ord-sablon', order.sablon || '');
             setValue('ord-fabric-source', order.fabricSource || order.fabric_source || (String(order.kain||'').toLowerCase().includes('bawa sendiri') ? 'BAWA_SENDIRI' : 'ONPOINT'));
             setValue('ord-print-process', order.printProcess || (order.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (order.vendor_process === 'NONE' || order.internal_printing === false ? 'NONE' : 'INTERNAL')));
-            setValue('ord-sewing-process', order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
+            setValue('ord-sewing-process', order.sewing_process || order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
             setValue('ord-vendor-cost', order.vendorCostTotal ?? order.vendor_cost_total ?? 0);
             try {
                 await loadOrderMaterialOptions(order.materialId || order.material_id || null, order.kain || '');
@@ -5568,7 +5596,8 @@
                 setValue('ord-vendor-cost', Number(order.vendorCostTotal ?? order.vendor_cost_total ?? 0));
                 setValue('ord-fabric-source', order.fabricSource || order.fabric_source || 'ONPOINT');
                 setValue('ord-print-process', order.printProcess || (order.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (order.vendor_process === 'NONE' || order.internal_printing === false ? 'NONE' : 'INTERNAL')));
-                setValue('ord-sewing-process', order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
+                setValue('ord-sewing-process', order.sewing_process || order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
+                setValue('ord-customer-material-group', order.materialGroupSnapshot || order.material_group_snapshot || '');
             } catch (err) {
                 showToast('Gagal memuat Master Bahan: ' + err.message, 'error');
             }
