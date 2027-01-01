@@ -1790,6 +1790,24 @@
                     <label class="font-semibold text-slate-600">Keterangan Pengeluaran</label>
                     <input type="text" id="exp-desc" required placeholder="misal: Beli tinta Plastisol White 5kg Toko Subur" class="w-full border p-2 rounded mt-1">
                 </div>
+                <div id="exp-inventory-fields" class="hidden rounded-lg border border-emerald-200 bg-emerald-50 p-3 space-y-2">
+                    <p class="font-bold text-emerald-800">Detail pembelian persediaan</p>
+                    <label class="block font-semibold text-slate-600">Bahan dari master stok
+                        <select id="exp-stock-id" class="w-full border p-2 rounded mt-1 bg-white"><option value="">Pilih bahan</option></select>
+                    </label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="font-semibold text-slate-600">Jumlah
+                            <input id="exp-stock-qty" type="number" min="0.001" step="0.001" class="w-full border p-2 rounded mt-1 bg-white">
+                        </label>
+                        <label class="font-semibold text-slate-600">Satuan
+                            <input id="exp-stock-unit" readonly class="w-full border p-2 rounded mt-1 bg-slate-100">
+                        </label>
+                    </div>
+                    <label class="block font-semibold text-slate-600">Harga per satuan (Rp)
+                        <input id="exp-stock-unit-cost" type="number" min="0" step="0.01" class="w-full border p-2 rounded mt-1 bg-white">
+                    </label>
+                    <p class="text-[10px] text-emerald-700">Nominal pengeluaran akan dihitung dari jumlah × harga satuan.</p>
+                </div>
                 <div>
                     <label class="font-semibold text-slate-600">Nominal (Rp)</label>
                     <input type="number" id="exp-amount" required class="w-full border p-2 rounded mt-1">
@@ -7651,24 +7669,89 @@ async function openPieceworkCompletionModal() {
             }
         }
 
+        function isInventoryExpenseCategory(categoryId) {
+            const category = expenseCategories.find(x => String(x.category_id) === String(categoryId));
+            const account = category && expenseCategoryAccounts.find(x => x.account_id === category.debit_account_id);
+            return account?.account_code === '1310';
+        }
+
+        async function refreshExpenseInventoryFields() {
+            const wrap = document.getElementById('exp-inventory-fields');
+            const active = isInventoryExpenseCategory(document.getElementById('exp-category')?.value);
+            if (!wrap) return;
+            wrap.classList.toggle('hidden', !active);
+            const stockSelect = document.getElementById('exp-stock-id');
+            if (!active || !stockSelect) return;
+            const { data, error } = await supabaseClient.from('stock').select('stock_id,name,unit').order('name');
+            if (error) throw sbError(error, 'Master stok gagal dimuat.');
+            stockSelect.innerHTML = '<option value="">Pilih bahan</option>' + (data || []).map(s =>
+                '<option value="' + accountingEsc(s.stock_id) + '" data-unit="' + accountingEsc(s.unit) + '">' + accountingEsc(s.name) + ' (' + accountingEsc(s.unit) + ')</option>'
+            ).join('');
+        }
+
+        document.getElementById('exp-category')?.addEventListener('change', async () => {
+            try { await refreshExpenseInventoryFields(); } catch (err) { showToast(err.message, 'error'); }
+        });
+        document.getElementById('exp-stock-id')?.addEventListener('change', event => {
+            const unit = event.target.selectedOptions[0]?.dataset.unit || '';
+            document.getElementById('exp-stock-unit').value = unit;
+        });
+        document.getElementById('exp-stock-qty')?.addEventListener('input', () => {
+            const q = Number(document.getElementById('exp-stock-qty').value || 0);
+            const p = Number(document.getElementById('exp-stock-unit-cost').value || 0);
+            document.getElementById('exp-amount').value = q > 0 && p >= 0 ? Math.round(q * p) : '';
+        });
+        document.getElementById('exp-stock-unit-cost')?.addEventListener('input', () => {
+            const q = Number(document.getElementById('exp-stock-qty').value || 0);
+            const p = Number(document.getElementById('exp-stock-unit-cost').value || 0);
+            document.getElementById('exp-amount').value = q > 0 && p >= 0 ? Math.round(q * p) : '';
+        });
+
         async function handleSaveExpense(e) {
             e.preventDefault();
             const existingId = document.getElementById('exp-id').value;
             const existing = existingId ? appData.expenses.find(x => String(x.id) === String(existingId)) : null;
+            const categoryId = document.getElementById('exp-category').value;
+            const inventoryPurchase = isInventoryExpenseCategory(categoryId);
+            if (inventoryPurchase && existing) {
+                showToast('Edit pembelian persediaan belum didukung. Gunakan transaksi koreksi agar kartu stok tetap akurat.', 'error');
+                return;
+            }
+            const amount = Number(document.getElementById('exp-amount').value);
             const exp = {
                 ...(existing || {}),
                 id: existingId || ('EXP-' + Date.now()),
                 date: existing?.date || new Date().toISOString().split('T')[0],
-                categoryId: document.getElementById('exp-category').value,
+                categoryId,
                 category: document.getElementById('exp-category').selectedOptions[0]?.textContent || '',
                 desc: document.getElementById('exp-desc').value.trim(),
-                amount: Number(document.getElementById('exp-amount').value),
+                amount,
                 paymentMethod: document.getElementById('exp-payment-method').value,
                 createdBy: existing?.createdBy || appData.role.toUpperCase(),
                 status: existing?.status || 'Approved'
             };
             try {
-                await saveExpenseToCloud(exp);
+                if (inventoryPurchase) {
+                    const stockId = document.getElementById('exp-stock-id').value;
+                    const quantity = Number(document.getElementById('exp-stock-qty').value);
+                    const unit = document.getElementById('exp-stock-unit').value;
+                    const unitCost = Number(document.getElementById('exp-stock-unit-cost').value);
+                    if (!stockId || !Number.isFinite(quantity) || quantity <= 0 || !unit || !Number.isFinite(unitCost) || unitCost < 0 || Math.round(quantity * unitCost) !== Math.round(amount)) {
+                        throw new Error('Lengkapi bahan, jumlah, satuan, dan harga. Nominal harus sama dengan jumlah × harga satuan.');
+                    }
+                    const { data: userData, error: userError } = await supabaseClient.auth.getUser();
+                    if (userError || !userData?.user?.id) throw new Error('Sesi pengguna tidak valid. Silakan login ulang.');
+                    const { data, error } = await supabaseClient.rpc('financial_save_expense_with_inventory', {
+                        p_expense_id: exp.id, p_expense_date: exp.date, p_category_id: categoryId,
+                        p_description: exp.desc, p_amount: amount, p_payment_method: exp.paymentMethod,
+                        p_created_by: exp.createdBy, p_stock_id: stockId, p_quantity: quantity,
+                        p_unit: unit, p_unit_cost: unitCost
+                    });
+                    if (error) throw sbError(error, 'Pembelian persediaan gagal disimpan.');
+                    if (!data) throw new Error('Database tidak mengonfirmasi pembelian persediaan.');
+                } else {
+                    await saveExpenseToCloud(exp);
+                }
                 if (existing) appData.expenses = appData.expenses.map(x => String(x.id) === String(existingId) ? exp : x);
                 else appData.expenses.unshift(exp);
                 saveLocalState();
@@ -7677,7 +7760,7 @@ async function openPieceworkCompletionModal() {
                 closeModal('modalExpense');
                 showToast(existing ? 'Pengeluaran berhasil diperbarui!' : 'Pengeluaran berhasil dicatat!', 'success');
             } catch (err) {
-                showToast('Pengeluaran gagal disimpan ke cloud: ' + err.message, 'error');
+                showToast('Pengeluaran gagal disimpan: ' + err.message, 'error');
             }
         }
 
