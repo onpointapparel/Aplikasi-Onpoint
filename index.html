@@ -7663,6 +7663,7 @@ async function openPieceworkCompletionModal() {
                     document.getElementById('exp-payment-method').value = exp.paymentMethod || 'Cash / Tunai';
                     document.getElementById('exp-submit-btn').innerText = 'Simpan Perubahan';
                 }
+                await refreshExpenseInventoryFields();
                 openModal('modalExpense');
             } catch (err) {
                 showToast(err.message, 'error');
