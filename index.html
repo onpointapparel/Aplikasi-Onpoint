@@ -2715,7 +2715,8 @@
                     Number(savedOrder.vendor_cost_total ?? 0) !== Number(incomingRow.vendor_cost_total ?? 0) ||
                     (savedOrder.vendor_process || null) !== expectedVendorProcess ||
                     Boolean(savedOrder.internal_printing) !== expectedInternalPrinting ||
-                    Boolean(savedOrder.internal_sewing) !== expectedInternalSewing) {
+                    Boolean(savedOrder.internal_sewing) !== expectedInternalSewing ||
+                    String(savedOrder.sewing_process || (savedOrder.internal_sewing === false ? 'VENDOR' : 'INTERNAL')) !== String(incomingRow.sewing_process || 'INTERNAL')) {
                     throw new Error('Verifikasi penyimpanan produksi gagal. Sumber bahan, biaya vendor, proses sablon, atau proses jahit di database berbeda dari form. Order belum boleh dinyatakan berhasil. Silakan periksa kembali pilihan produksi.');
                 }
                 if ((savedItems || []).length !== itemRows.length) throw new Error(`Verifikasi item gagal: database menyimpan ${(savedItems || []).length} dari ${itemRows.length} item.`);
@@ -4877,6 +4878,8 @@
 
         function resetOrderForm() {
             document.getElementById('form-new-order').reset();
+            const customerMaterialGroup = document.getElementById('ord-customer-material-group');
+            if (customerMaterialGroup) customerMaterialGroup.value = '';
             const dpInput = document.getElementById('ord-dp');
             const dpEditNote = document.getElementById('ord-dp-edit-note');
             if (dpInput) {
@@ -5594,6 +5597,7 @@
                 setValue('ord-fabric-source', order.fabricSource || order.fabric_source || 'ONPOINT');
                 setValue('ord-print-process', order.printProcess || (order.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (order.vendor_process === 'NONE' || order.internal_printing === false ? 'NONE' : 'INTERNAL')));
                 setValue('ord-sewing-process', order.sewing_process || order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
+                setValue('ord-customer-material-group', order.materialGroupSnapshot || order.material_group_snapshot || '');
             } catch (err) {
                 showToast('Gagal memuat Master Bahan: ' + err.message, 'error');
             }
