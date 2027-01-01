@@ -1058,6 +1058,10 @@
                         <p class="text-slate-500 text-sm">Monitor persediaan kain, cat/tinta sablon terpisah, serta riwayat pembelian supplier.</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
+                        <button onclick="openFabricOpeningModal()" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center space-x-2 shadow-sm">
+                            <i class="fa-solid fa-box-open"></i>
+                            <span>Catat Saldo Awal Kain</span>
+                        </button>
                         <button onclick="openAddStockModal('Kain')" class="bg-brand-600 hover:bg-brand-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center space-x-2 shadow-sm">
                             <i class="fa-solid fa-scroll"></i>
                             <span>+ Input Stok Kain</span>
@@ -1069,7 +1073,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <!-- SECTION STOK KAIN -->
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                         <div class="p-4 bg-slate-900 text-white font-bold text-sm flex items-center justify-between">
@@ -1084,12 +1088,23 @@
                     <!-- SECTION STOK CAT & TINTA -->
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                         <div class="p-4 bg-slate-900 text-white font-bold text-sm flex items-center justify-between">
-                            <span class="flex items-center gap-2"><i class="fa-solid fa-paint-roller text-purple-400"></i> Tinta, Cat Sablon & Aksesoris</span>
-                            <button onclick="openAddStockModal('Cat')" class="text-xs bg-purple-600 hover:bg-purple-700 px-2.5 py-1 rounded font-normal">+ Tambah Cat</button>
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-paint-roller text-purple-400"></i> Tinta & Cat Sablon</span>
+                            <button onclick="openAddStockModal('Cat')" class="text-xs bg-purple-600 hover:bg-purple-700 px-2.5 py-1 rounded font-normal">+ Tambah Tinta</button>
                         </div>
                         <div class="p-4 space-y-3" id="ink-stock-list">
                             <!-- Dynamic Ink Stock -->
                         </div>
+                    </div>
+                    <!-- SECTION AKSESORIS & PACKAGING -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="p-4 bg-slate-900 text-white font-bold text-sm flex items-center justify-between">
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-boxes-stacked text-amber-400"></i> Aksesoris & Packaging</span>
+                            <div class="flex gap-1">
+                                <button onclick="openAddStockModal('Aksesoris')" class="text-[10px] bg-amber-600 hover:bg-amber-700 px-2 py-1 rounded font-normal">+ Aksesoris</button>
+                                <button onclick="openAddStockModal('Packaging')" class="text-[10px] bg-teal-600 hover:bg-teal-700 px-2 py-1 rounded font-normal">+ Plastik</button>
+                            </div>
+                        </div>
+                        <div class="p-4 space-y-3" id="accessory-stock-list"><p class="text-xs text-slate-400 text-center">Memuat aksesoris dan packaging...</p></div>
                     </div>
                 </div>
             </section>
@@ -1106,6 +1121,7 @@
                             <i class="fa-solid fa-list-check"></i>
                             <span>Kategori & Akun</span>
                         </button>
+                        <button onclick="openInventoryPurchaseModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center space-x-2"><i class="fa-solid fa-boxes-stacked"></i><span>Pembelian Bahan Baku</span></button>
                         <button onclick="openCashInModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center space-x-2"><i class="fa-solid fa-arrow-down-to-line"></i><span>Uang Masuk</span></button>
                         <button onclick="openExpenseModal()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center space-x-2">
                             <i class="fa-solid fa-plus"></i>
@@ -1411,7 +1427,7 @@
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
     <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">1. Master Harga Bahan</h3><p class="text-xs text-slate-500">Masukkan harga beli kain per kilogram dan waste.</p>
       <form id="hpp-material-form" class="grid grid-cols-2 gap-2"><input type="hidden" id="hpp-material-id" value=""><input id="hpp-material-name" required placeholder="Nama bahan, contoh Cotton Combed 24S" class="col-span-2 border rounded-lg p-2 text-sm"><select id="hpp-material-group" class="border rounded-lg p-2 text-sm"><option value="cotton">Cotton</option><option value="polyester">Polyester / PE</option><option value="jersey">Jersey</option><option value="other">Lainnya</option></select><input id="hpp-material-price" type="number" min="0" required placeholder="Harga / kg (Rp)" class="border rounded-lg p-2 text-sm"><input id="hpp-material-waste" type="number" min="0" max="100" step="0.1" value="0" placeholder="Waste %" class="border rounded-lg p-2 text-sm"><button id="hpp-material-submit" type="submit" class="col-span-2 bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Bahan</button><button id="hpp-material-cancel" type="button" class="hidden bg-slate-100 text-slate-700 rounded-lg p-2 text-sm font-bold">Batal Edit</button></form>
-      <div class="overflow-x-auto"><table class="w-full text-xs min-w-[480px]"><thead><tr class="bg-slate-50"><th class="p-2 text-left">Bahan</th><th class="p-2">Grup</th><th class="p-2 text-right">Harga/kg</th><th class="p-2">Waste</th><th class="p-2">Status</th><th class="p-2 text-right">Aksi</th></tr></thead><tbody id="hpp-material-rows"></tbody></table></div><p class="text-[10px] text-slate-500">Gunakan Edit untuk memperbarui nama, kelompok, harga/kg, atau waste tanpa mengubah snapshot order lama. Hapus hanya jika bahan memang tidak digunakan lagi; data konsumsi ukuran bahan tersebut akan ikut dihapus.</p></div>
+      <div class="overflow-x-auto"><table class="w-full text-xs min-w-[480px]"><thead><tr class="bg-slate-50"><th class="p-2 text-left">Bahan</th><th class="p-2">Grup</th><th class="p-2 text-right">Harga/kg</th><th class="p-2">Waste</th><th class="p-2">Status</th><th class="p-2 text-left">Pemetaan Item Stok</th><th class="p-2 text-right">Aksi</th></tr></thead><tbody id="hpp-material-rows"></tbody></table></div><p class="text-[10px] text-slate-500">Gunakan Edit untuk memperbarui nama, kelompok, harga/kg, atau waste tanpa mengubah snapshot order lama. Hapus hanya jika bahan memang tidak digunakan lagi; data konsumsi ukuran bahan tersebut akan ikut dihapus.</p></div>
     <div class="bg-white rounded-2xl border p-4 space-y-3"><h3 class="font-extrabold">2. Konsumsi Kain per Ukuran</h3><p class="text-xs text-slate-500">Masukkan kilogram kain aktual untuk satu pcs, sesuai bahan, ukuran, dan lengan.</p>
       <form id="hpp-consumption-form" class="grid grid-cols-2 gap-2"><select id="hpp-cons-material" required class="col-span-2 border rounded-lg p-2 text-sm"></select><select id="hpp-cons-category" class="border rounded-lg p-2 text-sm"><option>Bayi</option><option>Anak-anak</option><option>Dewasa</option></select><select id="hpp-cons-size" class="border rounded-lg p-2 text-sm"><option>XS</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>XXL</option><option>3XL</option><option>4XL</option></select><select id="hpp-cons-sleeve" class="border rounded-lg p-2 text-sm"><option>Pendek</option><option>3/4</option><option>Panjang</option></select><input id="hpp-cons-kg" type="number" min="0.00001" step="0.00001" required placeholder="Kg kain / pcs" class="border rounded-lg p-2 text-sm"><button class="col-span-2 bg-slate-900 text-white rounded-lg p-2 text-sm font-bold">Simpan Konsumsi</button></form>
       <div class="overflow-x-auto max-h-72"><table class="w-full text-xs min-w-[500px]"><thead><tr class="bg-slate-50"><th class="p-2">Bahan</th><th class="p-2">Kategori</th><th class="p-2">Ukuran</th><th class="p-2">Lengan</th><th class="p-2 text-right">Kg/pcs</th><th></th></tr></thead><tbody id="hpp-consumption-rows"></tbody></table></div></div>
@@ -1843,6 +1859,7 @@
                 <button onclick="closeModal('modalStock')" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <form onsubmit="handleSaveStock(event)" class="p-5 space-y-4 text-xs">
+                <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">Form ini membuat master barang dengan saldo awal 0. Penambahan jumlah dan nilai stok dicatat melalui formulir Pembelian Bahan Baku agar mutasi dan jurnal persediaan tercatat.</p>
                 <input type="hidden" id="stk-type" value="Kain">
                 
                 <div>
@@ -1852,8 +1869,8 @@
 
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="font-semibold text-slate-600 block mb-1">Jumlah Stok</label>
-                        <input type="number" id="stk-qty" step="0.1" required placeholder="0.0" class="w-full border p-2.5 rounded-lg text-xs font-bold">
+                        <label class="font-semibold text-slate-600 block mb-1">Batas Minimum Stok</label>
+                        <input type="number" id="stk-qty" min="0" step="0.001" required value="0" placeholder="0" class="w-full border p-2.5 rounded-lg text-xs font-bold">
                     </div>
                     <div>
                         <label class="font-semibold text-slate-600 block mb-1">Satuan Stok</label>
@@ -10076,6 +10093,7 @@ async function openPieceworkCompletionModal() {
     </div>
     <script src="hpp-calculation.js"></script>
     <script src="hpp-management.js"></script>
+    <script src="inventory-management.js"></script>
     <script src="./community-production-stages.js"></script>
     <script src="./unified-production-dashboard.js"></script>
     <script src="./production-payments.js"></script>
