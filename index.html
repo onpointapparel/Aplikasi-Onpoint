@@ -1106,6 +1106,7 @@
                             <i class="fa-solid fa-list-check"></i>
                             <span>Kategori & Akun</span>
                         </button>
+                        <button onclick="openCashInModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center space-x-2"><i class="fa-solid fa-arrow-down-to-line"></i><span>Uang Masuk</span></button>
                         <button onclick="openExpenseModal()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center space-x-2">
                             <i class="fa-solid fa-plus"></i>
                             <span>Catat Pengeluaran</span>
@@ -1146,6 +1147,7 @@
                     #view-akuntansi button, #accounting-journal-modal, #accounting-journal-detail-modal { display: none !important; }
                 }
             </style>
+            <div id="cash-in-modal" class="fixed inset-0 z-[100] hidden bg-slate-900/50 p-4 overflow-y-auto"><div class="max-w-lg mx-auto mt-10 bg-white rounded-2xl shadow-xl p-5"><div class="flex justify-between items-center mb-4"><div><h3 class="text-lg font-extrabold">Catat Uang Masuk</h3><p class="text-xs text-slate-500">Penerimaan di luar pembayaran order pelanggan.</p></div><button type="button" onclick="closeCashInModal()" class="text-slate-500 text-xl">×</button></div><form onsubmit="saveCashIn(event)" class="space-y-3"><label class="block text-xs font-bold">Tanggal<input id="cash-in-date" type="date" required class="mt-1 w-full border rounded-lg p-2.5"></label><label class="block text-xs font-bold">Jenis penerimaan<select id="cash-in-category" class="mt-1 w-full border rounded-lg p-2.5"><option value="other_income">Pendapatan jasa / pendapatan lain-lain</option><option value="owner_capital">Tambahan modal pemilik / investor</option><option value="loan">Pinjaman / dana yang wajib dikembalikan</option></select></label><label class="block text-xs font-bold">Keterangan<input id="cash-in-description" required maxlength="200" placeholder="Contoh: Jasa edit desain atau dana investor" class="mt-1 w-full border rounded-lg p-2.5"></label><label class="block text-xs font-bold">Nominal (Rp)<input id="cash-in-amount" type="number" min="1" step="1" required class="mt-1 w-full border rounded-lg p-2.5" placeholder="0"></label><label class="block text-xs font-bold">Uang diterima ke<select id="cash-in-account" required class="mt-1 w-full border rounded-lg p-2.5"></select></label><div class="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">Investor dan pinjaman tidak otomatis dihitung sebagai pendapatan atau laba. Pilih klasifikasi yang benar agar laporan laba rugi tidak keliru.</div><div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeCashInModal()" class="border rounded-lg px-4 py-2 text-sm font-bold">Batal</button><button type="submit" class="bg-emerald-600 text-white rounded-lg px-4 py-2 text-sm font-bold">Simpan Uang Masuk</button></div></form></div></div>
             <!-- 7A. VIEW AKUNTANSI RESMI -->
             <section id="view-akuntansi" class="space-y-5 hidden">
                 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -3872,6 +3874,39 @@
                 accountingCloseJournal();showToast('Jurnal berhasil diposting ('+data+').','success');await accountingLoadReports();
             }catch(err){showToast(err.message,'error');}
         }
+        async function openCashInModal(){
+            try{
+                if(!accountingAccounts.length) await accountingLoadAccounts();
+                const date=document.getElementById('cash-in-date');
+                date.value=new Date().toISOString().slice(0,10);
+                document.getElementById('cash-in-description').value='';
+                document.getElementById('cash-in-amount').value='';
+                document.getElementById('cash-in-category').value='other_income';
+                document.getElementById('cash-in-account').innerHTML=accountingAccounts.filter(a=>a.is_active&&a.account_type==='asset'&&['1110','1121','1122','1123','1124'].includes(a.account_code)).map(a=>'<option value="'+accountingEsc(a.account_code)+'">'+accountingEsc(a.account_code+' · '+a.account_name)+'</option>').join('');
+                document.getElementById('cash-in-modal').classList.remove('hidden');
+            }catch(err){showToast(err.message,'error');}
+        }
+        function closeCashInModal(){document.getElementById('cash-in-modal').classList.add('hidden');}
+        async function saveCashIn(e){
+            e.preventDefault();
+            const date=document.getElementById('cash-in-date').value;
+            const description=document.getElementById('cash-in-description').value.trim();
+            const amount=Number(document.getElementById('cash-in-amount').value||0);
+            const category=document.getElementById('cash-in-category').value;
+            const cashCode=document.getElementById('cash-in-account').value;
+            const creditCode=category==='other_income'?'7000':category==='owner_capital'?'3100':'2400';
+            if(!date||!description||!Number.isFinite(amount)||amount<=0||!cashCode){showToast('Lengkapi tanggal, keterangan, nominal, dan rekening penerimaan.','error');return;}
+            if(category==='loan'&&!confirm('Dana ini dicatat sebagai UTANG PINJAMAN, bukan pendapatan/laba. Lanjutkan?'))return;
+            if(category==='owner_capital'&&!confirm('Dana ini dicatat sebagai MODAL PEMILIK, bukan pendapatan/laba. Lanjutkan?'))return;
+            try{
+                const lines=[{account_code:cashCode,description:'Penerimaan dana: '+description,debit:amount,credit:0},{account_code:creditCode,description:category==='other_income'?'Pendapatan lain-lain':category==='owner_capital'?'Tambahan modal pemilik':'Utang pinjaman',debit:0,credit:amount}];
+                const {data,error}=await supabaseClient.rpc('financial_create_journal',{p_journal_date:date,p_description:description,p_source_type:'manual',p_source_id:null,p_lines:lines,p_status:'posted'});
+                if(error)throw sbError(error,'Uang masuk gagal dicatat.');
+                closeCashInModal();showToast('Uang masuk berhasil dicatat ('+data+').','success');
+                if(typeof accountingLoadReports==='function')await accountingLoadReports();
+                if(typeof loadCloudDataAfterLogin==='function')await loadCloudDataAfterLogin();
+            }catch(err){showToast(err.message,'error');}
+        }
         async function accountingClosePeriod(){
             const start=prompt('Tanggal awal periode yang akan ditutup (YYYY-MM-DD):',document.getElementById('accounting-start-date').value);
             if(start===null)return;
@@ -5303,7 +5338,7 @@
                  hppFabric: 0, hppPrint: 0, hppSew: 0, hppPack: 0,
                 // Semua angka ringkasan dihitung dari sizes yang sama dengan item order.
                 totalQty: totalQty, paidQty: paidQty, bonusQty: bonusQty, totalPrice: totalPrice, totalHpp: 0,
-                createdAt: isNew ? new Date().toISOString().split('T')[0] : appData.orders.find(o=>o.id===existingId).createdAt
+                createdAt: isNew ? new Date().toISOString() : appData.orders.find(o=>o.id===existingId).createdAt
             };
 
             if (!isNew) {
@@ -5364,6 +5399,11 @@
 
             filtered.forEach(o => {
                 const sisa = o.totalPrice - getOrderTotalPaid(o);
+                const orderCreatedRaw = o.createdAt || o.created_at || '';
+                const orderCreatedDate = orderCreatedRaw ? new Date(orderCreatedRaw) : null;
+                const orderCreatedLabel = orderCreatedDate && !Number.isNaN(orderCreatedDate.getTime())
+                    ? orderCreatedDate.toLocaleString('id-ID', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false })
+                    : 'Tanggal tidak tersedia';
                 
                 // Allow CS to edit certain statuses, Produksi edit others. Owner edit all.
                 let statusDropdown = '';
@@ -5418,6 +5458,7 @@
                     <tr class="hover:bg-slate-50">
                         <td class="p-4">
                             <span class="font-bold text-slate-900 block text-sm mb-1">${o.id}</span>
+                            <span class="text-[10px] text-slate-500 block mb-1"><i class="fa-regular fa-calendar mr-1"></i>Dibuat: ${orderCreatedLabel}</span>
                             ${getDeadlineBadge(o.deadline, o.status)}
                         </td>
                         <td class="p-4">
@@ -9094,7 +9135,7 @@ async function openPieceworkCompletionModal() {
                 payments: Array.isArray(oldOrder?.payments) ? oldOrder.payments.slice() : [],
                  hppFabric: 0, hppPrint: 0, hppSew: 0, hppPack: 0,
                 totalQty: totalQty, paidQty: paidQty, bonusQty: bonusQty, totalPrice: totalPrice, totalHpp: 0,
-                createdAt: isNew ? new Date().toISOString().split('T')[0] : oldOrder?.createdAt
+                createdAt: isNew ? new Date().toISOString() : oldOrder?.createdAt
             };
 
             // Jangan menghitung ulang snapshot lama hanya karena order disimpan ulang
