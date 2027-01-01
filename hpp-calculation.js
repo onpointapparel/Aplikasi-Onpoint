@@ -231,7 +231,7 @@
         vendor_cost_per_piece: vendorCostPerPiece,
         vendor_cost_total_snapshot: vendorCostTotal,
         fabric_source_snapshot: fabricSource,
-        external_fabric_cost_mode: externalFabric ? 'VENDOR_TOTAL' : 'MASTER_PRICE_PER_KG',
+        external_fabric_cost_mode: fabricSource === 'BAWA_SENDIRI' ? 'CUSTOMER_SUPPLIED' : (externalFabric ? 'VENDOR_TOTAL' : 'MASTER_PRICE_PER_KG'),
         cut_cost_per_piece: 0,
         sew_cost_per_piece: sewCost,
         application_type: app,
