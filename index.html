@@ -1069,7 +1069,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <!-- SECTION STOK KAIN -->
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                         <div class="p-4 bg-slate-900 text-white font-bold text-sm flex items-center justify-between">
@@ -1084,12 +1084,23 @@
                     <!-- SECTION STOK CAT & TINTA -->
                     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                         <div class="p-4 bg-slate-900 text-white font-bold text-sm flex items-center justify-between">
-                            <span class="flex items-center gap-2"><i class="fa-solid fa-paint-roller text-purple-400"></i> Tinta, Cat Sablon & Aksesoris</span>
-                            <button onclick="openAddStockModal('Cat')" class="text-xs bg-purple-600 hover:bg-purple-700 px-2.5 py-1 rounded font-normal">+ Tambah Cat</button>
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-paint-roller text-purple-400"></i> Tinta & Cat Sablon</span>
+                            <button onclick="openAddStockModal('Cat')" class="text-xs bg-purple-600 hover:bg-purple-700 px-2.5 py-1 rounded font-normal">+ Tambah Tinta</button>
                         </div>
                         <div class="p-4 space-y-3" id="ink-stock-list">
                             <!-- Dynamic Ink Stock -->
                         </div>
+                    </div>
+                    <!-- SECTION AKSESORIS & PACKAGING -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                        <div class="p-4 bg-slate-900 text-white font-bold text-sm flex items-center justify-between">
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-boxes-stacked text-amber-400"></i> Aksesoris & Packaging</span>
+                            <div class="flex gap-1">
+                                <button onclick="openAddStockModal('Aksesoris')" class="text-[10px] bg-amber-600 hover:bg-amber-700 px-2 py-1 rounded font-normal">+ Aksesoris</button>
+                                <button onclick="openAddStockModal('Packaging')" class="text-[10px] bg-teal-600 hover:bg-teal-700 px-2 py-1 rounded font-normal">+ Plastik</button>
+                            </div>
+                        </div>
+                        <div class="p-4 space-y-3" id="accessory-stock-list"><p class="text-xs text-slate-400 text-center">Memuat aksesoris dan packaging...</p></div>
                     </div>
                 </div>
             </section>
@@ -1106,6 +1117,7 @@
                             <i class="fa-solid fa-list-check"></i>
                             <span>Kategori & Akun</span>
                         </button>
+                        <button onclick="openInventoryPurchaseModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center space-x-2"><i class="fa-solid fa-boxes-stacked"></i><span>Pembelian Bahan Baku</span></button>
                         <button onclick="openCashInModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center space-x-2"><i class="fa-solid fa-arrow-down-to-line"></i><span>Uang Masuk</span></button>
                         <button onclick="openExpenseModal()" class="bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition flex items-center space-x-2">
                             <i class="fa-solid fa-plus"></i>
@@ -1843,6 +1855,7 @@
                 <button onclick="closeModal('modalStock')" class="text-slate-300 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <form onsubmit="handleSaveStock(event)" class="p-5 space-y-4 text-xs">
+                <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">Form ini membuat master barang dengan saldo awal 0. Penambahan jumlah dan nilai stok dicatat melalui formulir Pembelian Bahan Baku agar mutasi dan jurnal persediaan tercatat.</p>
                 <input type="hidden" id="stk-type" value="Kain">
                 
                 <div>
@@ -1852,8 +1865,8 @@
 
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="font-semibold text-slate-600 block mb-1">Jumlah Stok</label>
-                        <input type="number" id="stk-qty" step="0.1" required placeholder="0.0" class="w-full border p-2.5 rounded-lg text-xs font-bold">
+                        <label class="font-semibold text-slate-600 block mb-1">Batas Minimum Stok</label>
+                        <input type="number" id="stk-qty" min="0" step="0.001" required value="0" placeholder="0" class="w-full border p-2.5 rounded-lg text-xs font-bold">
                     </div>
                     <div>
                         <label class="font-semibold text-slate-600 block mb-1">Satuan Stok</label>
@@ -10076,6 +10089,7 @@ async function openPieceworkCompletionModal() {
     </div>
     <script src="hpp-calculation.js"></script>
     <script src="hpp-management.js"></script>
+    <script src="inventory-management.js"></script>
     <script src="./community-production-stages.js"></script>
     <script src="./unified-production-dashboard.js"></script>
     <script src="./production-payments.js"></script>
