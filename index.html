@@ -2244,7 +2244,7 @@
                 materialId: o.material_id || null,
                 fabricSource: o.fabric_source || 'ONPOINT',
                 printProcess: o.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (o.vendor_process === 'NONE' || o.internal_printing === false ? 'NONE' : 'INTERNAL'),
-                sewingProcess: o.internal_sewing === false ? 'VENDOR' : 'INTERNAL',
+                sewingProcess: o.sewing_process || (o.internal_sewing === false ? 'VENDOR' : 'INTERNAL'),
                 vendorCostTotal: Number(o.vendor_cost_total || 0),
                 materialGroupSnapshot: o.material_group_snapshot || null,
                 fabricPricePerKgSnapshot: o.fabric_price_per_kg_snapshot == null ? null : Number(o.fabric_price_per_kg_snapshot),
@@ -2416,6 +2416,7 @@
                 fabric_source: o.fabricSource || o.fabric_source || 'ONPOINT',
                 vendor_process: (o.printProcess || o.print_process) === 'VENDOR_SUBLIMATION' ? 'SUBLIMATION' : ((o.printProcess || o.print_process) === 'NONE' ? 'NONE' : null),
                 vendor_cost_total: Number(o.vendorCostTotal ?? o.vendor_cost_total ?? 0),
+                sewing_process: (o.sewingProcess || o.sewing_process || 'INTERNAL'),
                 internal_sewing: (o.sewingProcess || o.sewing_process || 'INTERNAL') === 'INTERNAL',
                 internal_printing: (o.printProcess || o.print_process || 'INTERNAL') === 'INTERNAL',
                 material_group_snapshot: o.materialGroupSnapshot ?? o.material_group_snapshot ?? null,
@@ -2636,7 +2637,7 @@
                 const existingItems = existingItemsResult.data || [];
                 const sameValue = (a,b) => String(a ?? '') === String(b ?? '');
                 const orderHppFields = [
-                    ['material_id','materialId'],['fabric_source','fabricSource'],['vendor_process','vendorProcess'],['vendor_cost_total','vendorCostTotal'],['internal_sewing','internalSewing'],['internal_printing','internalPrinting'],['kain','kain'],['sablon','sablon'],
+                    ['material_id','materialId'],['fabric_source','fabricSource'],['vendor_process','vendorProcess'],['vendor_cost_total','vendorCostTotal'],['sewing_process','sewingProcess'],['internal_printing','internalPrinting'],['internal_sewing','internalSewing'],['kain','kain'],['sablon','sablon'],
                     ['material_group_snapshot','materialGroupSnapshot'],
                     ['fabric_price_per_kg_snapshot','fabricPricePerKgSnapshot'],
                     ['fabric_waste_percent_snapshot','fabricWastePercentSnapshot']
@@ -5557,7 +5558,7 @@
                     fabricSource: freshOrder.fabric_source || order.fabricSource || 'ONPOINT',
                     vendorProcess: freshOrder.vendor_process || null,
                     vendorCostTotal: Number(freshOrder.vendor_cost_total ?? 0),
-                    sewingProcess: freshOrder.internal_sewing === false ? 'VENDOR' : 'INTERNAL',
+                    sewingProcess: freshOrder.sewing_process || (freshOrder.internal_sewing === false ? 'VENDOR' : 'INTERNAL'),
                     printProcess: freshOrder.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (freshOrder.vendor_process === 'NONE' || freshOrder.internal_printing === false ? 'NONE' : 'INTERNAL'),
                     materialId: freshOrder.material_id || order.materialId,
                     materialGroupSnapshot: freshOrder.material_group_snapshot || order.materialGroupSnapshot,
@@ -5574,7 +5575,7 @@
             setValue('ord-sablon', order.sablon || '');
             setValue('ord-fabric-source', order.fabricSource || order.fabric_source || (String(order.kain||'').toLowerCase().includes('bawa sendiri') ? 'BAWA_SENDIRI' : 'ONPOINT'));
             setValue('ord-print-process', order.printProcess || (order.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (order.vendor_process === 'NONE' || order.internal_printing === false ? 'NONE' : 'INTERNAL')));
-            setValue('ord-sewing-process', order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
+            setValue('ord-sewing-process', order.sewing_process || order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
             setValue('ord-vendor-cost', order.vendorCostTotal ?? order.vendor_cost_total ?? 0);
             try {
                 await loadOrderMaterialOptions(order.materialId || order.material_id || null, order.kain || '');
@@ -5582,7 +5583,7 @@
                 setValue('ord-vendor-cost', Number(order.vendorCostTotal ?? order.vendor_cost_total ?? 0));
                 setValue('ord-fabric-source', order.fabricSource || order.fabric_source || 'ONPOINT');
                 setValue('ord-print-process', order.printProcess || (order.vendor_process === 'SUBLIMATION' ? 'VENDOR_SUBLIMATION' : (order.vendor_process === 'NONE' || order.internal_printing === false ? 'NONE' : 'INTERNAL')));
-                setValue('ord-sewing-process', order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
+                setValue('ord-sewing-process', order.sewing_process || order.sewingProcess || (order.internal_sewing === false ? 'VENDOR' : 'INTERNAL'));
             } catch (err) {
                 showToast('Gagal memuat Master Bahan: ' + err.message, 'error');
             }
