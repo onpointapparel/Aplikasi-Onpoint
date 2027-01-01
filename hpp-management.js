@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const money = (n) => (typeof formatRp === 'function' ? formatRp(Number(n || 0)) : 'Rp ' + Number(n || 0).toLocaleString('id-ID'));
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let materials = [], consumptions = [], rules = [], dtfMaster = null;
+  let materials = [], consumptions = [], rules = [], dtfMaster = null, stockItems = [];
   const appTypes = ['Sablon DTF','Sablon Plastisol','Jersey','Bordir'];
   const sizes = ['XS','S','M','L','XL','XXL','3XL','4XL'];
   const components = [
@@ -37,24 +37,32 @@
   async function load() {
     if(!ownerOnly()) return;
     status('Memuat konfigurasi HPP...');
-    const [m,c,r,d] = await Promise.all([
+    const [m,c,r,d,stockItemsResult] = await Promise.all([
       supabaseClient.from('hpp_material_rates').select('*').order('material_name'),
       supabaseClient.from('hpp_size_consumption').select('*, hpp_material_rates(material_name,price_per_kg,waste_percent)').order('category').order('size'),
       supabaseClient.from('hpp_cost_rules').select('*').order('cost_component').order('application_type'),
-      supabaseClient.from('hpp_dtf_master').select('*').maybeSingle()
+      supabaseClient.from('hpp_dtf_master').select('*').maybeSingle(),
+      supabaseClient.from('stock').select('stock_id,name,unit,qty,type').order('name')
     ]);
-    const err = m.error || c.error || r.error || d.error;
+    const err = m.error || c.error || r.error || d.error || stockItemsResult.error;
     if(err) throw err;
-    materials=m.data||[]; consumptions=c.data||[]; rules=r.data||[]; dtfMaster=d.data||null;
+    materials=m.data||[]; consumptions=c.data||[]; rules=r.data||[]; dtfMaster=d.data||null; stockItems=stockItemsResult.data||[];
     render();
     status('Konfigurasi HPP berhasil dimuat.');
   }
   function render() {
     if(!$('hpp-material-rows')) return;
     $('hpp-material-rows').innerHTML = materials.map(m => `
-      <tr class="border-t"><td class="p-2 font-semibold">${esc(m.material_name)}</td><td class="p-2">${esc(masterMaterialLabel(m.material_group))}</td><td class="p-2 text-right">${money(m.price_per_kg)}</td><td class="p-2 text-right">${Number(m.waste_percent||0)}%</td><td class="p-2">${m.active?'Aktif':'Nonaktif'}</td><td class="p-2 text-right"><div class="flex flex-wrap justify-end gap-2"><button class="text-sky-700 font-bold" onclick="hppEditMaterial('${m.material_id}')">Edit</button><button class="text-slate-700 font-bold" onclick="hppToggleMaterial('${m.material_id}',${!m.active})">${m.active?'Nonaktifkan':'Aktifkan'}</button><button class="text-rose-600 font-bold" onclick="hppDeleteMaterial('${m.material_id}')">Hapus</button></div></td></tr>`).join('') || '<tr><td colspan="6" class="p-3 text-center text-slate-400">Belum ada bahan. Tambahkan harga kain per kg.</td></tr>';
+      <tr class="border-t"><td class="p-2 font-semibold">${esc(m.material_name)}</td><td class="p-2">${esc(masterMaterialLabel(m.material_group))}</td><td class="p-2 text-right">${money(m.price_per_kg)}</td><td class="p-2 text-right">${Number(m.waste_percent||0)}%</td><td class="p-2">${esc(stockItems.find(s=>String(s.stock_id)===String(m.stock_id))?.name || 'Belum terhubung')}</td><td class="p-2">${m.active?'Aktif':'Nonaktif'}</td><td class="p-2 text-right"><div class="flex flex-wrap justify-end gap-2"><button class="text-sky-700 font-bold" onclick="hppEditMaterial('${m.material_id}')">Edit</button><button class="text-slate-700 font-bold" onclick="hppToggleMaterial('${m.material_id}',${!m.active})">${m.active?'Nonaktifkan':'Aktifkan'}</button><button class="text-rose-600 font-bold" onclick="hppDeleteMaterial('${m.material_id}')">Hapus</button></div></td></tr>`).join('') || '<tr><td colspan="6" class="p-3 text-center text-slate-400">Belum ada bahan. Tambahkan harga kain per kg.</td></tr>';
     const opts = materials.filter(m=>m.active).map(m=>`<option value="${m.material_id}">${esc(m.material_name)} — ${money(m.price_per_kg)}/kg</option>`).join('');
     ['hpp-cons-material','hpp-preview-material'].forEach(id=>{if($(id)) $(id).innerHTML=opts || '<option value="">Tambahkan bahan terlebih dahulu</option>';});
+    const stockSelect=$('hpp-material-stock');
+    if(stockSelect){
+      const current=stockSelect.value;
+      const kgStocks=stockItems.filter(s=>String(s.unit||'').trim().toLowerCase()==='kg');
+      stockSelect.innerHTML='<option value="">Tidak dihubungkan ke stok</option>'+kgStocks.map(s=>'<option value="'+esc(s.stock_id)+'">'+esc(s.name)+' · '+Number(s.qty||0).toLocaleString('id-ID')+' '+esc(s.unit)+'</option>').join('');
+      if(current && kgStocks.some(s=>String(s.stock_id)===String(current))) stockSelect.value=current;
+    }
     $('hpp-consumption-rows').innerHTML = consumptions.map(c=>`
       <tr class="border-t"><td class="p-2">${esc(c.hpp_material_rates?.material_name || materials.find(m=>m.material_id===c.material_id)?.material_name || '-')}</td><td class="p-2">${esc(c.category)}</td><td class="p-2">${esc(c.size)}</td><td class="p-2">${esc(c.sleeve)}</td><td class="p-2 text-right">${Number(c.kg_per_piece).toFixed(5)} kg</td><td class="p-2 text-right"><button class="text-rose-600 font-bold" onclick="hppDeleteConsumption('${c.consumption_id}')">Hapus</button></td></tr>`).join('') || '<tr><td colspan="6" class="p-3 text-center text-slate-400">Belum ada data konsumsi ukuran.</td></tr>';
     $('hpp-rule-rows').innerHTML = rules.map(r=>{
@@ -86,6 +94,7 @@
   }
   function resetMaterialForm() {
     $('hpp-material-form')?.reset();
+    if($('hpp-material-stock')) $('hpp-material-stock').value='';
     if($('hpp-material-id')) $('hpp-material-id').value='';
     setMaterialFormMode(false);
   }
@@ -98,6 +107,7 @@
     $('hpp-material-group').value=material.material_group||'other';
     $('hpp-material-price').value=Number(material.price_per_kg||0);
     $('hpp-material-waste').value=Number(material.waste_percent||0);
+    if($('hpp-material-stock')) $('hpp-material-stock').value=material.stock_id||'';
     setMaterialFormMode(true);
     status('Mode edit: perbarui data bahan, lalu pilih Simpan Perubahan. Snapshot order lama tidak akan diubah.');
     $('hpp-material-form')?.scrollIntoView({behavior:'smooth',block:'center'});
@@ -115,6 +125,7 @@
       material_group:$('hpp-material-group').value,
       price_per_kg:Number($('hpp-material-price').value||0),
       waste_percent:Number($('hpp-material-waste').value||0),
+      stock_id:$('hpp-material-stock')?.value || null,
       updated_at:new Date().toISOString()
     };
     if(!data.material_name) return status('Nama bahan wajib diisi.',true);
@@ -129,6 +140,7 @@
       if(current.material_group!==data.material_group) changes.push('Kelompok: '+masterMaterialLabel(current.material_group)+' → '+masterMaterialLabel(data.material_group));
       if(Number(current.price_per_kg)!==data.price_per_kg) changes.push('Harga/kg: '+money(current.price_per_kg)+' → '+money(data.price_per_kg));
       if(Number(current.waste_percent||0)!==data.waste_percent) changes.push('Waste: '+Number(current.waste_percent||0)+'% → '+data.waste_percent+'%');
+      if(String(current.stock_id||'')!==String(data.stock_id||'')) changes.push('Hubungan stok: diperbarui');
       if(!changes.length) {
         resetMaterialForm();
         status('Tidak ada perubahan pada bahan.');
