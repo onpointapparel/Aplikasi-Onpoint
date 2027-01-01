@@ -3016,6 +3016,19 @@
                     average_unit_cost: Number(x.average_unit_cost || 0),
                     supplier: x.supplier || '', note: x.note || ''
                 })) : [];
+                // Ambil nilai Moving Average langsung dari tabel stok agar UI tidak bergantung
+                // pada versi payload bootstrap lama yang mungkin belum menyertakan kolom baru.
+                try {
+                    const { data: valuationRows, error: valuationError } = await supabaseClient
+                        .from('stock').select('stock_id,average_unit_cost');
+                    if (valuationError) throw valuationError;
+                    const valuationById = new Map((valuationRows || []).map(row => [String(row.stock_id), Number(row.average_unit_cost || 0)]));
+                    appData.stock.forEach(item => {
+                        if (valuationById.has(String(item.id))) item.average_unit_cost = valuationById.get(String(item.id));
+                    });
+                } catch (valuationLoadError) {
+                    console.warn('Nilai rata-rata stok belum dapat dimuat:', valuationLoadError);
+                }
                 appData.defects = Array.isArray(d.defects) ? d.defects.map(x => ({
                     id: x.id || x.defect_id,
                     orderId: x.orderId || x.order_id || '',
