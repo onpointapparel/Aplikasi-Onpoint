@@ -8,7 +8,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = 'hpp-v5-no-double-vendor-fabric-cost';
+  const VERSION = 'hpp-v6-customer-supplied-material-no-sewing';
   const num = value => Number.isFinite(Number(value)) ? Number(value) : 0;
   const norm = value => String(value == null ? '' : value).trim().toLowerCase();
 
@@ -98,6 +98,8 @@
     const fabricSource = String(order.fabricSource || order.fabric_source || 'ONPOINT').toUpperCase();
     const vendorProcess = String(order.vendorProcess || order.vendor_process || (order.printProcess === 'VENDOR_SUBLIMATION' ? 'SUBLIMATION' : '')).toUpperCase();
     const vendorCostTotal = Math.max(0, num(order.vendorCostTotal ?? order.vendor_cost_total));
+    const sewingProcess = String(order.sewingProcess || order.sewing_process || 'INTERNAL').toUpperCase();
+    const sewingRequired = sewingProcess !== 'NONE';
     const externalFabric = fabricSource === 'BAWA_SENDIRI' || fabricSource === 'BELI_VENDOR' || fabricSource === 'MAKLON';
     const vendorSublimation = vendorProcess === 'SUBLIMATION';
     const material = materialId ? materials.find(m => String(m.material_id) === String(materialId)) : null;
@@ -124,7 +126,7 @@
 
     if (!items.length) missing.push('Item order belum tersedia.');
     if (!app) missing.push('Jenis aplikasi/sablon belum ditentukan.');
-    if (!group) missing.push('Kelompok bahan belum dapat ditentukan (Cotton/Poliester/Jersey).');
+    if (sewingRequired && !group) missing.push('Kelompok bahan belum dapat ditentukan (Cotton/Poliester/Jersey) untuk pekerjaan jahit.');
     if (materialId && !material) missing.push('Bahan order tidak ditemukan di Master Harga Bahan.');
     if (!materialId && !noFabric && !externalFabric) missing.push('Order belum terhubung ke Master Harga Bahan.');
     if ((fabricSource === 'BELI_VENDOR' || fabricSource === 'MAKLON') && vendorCostTotal <= 0) missing.push('Total biaya vendor wajib diisi untuk sumber bahan vendor/maklon.');
@@ -176,11 +178,8 @@
         missing.push(itemLabel + ': bahan kain tidak terhubung ke Master Harga Bahan.');
       }
 
-      if (qty > 0 && !group) {
-        missing.push(itemLabel + ': kelompok bahan diperlukan untuk menentukan tarif jahit.');
-      }
-      const sewRule = group ? findRule(rules, 'jahit', app, category, size, sleeve, group) : null;
-      if (qty > 0 && !sewRule) {
+      const sewRule = sewingRequired && group ? findRule(rules, 'jahit', app, category, size, sleeve, group) : null;
+      if (qty > 0 && sewingRequired && !sewRule) {
         missing.push(itemLabel + ': tarif jahit untuk bahan ' + (group || 'yang dipilih') + ' belum diatur.');
       }
       const sewCost = sewRule ? Math.max(0, num(sewRule.rate_amount)) : 0;
