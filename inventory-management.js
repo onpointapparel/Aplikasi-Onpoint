@@ -163,5 +163,42 @@
     }catch(err){toast('Pembelian gagal disimpan: '+err.message,'error');}
     finally{btn.disabled=false;btn.textContent='Simpan Pembelian';}
   }
+  window.openFabricOpeningModal=function(){
+    if(!ownerOnly())return;
+    const items=[
+      {stock_id:'FAB-COTTON-COMBED-24S',name:'Catton Combed 24S',quantity:2,unit:'kg',unit_cost:138000},
+      {stock_id:'FAB-EMBOS',name:'Embos',quantity:0,unit:'kg',unit_cost:70000},
+      {stock_id:'FAB-MILANO',name:'Milano',quantity:0,unit:'kg',unit_cost:60000},
+      {stock_id:'FAB-POLYESTER-PE',name:'Poliester PE',quantity:5,unit:'kg',unit_cost:70000}
+    ];
+    const total=items.reduce((sum,x)=>sum+x.quantity*x.unit_cost,0);
+    let modal=$('inventory-fabric-opening-modal');
+    if(!modal){
+      modal=document.createElement('div');modal.id='inventory-fabric-opening-modal';
+      modal.className='hidden fixed inset-0 z-[10020] bg-slate-950/60 p-3 sm:p-6 overflow-y-auto';
+      modal.innerHTML='<div class="max-w-xl mx-auto my-10 bg-white rounded-2xl shadow-2xl overflow-hidden">'+
+        '<div class="bg-slate-900 text-white p-4"><h3 class="font-extrabold">Konfirmasi Saldo Awal Kain</h3><p class="text-xs text-slate-300 mt-1">Periksa data fisik sebelum dicatat ke buku stok.</p></div>'+
+        '<div class="p-4 space-y-3 text-xs"><div id="inv-fabric-opening-rows" class="space-y-2"></div>'+
+        '<div class="border-t pt-3 flex justify-between font-extrabold text-sm"><span>Total nilai saldo awal</span><span id="inv-fabric-opening-total"></span></div>'+
+        '<p class="rounded-lg bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-900">Tindakan ini membuat master stok kain, mencatat mutasi OPENING untuk bahan yang memiliki saldo, dan menghubungkan ke Master HPP. Tidak membuat jurnal pembelian atau mengurangi kas/bank.</p>'+
+        '<div class="flex justify-end gap-2 pt-2"><button type="button" id="inv-fabric-opening-cancel" class="border rounded-lg px-4 py-2 font-bold">Batal</button><button type="button" id="inv-fabric-opening-submit" class="bg-indigo-600 text-white rounded-lg px-4 py-2 font-bold">Konfirmasi & Catat Saldo Awal</button></div></div></div>';
+      document.body.appendChild(modal);
+      $('inv-fabric-opening-cancel').onclick=()=>modal.classList.add('hidden');
+      $('inv-fabric-opening-submit').onclick=async()=>{
+        if(!ownerOnly())return;
+        const btn=$('inv-fabric-opening-submit');btn.disabled=true;btn.textContent='Mencatat...';
+        try{
+          const {data,error}=await supabaseClient.rpc('inventory_set_fabric_opening_balances',{p_items:items});
+          if(error)throw error;
+          modal.classList.add('hidden');await loadStocks();
+          toast('Saldo awal kain berhasil dicatat. Nilai persediaan '+rp(data?.opening_value||0)+'.');
+        }catch(err){toast('Saldo awal kain gagal dicatat: '+err.message,'error');}
+        finally{btn.disabled=false;btn.textContent='Konfirmasi & Catat Saldo Awal';}
+      };
+    }
+    $('inv-fabric-opening-rows').innerHTML=items.map(x=>'<div class="flex justify-between gap-3 border rounded-lg p-3"><div><b>'+esc(x.name)+'</b><div class="text-slate-500">'+x.quantity+' kg × '+rp(x.unit_cost)+'/kg</div></div><b>'+rp(x.quantity*x.unit_cost)+'</b></div>').join('');
+    $('inv-fabric-opening-total').textContent=rp(total);
+    modal.classList.remove('hidden');
+  };
   document.addEventListener('DOMContentLoaded',()=>{ensurePurchaseModal();});
 })();
