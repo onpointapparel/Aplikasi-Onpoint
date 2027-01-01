@@ -5338,7 +5338,7 @@
                  hppFabric: 0, hppPrint: 0, hppSew: 0, hppPack: 0,
                 // Semua angka ringkasan dihitung dari sizes yang sama dengan item order.
                 totalQty: totalQty, paidQty: paidQty, bonusQty: bonusQty, totalPrice: totalPrice, totalHpp: 0,
-                createdAt: isNew ? new Date().toISOString().split('T')[0] : appData.orders.find(o=>o.id===existingId).createdAt
+                createdAt: isNew ? new Date().toISOString() : appData.orders.find(o=>o.id===existingId).createdAt
             };
 
             if (!isNew) {
@@ -9135,7 +9135,7 @@ async function openPieceworkCompletionModal() {
                 payments: Array.isArray(oldOrder?.payments) ? oldOrder.payments.slice() : [],
                  hppFabric: 0, hppPrint: 0, hppSew: 0, hppPack: 0,
                 totalQty: totalQty, paidQty: paidQty, bonusQty: bonusQty, totalPrice: totalPrice, totalHpp: 0,
-                createdAt: isNew ? new Date().toISOString().split('T')[0] : oldOrder?.createdAt
+                createdAt: isNew ? new Date().toISOString() : oldOrder?.createdAt
             };
 
             // Jangan menghitung ulang snapshot lama hanya karena order disimpan ulang
